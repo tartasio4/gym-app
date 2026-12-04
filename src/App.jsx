@@ -8,6 +8,7 @@ import Library from './views/Library'
 import Templates from './views/Templates'
 import Session from './views/Session'
 import History from './views/History'
+import AiBuilder from './views/AiBuilder'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -43,6 +44,7 @@ export default function App() {
   else if (view === 'ejercicios') page = <Library param={param} />
   else if (view === 'lugares') page = <Locations param={param} />
   else if (view === 'historial') page = <History param={param} />
+  else if (view === 'ia') page = <AiBuilder />
   else page = <Home />
 
   return (
