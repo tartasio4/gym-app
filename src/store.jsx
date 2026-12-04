@@ -1,0 +1,228 @@
+import { createClient } from '@supabase/supabase-js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { defaultTarget, uid } from './data'
+
+const URL = import.meta.env.VITE_SUPABASE_URL || 'https://ksmpvpuprxylrzhnxjcm.supabase.co'
+const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NW7pmguNLto9k0SV88wDIA_-ppZqUJ7'
+export const supabase = createClient(URL, KEY)
+
+const Ctx = createContext(null)
+export const useStore = () => useContext(Ctx)
+
+const ls = {
+  get: (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
+  set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch { /* lleno */ } },
+}
+
+export function StoreProvider({ children }) {
+  const [auth, setAuth] = useState(undefined)
+  const [exercises, setExercises] = useState(() => ls.get('gym:exercises', []))
+  const [locations, setLocations] = useState(() => ls.get('gym:locations', []))
+  const [templates, setTemplates] = useState(() => ls.get('gym:templates', []))
+  const [history, setHistory] = useState(() => ls.get('gym:history', []))
+  const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
+  const [active, setActive] = useState(() => ls.get('gym:active', null))
+  const [pending, setPending] = useState(() => ls.get('gym:pending', []))
+  const [online, setOnline] = useState(navigator.onLine)
+  const [lastLocation, setLastLocationState] = useState(() => ls.get('gym:lastLocation', null))
+  const userId = auth?.user?.id
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setAuth(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setAuth(s))
+    const on = () => setOnline(true), off = () => setOnline(false)
+    window.addEventListener('online', on); window.addEventListener('offline', off)
+    return () => { data.subscription.unsubscribe(); window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+
+  // Persistencia local
+  useEffect(() => ls.set('gym:exercises', exercises), [exercises])
+  useEffect(() => ls.set('gym:locations', locations), [locations])
+  useEffect(() => ls.set('gym:templates', templates), [templates])
+  useEffect(() => ls.set('gym:history', history), [history])
+  useEffect(() => ls.set('gym:settings', settings), [settings])
+  useEffect(() => ls.set('gym:active', active), [active])
+  useEffect(() => ls.set('gym:pending', pending), [pending])
+
+  // Cambios locales durante una recarga: no deben perderse al llegar los datos del servidor
+  const dirtyRef = useRef(new Map())
+  const reload = useCallback(async () => {
+    if (!userId) return
+    dirtyRef.current = new Map()
+    const [ex, lo, te, hi, se] = await Promise.all([
+      supabase.from('exercises').select('*').order('name'),
+      supabase.from('locations').select('*').order('created_at'),
+      supabase.from('templates').select('*').order('updated_at', { ascending: false }),
+      supabase.from('sessions').select('*').not('finished_at', 'is', null).order('started_at', { ascending: false }).limit(100),
+      supabase.from('machine_settings').select('*'),
+    ])
+    const touched = new Map(dirtyRef.current)
+    for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
+    const merge = (table, server, local, keyOf = (r) => r.id) => {
+      const out = server.filter((r) => !touched.has(table + ':' + keyOf(r)))
+      for (const r of local) if (touched.get(table + ':' + keyOf(r)) === 'upsert') out.push(r)
+      return out
+    }
+    const skey = (r) => [r.exercise_id, r.location_id]
+    if (ex.data) setExercises(ex.data)
+    if (lo.data) setLocations((l) => merge('locations', lo.data, l))
+    if (te.data) setTemplates((l) => merge('templates', te.data, l))
+    if (hi.data) setHistory((l) => merge('sessions', hi.data, l).sort((a, b) => (a.started_at < b.started_at ? 1 : -1)))
+    if (se.data) setSettings((l) => merge('machine_settings', se.data, l, skey))
+  }, [userId])
+
+  useEffect(() => {
+    if (!userId) return
+    const prev = ls.get('gym:user', null)
+    if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
+      setLocations([]); setTemplates([]); setHistory([]); setSettings([]); setActive(null); setPending([])
+    }
+    ls.set('gym:user', userId)
+    reload()
+  }, [userId, reload])
+
+  // Cola de escritura para funcionar sin conexión
+  const pendingRef = useRef(pending)
+  const flushing = useRef(false)
+  const flush = useCallback(async () => {
+    if (flushing.current || !userId || !navigator.onLine) return
+    flushing.current = true
+    try {
+      for (;;) {
+        const op = pendingRef.current[0]
+        if (!op) break
+        let res
+        try {
+          if (op.type === 'upsert') res = await supabase.from(op.table).upsert(op.row, op.onConflict ? { onConflict: op.onConflict } : undefined)
+          else res = await supabase.from(op.table).delete().match(op.match)
+        } catch (e) { res = { error: e } }
+        if (res?.error) {
+          if (/fetch|network|Failed/i.test(res.error.message || '')) break
+          console.error('Error de sincronización', res.error) // error permanente: descartar
+        }
+        pendingRef.current = pendingRef.current.filter((o) => o._id !== op._id)
+        setPending(pendingRef.current)
+      }
+    } finally { flushing.current = false }
+  }, [userId])
+  useEffect(() => { if (online) flush() }, [online, flush, pending])
+  useEffect(() => {
+    const t = setInterval(() => { if (pendingRef.current.length) flush() }, 20000)
+    return () => clearInterval(t)
+  }, [flush])
+
+  const enqueue = useCallback((op) => {
+    // compacta: solo la última versión de cada fila
+    const key = op.table + ':' + JSON.stringify(op.match?.id || op.key || op.row?.id) + ':' + op.type
+    const nq = [...pendingRef.current.filter((o) => o._k !== key), { ...op, _k: key, _id: uid() }]
+    pendingRef.current = nq
+    setPending(nq)
+    dirtyRef.current.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
+  }, [])
+
+  // ---- Lugares
+  const saveLocation = (loc) => {
+    const row = { id: loc.id || crypto.randomUUID(), user_id: userId, name: loc.name, equipment: loc.equipment, notes: loc.notes || null }
+    setLocations((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...l, row]))
+    enqueue({ type: 'upsert', table: 'locations', row })
+    return row
+  }
+  const deleteLocation = (id) => {
+    setLocations((l) => l.filter((x) => x.id !== id))
+    enqueue({ type: 'delete', table: 'locations', match: { id } })
+  }
+
+  // ---- Rutinas
+  const saveTemplate = (t) => {
+    const row = { id: t.id || crypto.randomUUID(), user_id: userId, name: t.name, location_id: t.location_id || null, items: t.items, updated_at: new Date().toISOString() }
+    setTemplates((l) => [row, ...l.filter((x) => x.id !== row.id)])
+    enqueue({ type: 'upsert', table: 'templates', row })
+    return row
+  }
+  const deleteTemplate = (id) => {
+    setTemplates((l) => l.filter((x) => x.id !== id))
+    enqueue({ type: 'delete', table: 'templates', match: { id } })
+  }
+
+  // ---- Ajustes de máquina
+  const getSetting = (exId, locId) => settings.find((s) => s.exercise_id === exId && s.location_id === locId)?.values || {}
+  const saveSetting = (exId, locId, values) => {
+    if (!locId) return
+    const row = { user_id: userId, exercise_id: exId, location_id: locId, values, updated_at: new Date().toISOString() }
+    setSettings((l) => [...l.filter((s) => !(s.exercise_id === exId && s.location_id === locId)), row])
+    enqueue({ type: 'upsert', table: 'machine_settings', row, onConflict: 'user_id,exercise_id,location_id', key: [exId, locId] })
+  }
+
+  // ---- Última vez que hiciste un ejercicio
+  const lastPerf = useCallback((exId) => {
+    for (const s of history) {
+      const it = s.items.find((i) => i.exercise_id === exId && i.sets.some((x) => x.done))
+      if (it) return { date: s.started_at, sets: it.sets.filter((x) => x.done) }
+    }
+    return null
+  }, [history])
+
+  // ---- Sesión activa
+  const setLastLocation = (id) => { setLastLocationState(id); ls.set('gym:lastLocation', id) }
+  const makeItem = (exId, target) => {
+    const ex = exercises.find((e) => e.id === exId)
+    const t = { ...defaultTarget(ex), ...(target || {}) }
+    const last = lastPerf(exId)
+    const sets = Array.from({ length: t.sets }, (_, i) => {
+      const prev = last?.sets[i] || last?.sets[last.sets.length - 1]
+      return { w: t.weight ?? prev?.w ?? '', r: t.reps ?? prev?.r ?? '', t: ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? t.reps : '', d: prev?.d ?? '', done: false }
+    })
+    return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: '' }
+  }
+  const pushActive = (s) => enqueue({ type: 'upsert', table: 'sessions', row: { ...s, updated_at: new Date().toISOString() } })
+
+  const startSession = ({ template, locationId, name, items, source }) => {
+    const s = {
+      id: crypto.randomUUID(), user_id: userId, name: name || template?.name || 'Sesión libre',
+      location_id: locationId || null, template_id: template?.id || null, source: source || (template ? 'template' : 'manual'),
+      started_at: new Date().toISOString(), finished_at: null, notes: null,
+      items: items || (template?.items || []).map((i) => makeItem(i.exercise_id, i)),
+    }
+    if (locationId) setLastLocation(locationId)
+    setActive(s); pushActive(s)
+    return s
+  }
+  const syncTimer = useRef()
+  const updateActive = (fn) => {
+    setActive((s) => {
+      if (!s) return s
+      const ns = typeof fn === 'function' ? fn(s) : { ...s, ...fn }
+      clearTimeout(syncTimer.current)
+      syncTimer.current = setTimeout(() => pushActive(ns), 1500)
+      return ns
+    })
+  }
+  const finishSession = () => {
+    if (!active) return
+    clearTimeout(syncTimer.current)
+    const s = { ...active, finished_at: new Date().toISOString() }
+    setHistory((h) => [s, ...h])
+    pushActive(s); setActive(null)
+    return s
+  }
+  const discardSession = () => {
+    if (!active) return
+    clearTimeout(syncTimer.current)
+    enqueue({ type: 'delete', table: 'sessions', match: { id: active.id } })
+    setActive(null)
+  }
+  const deleteSession = (id) => {
+    setHistory((h) => h.filter((s) => s.id !== id))
+    enqueue({ type: 'delete', table: 'sessions', match: { id } })
+  }
+
+  const exMap = useMemo(() => Object.fromEntries(exercises.map((e) => [e.id, e])), [exercises])
+
+  const value = {
+    auth, userId, online, pending, exercises, exMap, locations, templates, history, active, lastLocation,
+    reload, saveLocation, deleteLocation, saveTemplate, deleteTemplate, getSetting, saveSetting, lastPerf,
+    makeItem, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
+    signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
+  }
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

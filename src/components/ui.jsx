@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react'
+import { CATEGORIES, EQUIPMENT, IMG_BASE, MUSCLES, isAvailable } from '../data'
+import { useStore } from '../store'
+
+// Animación sencilla: alterna posición inicial y final del ejercicio
+export function ExerciseAnim({ ex, size = 'md' }) {
+  const [f, setF] = useState(0)
+  const imgs = ex?.images || []
+  useEffect(() => {
+    if (imgs.length < 2) return
+    const t = setInterval(() => setF((x) => (x + 1) % imgs.length), 1100)
+    return () => clearInterval(t)
+  }, [imgs.length])
+  if (!imgs.length) return <div className={'anim empty ' + size}><span>{ex?.name?.[0] || '?'}</span></div>
+  return (
+    <div className={'anim ' + size}>
+      {imgs.map((src, i) => <img key={src} src={IMG_BASE + src} alt="" loading="lazy" className={i === f ? 'on' : ''} />)}
+    </div>
+  )
+}
+
+export function Thumb({ ex }) {
+  if (!ex?.images?.length) return <div className="thumb empty">{ex?.name?.[0]}</div>
+  return <img className="thumb" src={IMG_BASE + ex.images[0]} alt="" loading="lazy" />
+}
+
+export const muscles = (l) => l.map((m) => MUSCLES[m] || m).join(', ')
+export const equipment = (l) => (l.length ? l.map((k) => EQUIPMENT[k] || k).join(', ') : 'Sin material')
+
+export function ExerciseInfo({ ex, compact }) {
+  const { lastPerf } = useStore()
+  if (!ex) return null
+  const last = lastPerf(ex.id)
+  return (
+    <div className="exinfo">
+      <ExerciseAnim ex={ex} size={compact ? 'md' : 'lg'} />
+      <div className="tags">
+        <span className="tag">{CATEGORIES[ex.category] || ex.category}</span>
+        <span className="tag">{ex.level}</span>
+        {ex.primary_muscles.map((m) => <span key={m} className="tag hi">{MUSCLES[m] || m}</span>)}
+      </div>
+      <p className="muted small">Secundarios: {muscles(ex.secondary_muscles) || '—'} · Material: {equipment(ex.equipment)}</p>
+      {last && (
+        <p className="small">Última vez ({new Date(last.date).toLocaleDateString('es-ES')}): {last.sets.map((s) => (s.w ? `${s.w}kg×${s.r}` : s.r || (s.t ? s.t + 's' : ''))).join(' · ')}</p>
+      )}
+      <Section title="Cómo se hace" items={ex.instructions} ordered />
+      <Section title="Reglas de correcta ejecución" items={ex.rules} icon="✓" cls="rules" />
+      <Section title="Errores típicos" items={ex.errors} icon="✗" cls="errors" />
+      <Section title="Consejos" items={ex.tips} icon="💡" />
+    </div>
+  )
+}
+function Section({ title, items, ordered, icon, cls }) {
+  if (!items?.length) return null
+  const L = ordered ? 'ol' : 'ul'
+  return (
+    <details open className={'sec ' + (cls || '')}>
+      <summary>{title}</summary>
+      <L>{items.map((t, i) => <li key={i}>{icon && <span className="ic">{icon}</span>}{t}</li>)}</L>
+    </details>
+  )
+}
+
+// Selector de ejercicios con búsqueda y filtros
+export function ExercisePicker({ location, onPick, onClose, title = 'Añadir ejercicio', only }) {
+  const { exercises } = useStore()
+  const [q, setQ] = useState('')
+  const [muscle, setMuscle] = useState('')
+  const [cat, setCat] = useState('')
+  const [onlyAvail, setOnlyAvail] = useState(!!location)
+  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const list = (only || exercises).filter((e) =>
+    (!q || norm(e.name).includes(norm(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles.includes(muscle)) &&
+    (!cat || e.category === cat) && (!onlyAvail || isAvailable(e, location)))
+  return (
+    <Modal title={title} onClose={onClose}>
+      {!only && (
+        <div className="filters">
+          <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <select value={muscle} onChange={(e) => setMuscle(e.target.value)}>
+            <option value="">Todos los músculos</option>
+            {Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">Todas las categorías</option>
+            {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          {location && <label className="check"><input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} /> Solo disponibles en {location.name}</label>}
+        </div>
+      )}
+      <div className="list">
+        {list.map((e) => (
+          <button key={e.id} className="item" onClick={() => onPick(e)}>
+            <Thumb ex={e} />
+            <div className="grow">
+              <b>{e.name}</b>
+              <div className="muted small">{muscles(e.primary_muscles)}{location && !isAvailable(e, location) ? ' · ⚠ no disponible aquí' : ''}</div>
+            </div>
+          </button>
+        ))}
+        {!list.length && <p className="muted center">No hay ejercicios con esos filtros.</p>}
+      </div>
+    </Modal>
+  )
+}
+
+export function Modal({ title, onClose, children, wide }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    document.body.classList.add('noscroll')
+    return () => { window.removeEventListener('keydown', k); document.body.classList.remove('noscroll') }
+  }, [onClose])
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className={'modal' + (wide ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
+        <header><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Cerrar">✕</button></header>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+export function ProgressRing({ done, total, size = 120, label }) {
+  const r = size / 2 - 10, c = 2 * Math.PI * r, p = total ? done / total : 0
+  return (
+    <svg width={size} height={size} className="ring" viewBox={`0 0 ${size} ${size}`}>
+      <circle cx={size / 2} cy={size / 2} r={r} className="ring-bg" />
+      <circle cx={size / 2} cy={size / 2} r={r} className="ring-fg" strokeDasharray={c} strokeDashoffset={c * (1 - p)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <text x="50%" y="48%" textAnchor="middle" className="ring-num">{done}/{total}</text>
+      <text x="50%" y="66%" textAnchor="middle" className="ring-lbl">{label || 'ejercicios'}</text>
+    </svg>
+  )
+}
+
+export function LocationSelect({ value, onChange, allowNone }) {
+  const { locations } = useStore()
+  return (
+    <select value={value || ''} onChange={(e) => onChange(e.target.value || null)}>
+      {allowNone && <option value="">Sin lugar concreto</option>}
+      {!allowNone && !value && <option value="">Elige un lugar…</option>}
+      {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+    </select>
+  )
+}

@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import { useStore } from '../store'
+import { go } from '../nav'
+import { LocationSelect } from '../components/ui'
+import { fmtDate, isAvailable, sessionVolume } from '../data'
+
+export default function Home() {
+  const { auth, locations, templates, history, lastLocation, startSession, active, exMap, signOut, setLastLocation } = useStore()
+  const [picked, setLocId] = useState(null)
+  const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
+  const loc = locations.find((l) => l.id === locId)
+  const weekAgo = Date.now() - 7 * 864e5
+  const week = history.filter((s) => new Date(s.started_at) > weekAgo)
+
+  const start = (template) => {
+    if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
+    startSession({ template, locationId: locId })
+    go('sesion')
+  }
+  const sorted = [...templates].sort((a, b) => (b.location_id === locId) - (a.location_id === locId))
+
+  return (
+    <div className="page">
+      <header className="top">
+        <div>
+          <h1>¡A entrenar!</h1>
+          <p className="muted small">{auth.user.email}</p>
+        </div>
+        <button className="link small" onClick={() => confirm('¿Cerrar sesión?') && signOut()}>Salir</button>
+      </header>
+
+      {!locations.length ? (
+        <div className="card hint">
+          <h3>1. Crea tu primer lugar de entrenamiento</h3>
+          <p className="muted">Indica qué material tienes (gimnasio, casa…) y la app adaptará las sesiones.</p>
+          <button className="btn primary" onClick={() => go('lugares', 'nuevo')}>Crear lugar</button>
+        </div>
+      ) : (
+        <div className="card">
+          <label>¿Dónde entrenas hoy?
+            <LocationSelect value={locId} onChange={(v) => { setLocId(v); setLastLocation(v) }} />
+          </label>
+        </div>
+      )}
+
+      <div className="stats">
+        <div><b>{week.length}</b><span>sesiones esta semana</span></div>
+        <div><b>{Math.round(week.reduce((a, s) => a + sessionVolume(s.items), 0) / 1000 * 10) / 10}</b><span>toneladas movidas</span></div>
+        <div><b>{history.length}</b><span>sesiones totales</span></div>
+      </div>
+
+      <h2>Empezar sesión</h2>
+      <div className="list">
+        {sorted.map((t) => {
+          const missing = loc ? t.items.filter((i) => exMap[i.exercise_id] && !isAvailable(exMap[i.exercise_id], loc)).length : 0
+          return (
+            <div key={t.id} className="item">
+              <div className="grow" onClick={() => go('rutinas', t.id)}>
+                <b>{t.name}</b>
+                <div className="muted small">
+                  {t.items.length} ejercicios{missing ? <span className="warn"> · {missing} sin material aquí (podrás sustituirlos)</span> : ''}
+                </div>
+              </div>
+              <button className="btn primary" onClick={() => start(t)}>Empezar</button>
+            </div>
+          )
+        })}
+        <div className="item">
+          <div className="grow"><b>Sesión libre</b><div className="muted small">Añade ejercicios sobre la marcha</div></div>
+          <button className="btn" onClick={() => start(null)}>Empezar</button>
+        </div>
+      </div>
+      {!templates.length && (
+        <p className="muted small">Consejo: crea rutinas en la pestaña <a href="#/rutinas">Rutinas</a> para tenerlas listas antes de ir al gimnasio.</p>
+      )}
+
+      {!!history.length && (
+        <>
+          <h2>Últimas sesiones</h2>
+          <div className="list">
+            {history.slice(0, 3).map((s) => (
+              <button key={s.id} className="item" onClick={() => go('historial', s.id)}>
+                <div className="grow"><b>{s.name}</b><div className="muted small">{fmtDate(s.started_at)} · {s.items.filter((i) => i.status === 'done').length} ejercicios</div></div>
+                <span className="muted">›</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

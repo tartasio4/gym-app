@@ -1,0 +1,70 @@
+import { useState } from 'react'
+import { useStore } from '../store'
+import { go } from '../nav'
+import { EQUIPMENT_GROUPS, isAvailable } from '../data'
+
+const PRESETS = {
+  'Gimnasio completo': EQUIPMENT_GROUPS.flatMap(([, l]) => l.map(([k]) => k)),
+  'Box de CrossFit': ['barra', 'mancuernas', 'kettlebell', 'banco', 'rack', 'balon_medicinal', 'barra_dominadas', 'anillas', 'cajon', 'comba', 'cuerda_trepa', 'remo_ergometro', 'bici_aire', 'trineo', 'paralelas', 'rueda_abdominal'],
+  'Casa (mancuernas)': ['mancuernas', 'banco', 'comba'],
+  'Sin material': [],
+}
+
+export default function Locations({ param }) {
+  const { locations, exercises, saveLocation, deleteLocation } = useStore()
+  const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation(l); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  return (
+    <div className="page">
+      <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}>+ Nuevo</button></header>
+      <p className="muted">Define dónde entrenas y con qué material. Las sesiones y las sustituciones se adaptan a cada lugar, y los ajustes de máquina (altura del asiento…) se guardan por lugar.</p>
+      <div className="list">
+        {locations.map((l) => (
+          <button key={l.id} className="item" onClick={() => go('lugares', l.id)}>
+            <div className="grow"><b>{l.name}</b><div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles</div></div>
+            <span className="muted">›</span>
+          </button>
+        ))}
+        {!locations.length && <p className="muted center">Aún no tienes lugares.</p>}
+      </div>
+    </div>
+  )
+}
+
+function Editor({ loc, onSave, onDelete }) {
+  const { exercises } = useStore()
+  const [l, setL] = useState(loc)
+  const toggle = (k) => setL({ ...l, equipment: l.equipment.includes(k) ? l.equipment.filter((x) => x !== k) : [...l.equipment, k] })
+  const n = exercises.filter((e) => isAvailable(e, l)).length
+  return (
+    <div className="page">
+      <header className="top"><button className="link" onClick={() => go('lugares')}>‹ Lugares</button></header>
+      <h1>{loc.id ? 'Editar lugar' : 'Nuevo lugar'}</h1>
+      <div className="card">
+        <label>Nombre<input value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="Ej.: Gimnasio del barrio" /></label>
+        <label>Notas<input value={l.notes || ''} onChange={(e) => setL({ ...l, notes: e.target.value })} placeholder="Horario, mancuernas hasta 30 kg…" /></label>
+      </div>
+      <div className="row wrap gap">
+        <span className="muted small">Plantillas:</span>
+        {Object.entries(PRESETS).map(([k, v]) => <button key={k} className="chip" onClick={() => setL({ ...l, equipment: [...v] })}>{k}</button>)}
+      </div>
+      {EQUIPMENT_GROUPS.map(([g, items]) => (
+        <div key={g} className="card">
+          <h3>{g}</h3>
+          <div className="checks">
+            {items.map(([k, label]) => (
+              <label key={k} className={'check' + (l.equipment.includes(k) ? ' on' : '')}>
+                <input type="checkbox" checked={l.equipment.includes(k)} onChange={() => toggle(k)} /> {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="muted small center">Con este material puedes hacer {n} de {exercises.length} ejercicios.</p>
+      <div className="row gap sticky-actions">
+        {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
+        <button className="btn primary grow" disabled={!l.name.trim()} onClick={() => onSave({ ...l, name: l.name.trim() })}>Guardar</button>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,338 @@
+import { useEffect, useRef, useState } from 'react'
+import { useStore } from '../store'
+import { go } from '../nav'
+import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, isAvailable, sessionVolume, substitutes } from '../data'
+import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, ProgressRing, Thumb, muscles } from '../components/ui'
+
+export default function Session() {
+  const st = useStore()
+  const { active, exMap, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
+  const [now, setNow] = useState(Date.now())
+  const [rest, setRest] = useState(null) // { end, total }
+  const [modal, setModal] = useState(null) // {type, uid}
+  const [summary, setSummary] = useState(null)
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
+  useWakeLock()
+
+  // Aviso al terminar el descanso
+  const beeped = useRef(null)
+  useEffect(() => {
+    if (rest && now >= rest.end && beeped.current !== rest.end) {
+      beeped.current = rest.end
+      beep(); navigator.vibrate?.([200, 100, 200])
+      setTimeout(() => setRest((r) => (r && r.end === beeped.current ? null : r)), 3000)
+    }
+  }, [now, rest])
+
+  if (summary) return <Summary s={summary} />
+  if (!active) return (
+    <div className="page empty-page">
+      <p className="muted">No hay ninguna sesión en curso.</p>
+      <button className="btn primary" onClick={() => go('inicio')}>Ir al inicio</button>
+    </div>
+  )
+
+  const loc = locations.find((l) => l.id === active.location_id)
+  const items = active.items
+  const current = items.find((i) => i.status === 'pending')
+  const doneN = items.filter((i) => i.status === 'done').length
+  const skippedN = items.filter((i) => i.status === 'skipped').length
+  const totalN = items.length - skippedN
+  const setsDone = items.reduce((a, i) => a + i.sets.filter((s) => s.done).length, 0)
+  const vol = sessionVolume(items)
+
+  const patchItem = (uid, fn) => updateActive((s) => ({ ...s, items: s.items.map((i) => (i.uid === uid ? (typeof fn === 'function' ? fn(i) : { ...i, ...fn }) : i)) }))
+  const later = (uid) => updateActive((s) => {
+    const it = s.items.find((i) => i.uid === uid)
+    return { ...s, items: [...s.items.filter((i) => i.uid !== uid), { ...it, postponed: (it.postponed || 0) + 1 }] }
+  })
+  const doNow = (uid) => updateActive((s) => {
+    const it = { ...s.items.find((i) => i.uid === uid), status: 'pending' }
+    const rest = s.items.filter((i) => i.uid !== uid)
+    const idx = rest.findIndex((i) => i.status === 'pending')
+    rest.splice(idx < 0 ? rest.length : idx, 0, it)
+    return { ...s, items: rest }
+  })
+  const replace = (uid, ex) => patchItem(uid, (i) => ({ ...makeItem(ex.id, i.target), uid: i.uid, status: 'pending', replaced: i.replaced || i.exercise_id }))
+  const addExercise = (ex) => updateActive((s) => {
+    const it = makeItem(ex.id)
+    const idx = s.items.findIndex((i) => i.status === 'pending')
+    const ni = [...s.items]; ni.splice(idx < 0 ? ni.length : idx + 1, 0, it)
+    return { ...s, items: ni }
+  })
+
+  const finish = () => {
+    const pend = items.filter((i) => i.status === 'pending').length
+    if (pend && !confirm(`Quedan ${pend} ejercicios sin hacer. ¿Terminar igualmente?`)) return
+    setSummary(finishSession())
+  }
+
+  const modalItem = modal && items.find((i) => i.uid === modal.uid)
+  return (
+    <div className="session">
+      <header className="sbar">
+        <button className="icon" onClick={() => go('inicio')} aria-label="Salir">‹</button>
+        <div className="grow">
+          <b>{active.name}</b>
+          <div className="muted small">{fmtTime((now - new Date(active.started_at)) / 1000)}{loc ? ' · ' + loc.name : ''}</div>
+        </div>
+        <button className="btn small primary" onClick={finish}>Terminar</button>
+      </header>
+
+      <div className="progress">
+        <ProgressRing done={doneN} total={totalN} size={96} />
+        <div className="grow">
+          <div className="pstats">
+            <div><b>{setsDone}</b><span>series</span></div>
+            <div><b>{Math.round(vol)}</b><span>kg volumen</span></div>
+            <div><b>{totalN - doneN}</b><span>quedan</span></div>
+          </div>
+          <div className="chips">
+            {items.map((i) => (
+              <button key={i.uid} title={exMap[i.exercise_id]?.name} className={'dot ' + i.status + (i === current ? ' cur' : '')} onClick={() => setModal({ type: 'item', uid: i.uid })} />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {current ? (
+        <Current key={current.uid} item={current} ex={exMap[current.exercise_id]} loc={loc}
+          patch={(fn) => patchItem(current.uid, fn)}
+          onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })}
+          onDone={() => { patchItem(current.uid, { status: 'done' }); setRest((r) => r) }}
+          onLater={() => later(current.uid)}
+          onSkip={() => patchItem(current.uid, { status: 'skipped' })}
+          onSub={() => setModal({ type: 'sub', uid: current.uid })}
+          onInfo={() => setModal({ type: 'info', uid: current.uid })}
+          pendingCount={items.filter((i) => i.status === 'pending').length} />
+      ) : (
+        <div className="card center done-card">
+          <h2>🎉 ¡Sesión completada!</h2>
+          <p className="muted">{doneN} ejercicios · {setsDone} series · {Math.round(vol)} kg</p>
+          {skippedN > 0 && <p className="small">Omitiste {skippedN}. Puedes recuperarlos desde la lista de abajo.</p>}
+          <button className="btn primary block" onClick={finish}>Terminar y guardar</button>
+        </div>
+      )}
+
+      <h3 className="pad">Orden de la sesión</h3>
+      <div className="list pad">
+        {items.map((i, n) => {
+          const ex = exMap[i.exercise_id]
+          return (
+            <button key={i.uid} className={'item q ' + i.status + (i === current ? ' cur' : '')} onClick={() => setModal({ type: 'item', uid: i.uid })}>
+              <span className="qn">{i.status === 'done' ? '✓' : i.status === 'skipped' ? '–' : n + 1}</span>
+              <Thumb ex={ex} />
+              <div className="grow">
+                <b>{ex?.name}</b>
+                <div className="muted small">
+                  {i.sets.filter((s) => s.done).length}/{i.sets.length} series
+                  {i.postponed ? ' · aplazado' : ''}{i.status === 'skipped' ? ' · omitido' : ''}
+                  {loc && ex && !isAvailable(ex, loc) && i.status === 'pending' ? <span className="warn"> · sin material</span> : ''}
+                </div>
+              </div>
+            </button>
+          )
+        })}
+        <button className="btn block" onClick={() => setModal({ type: 'add' })}>+ Añadir ejercicio</button>
+        <button className="link danger center" onClick={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
+      </div>
+
+      {rest && <RestBar rest={rest} now={now} setRest={setRest} />}
+
+      {modal?.type === 'info' && modalItem && (
+        <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}><ExerciseInfo ex={exMap[modalItem.exercise_id]} /></Modal>
+      )}
+      {modal?.type === 'sub' && modalItem && (
+        <SubPicker ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
+          onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />
+      )}
+      {modal?.type === 'add' && (
+        <ExercisePicker location={loc} onClose={() => setModal(null)} onPick={(ex) => { addExercise(ex); setModal(null) }} />
+      )}
+      {modal?.type === 'item' && modalItem && (
+        <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}>
+          <div className="col gap">
+            {modalItem !== current && <button className="btn primary" onClick={() => { doNow(modalItem.uid); setModal(null) }}>▶ Hacerlo ahora</button>}
+            {modalItem.status === 'pending' && modalItem === current && <button className="btn" onClick={() => { later(modalItem.uid); setModal(null) }}>⏭ Más tarde</button>}
+            {modalItem.status === 'pending' && <button className="btn" onClick={() => setModal({ type: 'sub', uid: modalItem.uid })}>⇄ Sustituir</button>}
+            {modalItem.status === 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'skipped' }); setModal(null) }}>✕ Omitir</button>}
+            {modalItem.status !== 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'pending' }); setModal(null) }}>↺ Volver a pendiente</button>}
+            <button className="btn" onClick={() => setModal({ type: 'info', uid: modalItem.uid })}>ⓘ Ver técnica</button>
+            <button className="btn danger" onClick={() => { updateActive((s) => ({ ...s, items: s.items.filter((i) => i.uid !== modalItem.uid) })); setModal(null) }}>Quitar de la sesión</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub, onInfo, pendingCount }) {
+  const { getSetting, saveSetting, lastPerf } = useStore()
+  const metric = METRICS[ex?.metric] || METRICS.peso_reps
+  const avail = isAvailable(ex, loc)
+  const last = ex && lastPerf(ex.id)
+  const saved = ex && loc ? getSetting(ex.id, loc.id) : {}
+  const [vals, setVals] = useState(saved)
+  const [newField, setNewField] = useState(null)
+  const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])]
+  const commitSettings = (v) => { if (ex && loc) saveSetting(ex.id, loc.id, v) }
+
+  const setSet = (i, patchSet) => patch((it) => ({ ...it, sets: it.sets.map((s, j) => (j === i ? { ...s, ...patchSet } : s)) }))
+  const toggle = (i) => {
+    const s = item.sets[i]
+    const nowDone = !s.done
+    patch((it) => {
+      const sets = it.sets.map((x, j) => (j === i ? { ...x, done: nowDone } : x))
+      // propaga el peso a las series siguientes no hechas
+      if (nowDone) for (let k = i + 1; k < sets.length; k++) if (!sets[k].done && !sets[k].w && s.w) sets[k] = { ...sets[k], w: s.w }
+      return { ...it, sets }
+    })
+    if (nowDone) {
+      const allDone = item.sets.every((x, j) => (j === i ? true : x.done))
+      if (allDone) { onDone(); onRest(item.target?.rest || 0) } else onRest(item.target?.rest || 0)
+    }
+  }
+  if (!ex) return <div className="card">Ejercicio desconocido</div>
+  const missing = ex.equipment.filter((k) => loc && !loc.equipment.includes(k))
+
+  return (
+    <div className="card current">
+      <div className="row gap">
+        <div onClick={onInfo} className="clickable"><ExerciseAnim ex={ex} size="sm" /></div>
+        <div className="grow">
+          <span className="muted small">AHORA{pendingCount > 1 ? ` · después quedan ${pendingCount - 1}` : ''}</span>
+          <h2 className="exname">{ex.name}</h2>
+          <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s</div>
+          <button className="link small" onClick={onInfo}>Ver técnica y reglas ›</button>
+        </div>
+      </div>
+
+      {!avail && (
+        <div className="alert">⚠ En {loc.name} no tienes: {missing.map((k) => EQUIPMENT[k] || k).join(', ')}. <button className="link" onClick={onSub}>Sustituir</button></div>
+      )}
+      {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}>✓ {r}</li>)}</ul>}
+
+      {loc && (
+        <div className="settings">
+          {fields.map((f) => (
+            <label key={f}>{f}<input value={vals[f] ?? ''} placeholder="—" onChange={(e) => setVals({ ...vals, [f]: e.target.value })} onBlur={() => commitSettings(vals)} /></label>
+          ))}
+          {newField === null
+            ? <button className="chip" onClick={() => setNewField('')}>+ ajuste</button>
+            : <label>Nuevo ajuste<input autoFocus value={newField} placeholder="Ej.: Agarre" onChange={(e) => setNewField(e.target.value)}
+                onBlur={() => { const k = newField.trim(); if (k) { const v = { ...vals, [k]: '' }; setVals(v); commitSettings(v) } setNewField(null) }} /></label>}
+        </div>
+      )}
+
+      <table className="sets">
+        <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{FIELD_LABEL[f]}</th>)}<th /></tr></thead>
+        <tbody>
+          {item.sets.map((s, i) => (
+            <tr key={i} className={s.done ? 'done' : ''}>
+              <td>{i + 1}</td>
+              {metric.fields.map((f) => (
+                <td key={f}>
+                  <input type="number" inputMode="decimal" step={f === 'w' ? 0.5 : 1} value={s[f] ?? ''} onChange={(e) => setSet(i, { [f]: e.target.value })}
+                    placeholder={last?.sets[i]?.[f] != null && last.sets[i][f] !== '' ? String(last.sets[i][f]) : ''} />
+                </td>
+              ))}
+              <td><button className={'tick' + (s.done ? ' on' : '')} onClick={() => toggle(i)} aria-label="Serie hecha">✓</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="row gap small-actions">
+        <button className="link small" onClick={() => patch((it) => ({ ...it, sets: [...it.sets, { ...it.sets[it.sets.length - 1], done: false }] }))}>+ serie</button>
+        {item.sets.length > 1 && <button className="link small" onClick={() => patch((it) => ({ ...it, sets: it.sets.slice(0, -1) }))}>− serie</button>}
+        {last && <span className="muted small grow right">Última vez: {last.sets.map((x) => (x.w ? `${x.w}×${x.r}` : x.r || x.t)).join(' · ')}</span>}
+      </div>
+      <input className="note" placeholder="Nota (sensaciones, molestias…)" value={item.note || ''} onChange={(e) => patch({ note: e.target.value })} />
+
+      <div className="actions">
+        <button className="btn primary big" onClick={onDone}>✓ Hecho</button>
+        <button className="btn" onClick={onLater}>⏭ Más tarde</button>
+        <button className="btn" onClick={onSub}>⇄ Sustituir</button>
+        <button className="btn" onClick={onSkip}>✕ Omitir</button>
+      </div>
+    </div>
+  )
+}
+
+function SubPicker({ ex, all, loc, exclude, onPick, onClose }) {
+  const [full, setFull] = useState(false)
+  const subs = substitutes(ex, all, loc, exclude)
+  if (full || !subs.length) return <ExercisePicker location={loc} title={'Sustituir ' + (ex?.name || '')} onPick={onPick} onClose={onClose} />
+  return (
+    <Modal title={'Alternativas a ' + ex.name} onClose={onClose}>
+      <p className="muted small">Trabajan los mismos músculos{loc ? ' y puedes hacerlas en ' + loc.name : ''}.</p>
+      <div className="list">
+        {subs.map((e) => (
+          <button key={e.id} className="item" onClick={() => onPick(e)}>
+            <Thumb ex={e} />
+            <div className="grow"><b>{e.name}</b><div className="muted small">{muscles(e.primary_muscles)}</div></div>
+          </button>
+        ))}
+      </div>
+      <button className="btn block" onClick={() => setFull(true)}>Buscar otro ejercicio…</button>
+    </Modal>
+  )
+}
+
+function RestBar({ rest, now, setRest }) {
+  const left = Math.max(0, (rest.end - now) / 1000)
+  return (
+    <div className={'restbar' + (left <= 0 ? ' over' : '')}>
+      <div className="restfill" style={{ width: (100 * left) / rest.total + '%' }} />
+      <span>Descanso</span>
+      <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
+      <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}>+15s</button>
+      <button className="chip" onClick={() => setRest(null)}>Saltar</button>
+    </div>
+  )
+}
+
+function Summary({ s }) {
+  const { exMap } = useStore()
+  const done = s.items.filter((i) => i.status === 'done')
+  const mins = Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 60000)
+  return (
+    <div className="page">
+      <h1>¡Buen trabajo! 💪</h1>
+      <div className="stats">
+        <div><b>{mins}</b><span>minutos</span></div>
+        <div><b>{done.length}</b><span>ejercicios</span></div>
+        <div><b>{Math.round(sessionVolume(s.items))}</b><span>kg volumen</span></div>
+      </div>
+      <div className="list">
+        {done.map((i) => (
+          <div key={i.uid} className="item"><div className="grow"><b>{exMap[i.exercise_id]?.name}</b>
+            <div className="muted small">{i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || x.t + 's')).join(' · ')}</div></div></div>
+        ))}
+      </div>
+      <button className="btn primary block" onClick={() => go('inicio')}>Volver al inicio</button>
+    </div>
+  )
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)()
+    ;[0, 0.25].forEach((t) => {
+      const o = ctx.createOscillator(), g = ctx.createGain()
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination)
+      g.gain.setValueAtTime(0.2, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2)
+      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2)
+    })
+  } catch { /* sin audio */ }
+}
+
+// Mantiene la pantalla encendida durante la sesión
+function useWakeLock() {
+  useEffect(() => {
+    let lock
+    const req = async () => { try { lock = await navigator.wakeLock?.request('screen') } catch { /* no soportado */ } }
+    const vis = () => document.visibilityState === 'visible' && req()
+    req(); document.addEventListener('visibilitychange', vis)
+    return () => { document.removeEventListener('visibilitychange', vis); lock?.release?.() }
+  }, [])
+}

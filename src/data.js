@@ -1,0 +1,86 @@
+export const IMG_BASE = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/'
+
+export const EQUIPMENT_GROUPS = [
+  ['Peso libre', [
+    ['barra', 'Barra olímpica y discos'], ['mancuernas', 'Mancuernas'], ['kettlebell', 'Kettlebells'],
+    ['banco', 'Banco plano'], ['banco_inclinado', 'Banco inclinable'], ['rack', 'Rack / jaula'],
+    ['balon_medicinal', 'Balón medicinal / slam ball'], ['rueda_abdominal', 'Rueda abdominal'],
+  ]],
+  ['Máquinas', [
+    ['polea', 'Poleas'], ['jalon', 'Jalón'], ['smith', 'Máquina Smith'], ['maquina_prensa', 'Prensa'],
+    ['maquina_hack', 'Sentadilla hack'], ['maquina_extension', 'Extensión de cuádriceps'],
+    ['maquina_curl_femoral', 'Curl femoral'], ['maquina_gemelos', 'Gemelos'],
+    ['maquina_abductor', 'Abductores / aductores'], ['maquina_pecho', 'Press de pecho'],
+    ['maquina_contractora', 'Contractora (pec deck)'], ['maquina_hombro', 'Press de hombro'],
+    ['maquina_remo', 'Remo en máquina'], ['banco_lumbar', 'Banco de lumbares'],
+  ]],
+  ['Peso corporal / CrossFit', [
+    ['barra_dominadas', 'Barra de dominadas'], ['paralelas', 'Paralelas / fondos'], ['anillas', 'Anillas'],
+    ['cajon', 'Cajón pliométrico'], ['comba', 'Comba'], ['cuerda_trepa', 'Cuerda de trepa'],
+    ['cuerdas_batalla', 'Cuerdas de batalla'], ['trineo', 'Trineo'],
+  ]],
+  ['Cardio', [
+    ['remo_ergometro', 'Remo ergómetro'], ['bici', 'Bicicleta estática'], ['bici_aire', 'Bici de aire'],
+    ['cinta', 'Cinta de correr'], ['eliptica', 'Elíptica'],
+  ]],
+]
+export const EQUIPMENT = Object.fromEntries(EQUIPMENT_GROUPS.flatMap(([, l]) => l))
+
+export const MUSCLES = {
+  cuadriceps: 'Cuádriceps', isquios: 'Isquiotibiales', gluteos: 'Glúteos', gemelos: 'Gemelos',
+  aductores: 'Aductores', abductores: 'Abductores', pecho: 'Pecho', dorsales: 'Dorsales',
+  espalda_media: 'Espalda media', trapecio: 'Trapecio', lumbares: 'Lumbares', hombros: 'Hombros',
+  biceps: 'Bíceps', triceps: 'Tríceps', antebrazos: 'Antebrazos', abdominales: 'Abdominales',
+  oblicuos: 'Oblicuos', cuerpo_completo: 'Cuerpo completo',
+}
+export const CATEGORIES = { fuerza: 'Fuerza', crossfit: 'CrossFit', cardio: 'Cardio' }
+export const METRICS = {
+  peso_reps: { label: 'Peso × reps', fields: ['w', 'r'] },
+  reps: { label: 'Repeticiones', fields: ['w', 'r'] },
+  tiempo: { label: 'Tiempo', fields: ['t'] },
+  cardio: { label: 'Tiempo / distancia', fields: ['t', 'd'] },
+  distancia: { label: 'Peso × distancia', fields: ['w', 'd'] },
+}
+export const FIELD_LABEL = { w: 'kg', r: 'reps', t: 'seg', d: 'm' }
+
+export const isAvailable = (ex, location) =>
+  !location || !ex || ex.equipment.every((k) => location.equipment.includes(k))
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+
+export const defaultTarget = (ex) => {
+  const m = ex?.metric
+  if (m === 'tiempo') return { sets: 3, reps: 30, rest: 60 }
+  if (m === 'cardio') return { sets: 1, reps: 600, rest: 60 }
+  if (m === 'distancia') return { sets: 3, reps: 20, rest: 90 }
+  if (ex?.category === 'crossfit') return { sets: 3, reps: 12, rest: 60 }
+  return { sets: 3, reps: 10, rest: 90 }
+}
+
+export const fmtTime = (s) => {
+  s = Math.max(0, Math.round(s))
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0')
+}
+export const fmtDate = (d) => new Date(d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })
+
+export const setVolume = (s) => (s.done && s.w && s.r ? s.w * s.r : 0)
+export const sessionVolume = (items) => items.reduce((a, it) => a + it.sets.reduce((b, s) => b + setVolume(s), 0), 0)
+// 1RM estimado (Epley)
+export const e1rm = (w, r) => (w && r ? Math.round(w * (1 + r / 30)) : 0)
+
+// Sustitutos: mismo músculo principal, disponibles en el lugar, ordenados por coincidencia
+export function substitutes(ex, all, location, excludeIds = []) {
+  if (!ex) return []
+  return all
+    .filter((o) => o.id !== ex.id && !excludeIds.includes(o.id) && isAvailable(o, location))
+    .map((o) => {
+      const p = o.primary_muscles.filter((m) => ex.primary_muscles.includes(m)).length
+      const s = o.secondary_muscles.filter((m) => ex.primary_muscles.includes(m)).length
+      return { o, score: p * 3 + s + (o.category === ex.category ? 1 : 0) + (o.metric === ex.metric ? 0.5 : 0) }
+    })
+    .filter((x) => x.score >= 3)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map((x) => x.o)
+}
