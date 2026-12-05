@@ -172,3 +172,11 @@ input[type=checkbox] { width: auto; accent-color: var(--acc); }
 .restfill { position: absolute !important; left: 0; top: 0; bottom: 0; background: #ff7a1a33; transition: width .5s linear; }
 .restbar b { font-size: 1.5rem; flex: 1; font-variant-numeric: tabular-nums; }
 .restbar.over { border-color: var(--ok); background: #12301f; }
+
+/* IA */
+.chip.on { background: var(--acc); border-color: var(--acc); color: #1a0d00; }
+.field { display: block; margin: .8rem 0; }
+.field > span { display: block; margin-bottom: .4rem; font-size: .85rem; color: var(--mut); }
+label > textarea { margin-top: .3rem; resize: vertical; }
+.ai-note { color: var(--acc2); margin-top: .2rem; }
+.ai-item { border-color: var(--acc); }

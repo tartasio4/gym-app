@@ -203,6 +203,7 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
           <span className="muted small">AHORA{pendingCount > 1 ? ` · después quedan ${pendingCount - 1}` : ''}</span>
           <h2 className="exname">{ex.name}</h2>
           <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s</div>
+          {item.target.hint && <div className="small ai-note">✨ {item.target.hint}</div>}
           <button className="link small" onClick={onInfo}>Ver técnica y reglas ›</button>
         </div>
       </div>
