@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
-import { fmtDate, sessionVolume } from '../data'
+import { SERIES_LABEL, exerciseSeries, fmtDate, seriesKey, sessionVolume } from '../data'
 import { Thumb } from '../components/ui'
 
 export default function History({ param }) {
   const { history, exMap, locations, deleteSession } = useStore()
+  const [tab, setTab] = useState('sesiones')
   const s = param && history.find((x) => x.id === param)
   const locName = (id) => locations.find((l) => l.id === id)?.name
   const mins = (x) => Math.round((new Date(x.finished_at) - new Date(x.started_at)) / 60000)
@@ -45,8 +47,13 @@ export default function History({ param }) {
   return (
     <div className="page">
       <header className="top"><h1>Historial</h1></header>
-      {!history.length && <p className="muted center">Aún no has terminado ninguna sesión.</p>}
-      {Object.entries(weeks).map(([w, list]) => (
+      <div className="chips">
+        <button className={'chip' + (tab === 'sesiones' ? ' on' : '')} onClick={() => setTab('sesiones')}>Sesiones</button>
+        <button className={'chip' + (tab === 'progreso' ? ' on' : '')} onClick={() => setTab('progreso')}>🏆 Progreso y récords</button>
+      </div>
+      {tab === 'progreso' && <Progress />}
+      {tab === 'sesiones' && !history.length && <p className="muted center">Aún no has terminado ninguna sesión.</p>}
+      {tab === 'sesiones' && Object.entries(weeks).map(([w, list]) => (
         <div key={w}>
           <h3 className="muted">Semana del {new Date(w).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} · {list.length} sesiones</h3>
           <div className="list">
@@ -63,5 +70,56 @@ export default function History({ param }) {
         </div>
       ))}
     </div>
+  )
+}
+
+function Progress() {
+  const { history, exMap } = useStore()
+  const [sel, setSel] = useState(null)
+  const ids = [...new Set(history.flatMap((s) => s.items.filter((i) => i.status === 'done').map((i) => i.exercise_id)))]
+  const rows = ids.map((id) => {
+    const pts = exerciseSeries(history, id)
+    if (!pts.length) return null
+    const k = seriesKey(pts)
+    return { id, pts, k, best: Math.max(...pts.map((p) => p[k])), last: pts[pts.length - 1][k], maxW: Math.max(...pts.map((p) => p.maxW)) }
+  }).filter(Boolean).sort((a, b) => b.pts.length - a.pts.length)
+  if (!rows.length) return <p className="muted center">Aún no hay datos. Termina sesiones anotando pesos y repeticiones para ver tu progreso.</p>
+  const cur = rows.find((r) => r.id === sel)
+  return (
+    <>
+      {cur && (
+        <div className="card">
+          <div className="row gap"><b className="grow">{exMap[cur.id]?.name}</b><button className="link" onClick={() => setSel(null)}>Cerrar</button></div>
+          <div className="muted small">{SERIES_LABEL[cur.k]} · récord {cur.best}{cur.maxW ? ` · mayor peso ${cur.maxW} kg` : ''}</div>
+          <Chart pts={cur.pts} k={cur.k} />
+        </div>
+      )}
+      <div className="list">
+        {rows.map((r) => (
+          <button key={r.id} className="item" onClick={() => setSel(r.id)}>
+            <Thumb ex={exMap[r.id]} />
+            <div className="grow"><b>{exMap[r.id]?.name || r.id}</b>
+              <div className="muted small">{r.pts.length} sesiones · récord {r.best} · última {r.last}{r.k === 'e1rm' ? ' kg (1RM est.)' : r.k === 'maxT' ? ' s' : r.k === 'maxD' ? ' m' : ' reps'}</div></div>
+            <span className="muted">›</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function Chart({ pts, k }) {
+  const W = 320, H = 130, P = 22
+  if (pts.length < 2) return <p className="muted small">Hacen falta al menos 2 sesiones para dibujar la gráfica.</p>
+  const vs = pts.map((p) => p[k]), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1
+  const X = (i) => P + (i * (W - 2 * P)) / (pts.length - 1), Y = (v) => H - P - ((v - lo) / span) * (H - 2 * P)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Progreso">
+      <polyline points={pts.map((p, i) => `${X(i)},${Y(p[k])}`).join(' ')} fill="none" stroke="var(--acc)" strokeWidth="2.5" />
+      {pts.map((p, i) => <circle key={i} cx={X(i)} cy={Y(p[k])} r="3.5" fill="var(--acc)" />)}
+      <text x={P} y={12} className="chart-t">{hi}</text><text x={P} y={H - 6} className="chart-t">{lo}</text>
+      <text x={W - P} y={H - 6} textAnchor="end" className="chart-t">{new Date(pts[pts.length - 1].date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</text>
+      <text x={P + 24} y={H - 6} className="chart-t">{new Date(pts[0].date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</text>
+    </svg>
   )
 }

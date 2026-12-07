@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
-import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, isAvailable, itemMinutes, sessionVolume, substitutes, suggestProgression } from '../data'
+import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, ProgressRing, Thumb, muscles } from '../components/ui'
 
 export default function Session() {
@@ -98,11 +98,23 @@ export default function Session() {
       {current && current.circuit ? (
         <Circuit key={current.circuit} group={items.filter((i) => i.circuit === current.circuit && i.status === 'pending')} exMap={exMap}
           setField={(uid, k, patchSet) => patchItem(uid, (it) => ({ ...it, sets: it.sets.map((x, j) => (j === k ? { ...x, ...patchSet } : x)) }))}
-          onRound={(r, group) => {
+          now={now}
+          onStartClock={(group) => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.uid === group[0].uid ? { ...i, amrapStart: Date.now() } : i)) }))}
+          onFinishAmrap={(group) => {
             const ids = new Set(group.map((g) => g.uid))
             updateActive((st) => ({ ...st, items: st.items.map((i) => {
               if (!ids.has(i.uid)) return i
-              const sets = i.sets.map((x, j) => (j === r ? { ...x, done: true } : x))
+              const sets = i.sets.filter((x) => x.done)
+              return { ...i, sets: sets.length ? sets : i.sets, status: sets.length ? 'done' : 'skipped' }
+            }) }))
+          }}
+          onRound={(r, group) => {
+            const ids = new Set(group.map((g) => g.uid))
+            const amrap = !!group[0].target?.amrap
+            updateActive((st) => ({ ...st, items: st.items.map((i) => {
+              if (!ids.has(i.uid)) return i
+              let sets = i.sets.map((x, j) => (j === r ? { ...x, done: true } : x))
+              if (amrap && r === sets.length - 1) sets = [...sets, { ...sets[r], done: false }] // AMRAP: otra ronda más
               return { ...i, sets, status: sets.every((x) => x.done) ? 'done' : i.status }
             }) }))
             const sec = +group[group.length - 1].target?.rest || 0
@@ -187,22 +199,30 @@ export default function Session() {
 }
 
 // Circuito: varios ejercicios que se hacen seguidos, ronda a ronda
-function Circuit({ group, exMap, setField, onRound, onSkip, onInfo }) {
+function Circuit({ group, exMap, now, setField, onRound, onSkip, onInfo, onStartClock, onFinishAmrap }) {
   const r = group[0].sets.findIndex((x) => !x.done)
   if (r < 0) return null
+  const amrap = +group[0].target?.amrap || 0
+  const start = group[0].amrapStart
+  const left = amrap && start ? Math.max(0, amrap * 60 - (now - start) / 1000) : null
   const rounds = group[0].sets.length
-  const timedEx = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
   const lastRest = +group[group.length - 1].target?.rest || 0
   return (
     <div className="card current">
-      <span className="muted small">CIRCUITO · {group.length} ejercicios</span>
-      <h2 className="exname">Ronda {r + 1} de {rounds}</h2>
+      <span className="muted small">{amrap ? `AMRAP ${amrap} min` : 'CIRCUITO'} · {group.length} ejercicios</span>
+      <h2 className="exname">{amrap ? `Ronda ${r + 1}` : `Ronda ${r + 1} de ${rounds}`}</h2>
+      {amrap > 0 && (
+        <div className={'amrap' + (left === 0 ? ' over' : '')}>
+          {start ? <b>{left > 0 ? fmtTime(left) : '¡Tiempo!'}</b> : <button className="btn primary" onClick={() => onStartClock(group)}>▶ Empezar reloj ({amrap} min)</button>}
+          {start && <span className="muted small"> · {r} ronda{r === 1 ? '' : 's'} completada{r === 1 ? '' : 's'}</span>}
+        </div>
+      )}
       {group[0].target.note && <div className="small ai-note">📝 {group[0].target.note}</div>}
       <div className="list">
         {group.map((it) => {
           const ex = exMap[it.exercise_id]
           const st = it.sets[r] || {}
-          const timed = timedEx(ex)
+          const fields = (METRICS[ex?.metric] || METRICS.peso_reps).fields
           return (
             <div key={it.uid} className="item circ-row">
               <Thumb ex={ex} />
@@ -210,21 +230,19 @@ function Circuit({ group, exMap, setField, onRound, onSkip, onInfo }) {
                 <b>{ex?.name || it.exercise_id}</b>
                 {it.target.note && it.target.note !== group[0].target.note && <div className="muted small">{it.target.note}</div>}
               </div>
-              <label className="circ-f">{timed ? 'seg' : 'reps'}
-                <input type="number" inputMode="numeric" value={(timed ? st.t : st.r) ?? ''} onChange={(e) => setField(it.uid, r, timed ? { t: e.target.value } : { r: e.target.value })} />
-              </label>
-              {!timed && ex?.metric !== 'distancia' && (
-                <label className="circ-f">kg
-                  <input type="number" inputMode="decimal" step="0.5" value={st.w ?? ''} onChange={(e) => setField(it.uid, r, { w: e.target.value })} />
+              {fields.map((f) => (
+                <label key={f} className="circ-f">{FIELD_LABEL[f]}
+                  <input type="number" inputMode="decimal" step={f === 'w' ? 0.5 : 1} value={st[f] ?? ''} onChange={(e) => setField(it.uid, r, { [f]: e.target.value })} />
                 </label>
-              )}
+              ))}
               <button className="icon" onClick={() => onInfo(it.uid)} aria-label="Técnica">ⓘ</button>
             </div>
           )
         })}
       </div>
       <div className="actions">
-        <button className="btn primary big" onClick={() => onRound(r, group)}>✓ Ronda {r + 1} hecha{r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
+        <button className="btn primary big" onClick={() => onRound(r, group)}>✓ Ronda {r + 1} hecha{!amrap && r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
+        {amrap > 0 && <button className="btn" onClick={() => onFinishAmrap(group)}>🏁 Terminar AMRAP</button>}
         <button className="btn" onClick={onSkip}>✕ Omitir circuito</button>
       </div>
     </div>
@@ -393,7 +411,15 @@ function RestBar({ rest, now, setRest }) {
 }
 
 function Summary({ s }) {
-  const { exMap } = useStore()
+  const { exMap, history } = useStore()
+  const prev = history.filter((h) => h.id !== s.id)
+  const records = s.items.filter((i) => i.status === 'done').map((i) => {
+    const old = exerciseSeries(prev, i.exercise_id), cur = bestOfItem(i)
+    if (!old.length) return null // primera vez: no es récord, es el punto de partida
+    const k = seriesKey([...old, { ...cur }])
+    const best = Math.max(...old.map((p) => p[k]))
+    return cur[k] > best ? { name: exMap[i.exercise_id]?.name, k, v: cur[k], old: best } : null
+  }).filter(Boolean)
   const done = s.items.filter((i) => i.status === 'done')
   const mins = Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 60000)
   return (
@@ -404,6 +430,12 @@ function Summary({ s }) {
         <div><b>{done.length}</b><span>ejercicios</span></div>
         <div><b>{Math.round(sessionVolume(s.items))}</b><span>kg volumen</span></div>
       </div>
+      {records.length > 0 && (
+        <div className="card hint">
+          <b>🏆 Nuevos récords</b>
+          {records.map((r) => <div key={r.name} className="small">{r.name}: {r.v} {r.k === 'e1rm' ? 'kg (1RM est.)' : r.k === 'maxT' ? 's' : r.k === 'maxD' ? 'm' : 'reps'} <span className="muted">(antes {r.old})</span></div>)}
+        </div>
+      )}
       <div className="list">
         {done.map((i) => (
           <div key={i.uid} className="item"><div className="grow"><b>{exMap[i.exercise_id]?.name}</b>

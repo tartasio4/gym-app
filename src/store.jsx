@@ -174,7 +174,7 @@ export function StoreProvider({ children }) {
     const sets = Array.from({ length: t.sets }, (_, i) => {
       const prev = last?.sets[i] || last?.sets[last.sets.length - 1]
       const reps = scheme ? scheme[i] : t.reps
-      return { w: t.weight ?? prev?.w ?? '', r: reps ?? prev?.r ?? '', t: timed ? reps : '', d: prev?.d ?? '', done: false }
+      return { w: t.weight ?? prev?.w ?? '', r: reps ?? prev?.r ?? '', t: timed ? reps : '', d: t.dist ?? prev?.d ?? '', done: false }
     })
     return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: t.note || '', circuit: t.circuit || null }
   }

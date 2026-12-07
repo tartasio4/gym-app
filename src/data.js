@@ -101,3 +101,24 @@ export const suggestProgression = (last, target, ex) => {
 
 // Minutos estimados que cuesta un ejercicio pendiente
 export const itemMinutes = (it) => it.sets.filter((s) => !s.done).length * (40 + (+it.target?.rest || 0)) / 60
+
+// Mejor marca de un ejercicio dentro de una sesión (solo series hechas)
+export const bestOfItem = (it) => {
+  const sets = (it.sets || []).filter((s) => s.done)
+  const n = (v) => +v || 0
+  return {
+    e1rm: Math.max(0, ...sets.map((s) => e1rm(n(s.w), n(s.r)))),
+    maxW: Math.max(0, ...sets.map((s) => n(s.w))),
+    maxR: Math.max(0, ...sets.map((s) => n(s.r))),
+    maxT: Math.max(0, ...sets.map((s) => n(s.t))),
+    maxD: Math.max(0, ...sets.map((s) => n(s.d))),
+  }
+}
+// Serie temporal de un ejercicio (de más antigua a más reciente)
+export const exerciseSeries = (history, exId) =>
+  [...history].reverse().flatMap((s) => s.items.filter((i) => i.exercise_id === exId && i.status !== 'skipped')
+    .map((i) => ({ id: s.id, date: s.started_at, ...bestOfItem(i) })))
+    .filter((p) => p.e1rm || p.maxR || p.maxT || p.maxD)
+// Qué valor representar para un ejercicio
+export const seriesKey = (pts) => (pts.some((p) => p.e1rm) ? 'e1rm' : pts.some((p) => p.maxT) ? 'maxT' : pts.some((p) => p.maxD) ? 'maxD' : 'maxR')
+export const SERIES_LABEL = { e1rm: '1RM estimado (kg)', maxT: 'Mejor tiempo (s)', maxD: 'Mejor distancia (m)', maxR: 'Mejores repeticiones' }

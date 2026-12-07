@@ -7,6 +7,7 @@ import { fmtDate, isAvailable, sessionVolume } from '../data'
 export default function Home() {
   const { auth, locations, templates, history, lastLocation, startSession, active, exMap, signOut, setLastLocation } = useStore()
   const [picked, setLocId] = useState(null)
+  const [showAll, setShowAll] = useState(false)
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
   const loc = locations.find((l) => l.id === locId)
   const weekAgo = Date.now() - 7 * 864e5
@@ -17,7 +18,12 @@ export default function Home() {
     startSession({ template, locationId: locId })
     go('sesion')
   }
-  const sorted = [...templates].sort((a, b) => (b.location_id === locId) - (a.location_id === locId))
+  // Más recientes primero: última vez usada y, si no, última edición; las del lugar actual primero
+  const lastUsed = {}
+  history.forEach((h) => { if (h.template_id && !lastUsed[h.template_id]) lastUsed[h.template_id] = h.started_at })
+  const stamp = (t) => lastUsed[t.id] || t.updated_at || ''
+  const sorted = [...templates].sort((a, b) => ((b.location_id === locId) - (a.location_id === locId)) || (stamp(a) < stamp(b) ? 1 : -1))
+  const shown = showAll ? sorted : sorted.slice(0, 4)
 
   return (
     <div className="page">
@@ -55,7 +61,7 @@ export default function Home() {
           <div className="grow"><b>✨ Sesión con IA</b><div className="muted small">Diseñada para hoy según tu material, objetivo e historial</div></div>
           <button className="btn primary" onClick={() => go('ia')}>Crear</button>
         </div>
-        {sorted.map((t) => {
+        {shown.map((t) => {
           const missing = loc ? t.items.filter((i) => exMap[i.exercise_id] && !isAvailable(exMap[i.exercise_id], loc)).length : 0
           return (
             <div key={t.id} className="item">
@@ -69,6 +75,7 @@ export default function Home() {
             </div>
           )
         })}
+        {sorted.length > 4 && <button className="btn block" onClick={() => setShowAll(!showAll)}>{showAll ? 'Ver menos' : `Ver las ${sorted.length} rutinas`}</button>}
         <div className="item">
           <div className="grow"><b>Sesión libre</b><div className="muted small">Añade ejercicios sobre la marcha</div></div>
           <button className="btn" onClick={() => start(null)}>Empezar</button>

@@ -5,9 +5,9 @@
 const x = (id, sets, reps, rest, note) => ({ exercise_id: id, sets, reps, rest, ...(note ? { note } : {}) })
 
 // Ejercicio dentro de un circuito: x pero con id de circuito, esquema de reps por ronda (o rondas × reps) y descanso entre rondas
-const c = (circuit, id, rounds, reps, rest, note) => {
+const c = (circuit, id, rounds, reps, rest, note, extra) => {
   const scheme = Array.isArray(reps) ? reps : null
-  return { exercise_id: id, circuit, sets: scheme ? scheme.length : rounds, reps: scheme ? scheme[0] : reps, ...(scheme ? { scheme } : {}), rest, ...(note ? { note } : {}) }
+  return { exercise_id: id, circuit, sets: scheme ? scheme.length : rounds, reps: scheme ? scheme[0] : reps, ...(scheme ? { scheme } : {}), rest, ...(note ? { note } : {}), ...(extra || {}) }
 }
 
 const GEN = 'Principios generales de entrenamiento de fuerza (ACSM / NSCA)'
@@ -170,10 +170,11 @@ export const PROGRAMS = [
       { name: 'Fran', items: [
         c('f', 'thruster', 3, [21, 15, 9], 0, '21-15-9 lo más rápido posible. Thrusters 43 kg (30 kg mujeres) y dominadas. Anota el tiempo total'), c('f', 'dominadas', 3, [21, 15, 9], 0) ] },
       { name: 'Cindy', items: [
-        c('ci', 'dominadas', 10, 5, 0, 'AMRAP 20 min: 5 dominadas + 10 flexiones + 15 sentadillas. Haz rondas hasta que acabe el tiempo; quita las que sobren'),
+        c('ci', 'dominadas', 10, 5, 0, 'AMRAP 20 min: 5 dominadas + 10 flexiones + 15 sentadillas. Haz tantas rondas como puedas',
+          { amrap: 20 }),
         c('ci', 'flexiones', 10, 10, 0), c('ci', 'sentadilla_aire', 10, 15, 0) ] },
       { name: 'Helen', items: [
-        c('he', 'cinta', 3, 120, 0, '3 rondas: 400 m carrera + 21 swings KB (24 kg) + 12 dominadas. En la cinta, el tiempo de los 400 m es orientativo'),
+        c('he', 'cinta', 3, 120, 0, '3 rondas: 400 m carrera + 21 swings KB (24 kg) + 12 dominadas. Anota los metros reales y el tiempo', { dist: 400 }),
         c('he', 'kettlebell_swing', 3, 21, 0), c('he', 'dominadas', 3, 12, 0) ] },
       { name: 'Annie', items: [
         c('an', 'combas_dobles', 5, [50, 40, 30, 20, 10], 0, '50-40-30-20-10 de comba doble y abdominales, lo más rápido posible'), c('an', 'crunch', 5, [50, 40, 30, 20, 10], 0) ] },
@@ -186,11 +187,12 @@ export const PROGRAMS = [
       { name: 'Isabel', items: [ x('arrancada', 1, 30, 0, '30 arrancadas con 61 kg (43 kg mujeres) lo más rápido posible. Anota el tiempo') ] },
       { name: 'Grace', items: [ x('cargada_envion', 1, 30, 0, '30 cargadas y envión con 61 kg (43 kg mujeres), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Jackie', items: [
-        c('ja', 'remo_ergometro', 1, 1000, 0, '1000 m remo → 50 thrusters (20 kg) → 30 dominadas. Anota el tiempo. (Remo: reps = metros)'),
+        c('ja', 'remo_ergometro', 1, 300, 0, '1000 m remo → 50 thrusters (20 kg) → 30 dominadas. Anota el tiempo y los metros', { dist: 1000 }),
         c('ja', 'thruster', 1, 50, 0), c('ja', 'dominadas', 1, 30, 0) ] },
       { name: 'Karen', items: [ x('wall_ball', 1, 150, 0, '150 wall balls (9 kg a 3 m; 6 kg a 2,7 m), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Mary', items: [
-        c('ma', 'hspu', 10, 5, 0, 'AMRAP 20 min: 5 hspu + 10 pistol + 15 dominadas. Haz rondas hasta que acabe el tiempo; quita las que sobren'),
+        c('ma', 'hspu', 10, 5, 0, 'AMRAP 20 min: 5 hspu + 10 pistol + 15 dominadas. Haz tantas rondas como puedas',
+          { amrap: 20 }),
         c('ma', 'pistol', 10, 10, 0), c('ma', 'dominadas', 10, 15, 0) ] },
     ],
   },

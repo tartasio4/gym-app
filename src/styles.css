@@ -189,3 +189,9 @@ label > textarea { margin-top: .3rem; resize: vertical; }
 .circ-row { align-items: center; gap: .5rem; }
 .circ-f { display: flex; flex-direction: column; font-size: .7rem; color: var(--mut); width: 3.6rem; }
 .circ-f input { width: 100%; padding: .4rem; text-align: center; }
+
+.amrap { text-align: center; margin: .6rem 0; font-size: 2rem; font-variant-numeric: tabular-nums; }
+.amrap.over b { color: var(--ok); }
+
+.chart { width: 100%; height: auto; margin-top: .6rem; }
+.chart-t { fill: var(--mut); font-size: 10px; }
