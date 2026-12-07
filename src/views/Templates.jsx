@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
 import { defaultTarget, isAvailable } from '../data'
-import { ExercisePicker, LocationSelect, Thumb, muscles } from '../components/ui'
+import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
 
 export default function Templates({ param }) {
   const { templates, locations, saveTemplate, deleteTemplate, startSession, lastLocation, active } = useStore()
@@ -38,6 +38,7 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
   const { exMap, locations } = useStore()
   const [t, setT] = useState(tpl)
   const [picker, setPicker] = useState(false)
+  const [info, setInfo] = useState(null)
   const loc = locations.find((l) => l.id === t.location_id)
   const setItem = (i, patch) => setT({ ...t, items: t.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
   const move = (i, d) => {
@@ -76,11 +77,13 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
           return (
             <div key={i} className="item col">
               <div className="row gap">
+                <button className="link-row row gap grow" onClick={() => ex && setInfo(ex)} aria-label="Ver ficha del ejercicio">
                 <Thumb ex={ex} />
                 <div className="grow">
-                  <b>{i + 1}. {ex?.name || it.exercise_id}</b>
+                  <b>{i + 1}. {ex?.name || it.exercise_id} <span className="muted small">ⓘ</span></b>
                   <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · ⚠ no disponible en {loc.name}</span> : ''}</div>
                 </div>
+                </button>
                 <div className="col tight">
                   <button className="icon" onClick={() => move(i, -1)} aria-label="Subir">▲</button>
                   <button className="icon" onClick={() => move(i, 1)} aria-label="Bajar">▼</button>
@@ -105,6 +108,7 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
         })}
       </div>
       <button className="btn block" onClick={() => setPicker(true)}>+ Añadir ejercicio</button>
+      {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {picker && (
         <ExercisePicker location={loc} onClose={() => setPicker(false)}
           onPick={(ex) => { setT({ ...t, items: [...t.items, { exercise_id: ex.id, ...defaultTarget(ex) }] }); setPicker(false) }} />

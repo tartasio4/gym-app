@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { go } from '../nav'
 import { isAvailable } from '../data'
 import { GOALS, LEVELS, ORIGEN, PROGRAMS } from '../library'
-import { LocationSelect, Thumb, muscles } from '../components/ui'
+import { ExerciseInfo, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
 
 const tplName = (p, s) => `${p.name} · ${s.name}`
 const minutes = (items) => Math.round(items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
@@ -58,6 +58,7 @@ function Program({ p }) {
   const [locId, setLocId] = useState(lastLocation || locations[0]?.id || null)
   const [open, setOpen] = useState(null)
   const [msg, setMsg] = useState('')
+  const [info, setInfo] = useState(null)
   const loc = locations.find((l) => l.id === locId)
   const has = (s) => templates.some((t) => t.name === tplName(p, s))
   const missing = (s) => s.items.filter((i) => loc && !isAvailable(exMap[i.exercise_id], loc)).length
@@ -108,10 +109,10 @@ function Program({ p }) {
                       const ex = exMap[i.exercise_id]
                       const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
                       return (
-                        <div key={j} className="item">
+                        <div key={j} className="item clickable" onClick={() => ex && setInfo(ex)}>
                           <Thumb ex={ex} />
                           <div className="grow">
-                            <b>{ex?.name || i.exercise_id}</b>
+                            <b>{ex?.name || i.exercise_id} <span className="muted small">ⓘ</span></b>
                             <div className="muted small">{i.circuit ? 'Circuito · ' : ''}{i.scheme ? i.scheme.join('-') : `${i.sets}×${i.reps}`}{timed ? ' s' : ''}{i.rest ? ` · descanso ${i.rest}s` : ''}{ex ? ' · ' + muscles(ex.primary_muscles) : ''}</div>
                             {i.note && <div className="small">📝 {i.note}</div>}
                           </div>
@@ -129,6 +130,7 @@ function Program({ p }) {
           )
         })}
       </div>
+      {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
     </div>
   )
 }
