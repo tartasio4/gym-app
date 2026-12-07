@@ -19,7 +19,7 @@ export default function Templates({ param }) {
   const locName = (id) => locations.find((l) => l.id === id)?.name
   return (
     <div className="page">
-      <header className="top"><h1>Rutinas</h1><button className="btn primary" onClick={() => go('rutinas', 'nueva')}>+ Nueva</button></header>
+      <header className="top"><h1>Rutinas</h1><div className="row gap"><button className="btn" onClick={() => go('biblioteca')}>📚 Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}>+ Nueva</button></div></header>
       <p className="muted">Prepara tus sesiones con antelación: ejercicios, series, repeticiones y descanso.</p>
       <div className="list">
         {templates.map((t) => (

@@ -8,6 +8,7 @@ import Library from './views/Library'
 import Templates from './views/Templates'
 import Session from './views/Session'
 import History from './views/History'
+import SessionLibrary from './views/SessionLibrary'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -40,6 +41,7 @@ export default function App() {
   let page
   if (inSession) page = <Session />
   else if (view === 'rutinas') page = <Templates param={param} />
+  else if (view === 'biblioteca') page = <SessionLibrary param={param} />
   else if (view === 'ejercicios') page = <Library param={param} />
   else if (view === 'lugares') page = <Locations param={param} />
   else if (view === 'historial') page = <History param={param} />

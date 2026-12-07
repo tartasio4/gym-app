@@ -172,7 +172,7 @@ export function StoreProvider({ children }) {
       const prev = last?.sets[i] || last?.sets[last.sets.length - 1]
       return { w: t.weight ?? prev?.w ?? '', r: t.reps ?? prev?.r ?? '', t: ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? t.reps : '', d: prev?.d ?? '', done: false }
     })
-    return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: '' }
+    return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: t.note || '' }
   }
   const pushActive = (s) => enqueue({ type: 'upsert', table: 'sessions', row: { ...s, updated_at: new Date().toISOString() } })
 

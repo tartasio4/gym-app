@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import { useStore } from '../store'
+import { go } from '../nav'
+import { isAvailable } from '../data'
+import { GOALS, LEVELS, ORIGEN, PROGRAMS } from '../library'
+import { LocationSelect, Thumb, muscles } from '../components/ui'
+
+const tplName = (p, s) => `${p.name} · ${s.name}`
+const minutes = (items) => Math.round(items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
+
+export default function SessionLibrary({ param }) {
+  const program = PROGRAMS.find((p) => p.id === param)
+  return program ? <Program p={program} /> : <Browse />
+}
+
+function Browse() {
+  const [goal, setGoal] = useState('')
+  const [level, setLevel] = useState('')
+  const [q, setQ] = useState('')
+  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const list = PROGRAMS.filter((p) => (!goal || p.goal === goal) && (!level || p.level === level) &&
+    (!q || norm(p.name + ' ' + p.sessions.map((s) => s.name).join(' ')).includes(norm(q))))
+  return (
+    <div className="page">
+      <header className="top"><button className="link" onClick={() => go('rutinas')}>‹ Rutinas</button></header>
+      <h1>📚 Biblioteca de sesiones</h1>
+      <p className="muted">{PROGRAMS.length} programas y {PROGRAMS.reduce((a, p) => a + p.sessions.length, 0)} sesiones listas. Añádelas a tus rutinas o empieza directamente.</p>
+      <div className="filters">
+        <input placeholder="Buscar (Fran, pierna, HIIT…)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select value={goal} onChange={(e) => setGoal(e.target.value)}>
+          <option value="">Todos los objetivos</option>
+          {Object.entries(GOALS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select value={level} onChange={(e) => setLevel(e.target.value)}>
+          <option value="">Todos los niveles</option>
+          {Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <div className="list">
+        {list.map((p) => (
+          <button key={p.id} className="item col" onClick={() => go('biblioteca', p.id)}>
+            <div className="row gap"><b className="grow">{p.name}</b><span className="muted">›</span></div>
+            <div className="tags">
+              <span className="tag hi">{GOALS[p.goal]}</span><span className="tag">{LEVELS[p.level]}</span>
+              <span className="tag">{p.sessions.length} sesiones</span><span className="tag">{p.days} d/sem</span><span className="tag">≈ {p.minutes} min</span>
+            </div>
+            <div className="muted small">{p.desc}</div>
+          </button>
+        ))}
+        {!list.length && <p className="muted center">Nada con esos filtros.</p>}
+      </div>
+    </div>
+  )
+}
+
+function Program({ p }) {
+  const { exMap, locations, templates, saveTemplate, startSession, lastLocation, active } = useStore()
+  const [locId, setLocId] = useState(lastLocation || locations[0]?.id || null)
+  const [open, setOpen] = useState(null)
+  const [msg, setMsg] = useState('')
+  const loc = locations.find((l) => l.id === locId)
+  const has = (s) => templates.some((t) => t.name === tplName(p, s))
+  const missing = (s) => s.items.filter((i) => loc && !isAvailable(exMap[i.exercise_id], loc)).length
+  const add = (s) => {
+    if (has(s)) return false
+    saveTemplate({ name: tplName(p, s), location_id: locId, items: s.items.map((i) => ({ ...i })) })
+    return true
+  }
+  const addAll = () => {
+    const n = p.sessions.filter(add).length
+    setMsg(n ? `Añadidas ${n} rutinas a "Rutinas".` : 'Ya tenías todas estas rutinas.')
+  }
+  const start = (s) => {
+    if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
+    const t = saveTemplate({ name: tplName(p, s), location_id: locId, items: s.items.map((i) => ({ ...i })) })
+    startSession({ template: t, locationId: locId }); go('sesion')
+  }
+  return (
+    <div className="page">
+      <header className="top"><button className="link" onClick={() => go('biblioteca')}>‹ Biblioteca</button></header>
+      <h1>{p.name}</h1>
+      <div className="tags">
+        <span className="tag hi">{GOALS[p.goal]}</span><span className="tag">{LEVELS[p.level]}</span><span className="tag">{p.days} d/sem</span>
+      </div>
+      <p>{p.desc}</p>
+      <p className="muted small">Origen: {ORIGEN[p.origen]} · {p.source}</p>
+      <div className="card">
+        <label>Lugar donde entrenarás<LocationSelect allowNone value={locId} onChange={setLocId} /></label>
+        <button className="btn block" onClick={addAll}>Añadir las {p.sessions.length} sesiones a mis rutinas</button>
+        {msg && <p className="ok small">{msg}</p>}
+      </div>
+      <div className="list">
+        {p.sessions.map((s, idx) => {
+          const m = missing(s), isOpen = open === idx
+          return (
+            <div key={idx} className="item col">
+              <button className="link-row row gap" onClick={() => setOpen(isOpen ? null : idx)}>
+                <div className="grow">
+                  <b>{s.name}</b>
+                  <div className="muted small">{s.items.length} ejercicios · ≈ {minutes(s.items)} min{has(s) ? ' · ✓ en tus rutinas' : ''}{m ? <span className="warn"> · ⚠ {m} no disponible(s) en {loc.name}</span> : ''}</div>
+                </div>
+                <span className="muted">{isOpen ? '▾' : '▸'}</span>
+              </button>
+              {isOpen && (
+                <>
+                  <div className="list">
+                    {s.items.map((i, j) => {
+                      const ex = exMap[i.exercise_id]
+                      const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+                      return (
+                        <div key={j} className="item">
+                          <Thumb ex={ex} />
+                          <div className="grow">
+                            <b>{ex?.name || i.exercise_id}</b>
+                            <div className="muted small">{i.sets}×{i.reps}{timed ? ' s' : ''} · descanso {i.rest}s{ex ? ' · ' + muscles(ex.primary_muscles) : ''}</div>
+                            {i.note && <div className="small">📝 {i.note}</div>}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="row gap">
+                    <button className="btn grow" disabled={has(s)} onClick={() => { add(s); setMsg(`"${s.name}" añadida a Rutinas.`) }}>{has(s) ? 'Ya añadida' : 'Añadir a rutinas'}</button>
+                    <button className="btn primary grow" onClick={() => start(s)}>Empezar ahora</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
