@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
-import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, isAvailable, sessionVolume, substitutes } from '../data'
+import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, isAvailable, itemMinutes, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, ProgressRing, Thumb, muscles } from '../components/ui'
 
 export default function Session() {
@@ -134,6 +134,7 @@ export default function Session() {
           )
         })}
         <button className="btn block" onClick={() => setModal({ type: 'add' })}>+ Añadir ejercicio</button>
+        <button className="btn block" onClick={() => setModal({ type: 'adjust' })}>⏱ Ajustar la sesión</button>
         <button className="link danger center" onClick={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
       </div>
 
@@ -145,6 +146,10 @@ export default function Session() {
       {modal?.type === 'sub' && modalItem && (
         <SubPicker ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
           onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />
+      )}
+      {modal?.type === 'adjust' && (
+        <AdjustModal items={items} exMap={exMap} onClose={() => setModal(null)}
+          onApply={(fn) => { updateActive((st) => ({ ...st, items: fn(st.items) })); setModal(null) }} />
       )}
       {modal?.type === 'add' && (
         <ExercisePicker location={loc} onClose={() => setModal(null)} onPick={(ex) => { addExercise(ex); setModal(null) }} />
@@ -173,6 +178,8 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
   const last = ex && lastPerf(ex.id)
   const saved = ex && loc ? getSetting(ex.id, loc.id) : {}
   const [vals, setVals] = useState(saved)
+  const prog = suggestProgression(last, item.target, ex)
+  const hasW = item.sets.some((x) => x.w !== '' && x.w != null)
   const [newField, setNewField] = useState(null)
   const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])]
   const commitSettings = (v) => { if (ex && loc) saveSetting(ex.id, loc.id, v) }
@@ -210,6 +217,13 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
 
       {!avail && (
         <div className="alert">⚠ En {loc.name} no tienes: {missing.map((k) => EQUIPMENT[k] || k).join(', ')}. <button className="link" onClick={onSub}>Sustituir</button></div>
+      )}
+      {prog && (
+        <div className="card hint small">📈 {prog.text}{' '}
+          {!item.sets.some((x) => x.done) && String(item.sets[0]?.w) !== String(prog.w) && (
+            <button className="link" onClick={() => patch((it) => ({ ...it, sets: it.sets.map((x) => (x.done ? x : { ...x, w: prog.w })) }))}>Aplicar {prog.w} kg</button>
+          )}
+        </div>
       )}
       {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}>✓ {r}</li>)}</ul>}
 
@@ -256,6 +270,32 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
         <button className="btn" onClick={onSkip}>✕ Omitir</button>
       </div>
     </div>
+  )
+}
+
+// Reajusta lo que queda de sesión: por tiempo disponible, o quitando una serie a cada ejercicio
+function AdjustModal({ items, exMap, onClose, onApply }) {
+  const [min, setMin] = useState(20)
+  const pend = items.filter((i) => i.status === 'pending')
+  const total = Math.round(pend.reduce((a, i) => a + itemMinutes(i), 0))
+  // conserva ejercicios por orden hasta que quepan en el tiempo; el resto se omite
+  const plan = (m) => { let acc = 0; const keep = new Set(); for (const i of pend) { const t = itemMinutes(i); if (acc + t <= m || !keep.size) { acc += t; keep.add(i.uid) } } return keep }
+  const keep = plan(+min || 0)
+  const dropped = pend.filter((i) => !keep.has(i.uid))
+  return (
+    <Modal title="Ajustar la sesión" onClose={onClose}>
+      <p className="muted small">Quedan {pend.length} ejercicios, unos {total} min.</p>
+      <label>Tiempo que te queda (min)<input type="number" inputMode="numeric" min="5" step="5" value={min} onChange={(e) => setMin(e.target.value)} /></label>
+      <p className="small">{dropped.length
+        ? <>Se omitirían {dropped.length}: {dropped.map((i) => exMap[i.exercise_id]?.name).join(', ')}.</>
+        : 'Todo cabe en ese tiempo.'}</p>
+      <div className="col gap">
+        <button className="btn primary" disabled={!dropped.length}
+          onClick={() => onApply((its) => its.map((i) => (i.status === 'pending' && !keep.has(i.uid) ? { ...i, status: 'skipped' } : i)))}>Omitir lo que no quepa</button>
+        <button className="btn" onClick={() => onApply((its) => its.map((i) => (i.status === 'pending' && i.sets.filter((s) => !s.done).length > 1 && i.sets.length > 1 ? { ...i, sets: i.sets.slice(0, -1) } : i)))}>Quitar 1 serie a cada ejercicio pendiente</button>
+        <button className="btn" onClick={() => onApply((its) => its.map((i) => (i.status === 'pending' ? { ...i, target: { ...i.target, rest: Math.round((i.target.rest || 0) * 0.6) } } : i)))}>Acortar descansos un 40%</button>
+      </div>
+    </Modal>
   )
 }
 

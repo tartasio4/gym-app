@@ -84,3 +84,20 @@ export function substitutes(ex, all, location, excludeIds = []) {
     .slice(0, 8)
     .map((x) => x.o)
 }
+
+// Progresión: si la última vez completaste todas las series con las reps objetivo, sugiere subir carga.
+export const suggestProgression = (last, target, ex) => {
+  if (!last || !ex || (ex.metric !== 'peso_reps' && ex.metric !== 'reps')) return null
+  const sets = last.sets.filter((s) => +s.w > 0 && +s.r > 0)
+  if (!sets.length) return null
+  const top = Math.max(...sets.map((s) => +s.w))
+  const goal = +target?.reps || 0
+  const hitAll = sets.length >= Math.min(+target?.sets || sets.length, sets.length) && sets.every((s) => +s.r >= goal)
+  if (!hitAll) return { w: top, text: `Repite ${top} kg y busca completar ${goal} reps en todas las series.` }
+  const step = ex.equipment.includes('mancuernas') || ex.equipment.includes('kettlebell') ? 1 : 2.5
+  const w = Math.round((top + step) * 2) / 2
+  return { w, text: `Completaste ${goal}+ reps con ${top} kg: prueba ${w} kg.` }
+}
+
+// Minutos estimados que cuesta un ejercicio pendiente
+export const itemMinutes = (it) => it.sets.filter((s) => !s.done).length * (40 + (+it.target?.rest || 0)) / 60
