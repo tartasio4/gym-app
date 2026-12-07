@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
 import { LocationSelect } from '../components/ui'
+import Reminders, { useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
 
 export default function Home() {
@@ -11,6 +12,7 @@ export default function Home() {
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
   const loc = locations.find((l) => l.id === locId)
   const weekAgo = Date.now() - 7 * 864e5
+  const todayTime = useTodayReminder()
   const week = history.filter((s) => new Date(s.started_at) > weekAgo)
 
   const start = (template) => {
@@ -49,6 +51,8 @@ export default function Home() {
         </div>
       )}
 
+      {todayTime && <div className="card hint">⏰ Hoy toca entrenar (a las {todayTime}). ¡Elige una sesión abajo!</div>}
+
       <div className="stats">
         <div><b>{week.length}</b><span>sesiones esta semana</span></div>
         <div><b>{Math.round(week.reduce((a, s) => a + sessionVolume(s.items), 0) / 1000 * 10) / 10}</b><span>toneladas movidas</span></div>
@@ -84,6 +88,8 @@ export default function Home() {
       {!templates.length && (
         <p className="muted small">Consejo: crea rutinas en la pestaña <a href="#/rutinas">Rutinas</a> para tenerlas listas antes de ir al gimnasio.</p>
       )}
+
+      <Reminders />
 
       {!!history.length && (
         <>

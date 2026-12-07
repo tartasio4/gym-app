@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
-import { defaultTarget, isAvailable } from '../data'
+import { defaultTarget, isAvailable, suggestProgression } from '../data'
 import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
 
 export default function Templates({ param }) {
@@ -35,7 +35,7 @@ export default function Templates({ param }) {
 }
 
 function Editor({ tpl, onSave, onDelete, onStart }) {
-  const { exMap, locations } = useStore()
+  const { exMap, locations, lastPerf } = useStore()
   const [t, setT] = useState(tpl)
   const [picker, setPicker] = useState(false)
   const [info, setInfo] = useState(null)
@@ -59,6 +59,9 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
     const scheme = text.split(/[-,\s]+/).map(Number).filter((n) => n > 0)
     setItem(i, scheme.length > 1 ? { scheme, sets: scheme.length, reps: scheme[0] } : { scheme: undefined })
   }
+  const sugg = (it) => suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id])
+  const applySuggestions = () => setT({ ...t, items: t.items.map((it) => { const g = sugg(it); return g ? { ...it, weight: g.w } : it }) })
+  const anySugg = t.items.some((it) => { const g = sugg(it); return g && g.w !== it.weight })
   const valid = t.name.trim() && t.items.length
   const totalMin = Math.round(t.items.reduce((a, i) => a + (+i.sets || 0) * (40 + (+i.rest || 0)), 0) / 60)
   return (
@@ -102,11 +105,14 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
                   ? <button className="chip" onClick={() => separate(i)}>🔗 En circuito con el anterior · separar</button>
                   : <button className="chip" onClick={() => join(i)}>🔗 Unir en circuito con el anterior</button>)}
               </div>
+              {(() => { const g = sugg(it); return g && g.w !== it.weight ? (
+                <div className="small ai-note">📈 {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>) : null })()}
               {it.circuit && <div className="muted small">Circuito: se hacen seguidos, ronda a ronda. El descanso del último ejercicio es el descanso entre rondas.</div>}
             </div>
           )
         })}
       </div>
+      {anySugg && <button className="btn block" onClick={applySuggestions}>📈 Aplicar pesos sugeridos según tu historial</button>}
       <button className="btn block" onClick={() => setPicker(true)}>+ Añadir ejercicio</button>
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {picker && (

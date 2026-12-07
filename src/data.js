@@ -122,3 +122,16 @@ export const exerciseSeries = (history, exId) =>
 // Qué valor representar para un ejercicio
 export const seriesKey = (pts) => (pts.some((p) => p.e1rm) ? 'e1rm' : pts.some((p) => p.maxT) ? 'maxT' : pts.some((p) => p.maxD) ? 'maxD' : 'maxR')
 export const SERIES_LABEL = { e1rm: '1RM estimado (kg)', maxT: 'Mejor tiempo (s)', maxD: 'Mejor distancia (m)', maxR: 'Mejores repeticiones' }
+
+// Calentamiento en rampa para básicos pesados (barra/Smith, ≤ 8 reps). Devuelve [] si no aplica.
+const ISOLATION = ['biceps', 'triceps', 'antebrazos', 'abdominales', 'oblicuos', 'gemelos']
+export const warmupSets = (ex, work, reps) => {
+  if (!ex || ex.category !== 'fuerza' || ex.metric !== 'peso_reps') return []
+  if (!ex.equipment.some((k) => k === 'barra' || k === 'smith')) return []
+  if (ex.primary_muscles.every((m) => ISOLATION.includes(m)) || (+reps || 0) > 8) return []
+  const w = +work
+  if (!w || w < 30) return []
+  const r5 = (v) => Math.max(20, Math.round(v / 2.5) * 2.5)
+  const out = [{ w: 20, r: 10, label: 'Barra vacía' }, { w: r5(w * 0.5), r: 8 }, { w: r5(w * 0.7), r: 5 }, { w: r5(w * 0.85), r: 3 }]
+  return out.filter((s, i) => i === 0 ? w >= 50 : s.w < w).filter((s, i, a) => i === 0 || s.w > a[i - 1].w)
+}

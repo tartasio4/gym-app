@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
-import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
+import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, ProgressRing, Thumb, muscles } from '../components/ui'
 
 export default function Session() {
@@ -201,10 +201,14 @@ export default function Session() {
 // Circuito: varios ejercicios que se hacen seguidos, ronda a ronda
 function Circuit({ group, exMap, now, setField, onRound, onSkip, onInfo, onStartClock, onFinishAmrap }) {
   const r = group[0].sets.findIndex((x) => !x.done)
-  if (r < 0) return null
   const amrap = +group[0].target?.amrap || 0
   const start = group[0].amrapStart
   const left = amrap && start ? Math.max(0, amrap * 60 - (now - start) / 1000) : null
+  const beeped = useRef(false)
+  useEffect(() => {
+    if (left === 0 && !beeped.current) { beeped.current = true; beep(); setTimeout(beep, 700); navigator.vibrate?.([400, 150, 400, 150, 400]) }
+  }, [left])
+  if (r < 0) return null
   const rounds = group[0].sets.length
   const lastRest = +group[group.length - 1].target?.rest || 0
   return (
@@ -257,6 +261,7 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
   const saved = ex && loc ? getSetting(ex.id, loc.id) : {}
   const [vals, setVals] = useState(saved)
   const prog = suggestProgression(last, item.target, ex)
+  const warm = warmupSets(ex, item.sets[0]?.w, item.target?.reps)
   const hasW = item.sets.some((x) => x.w !== '' && x.w != null)
   const [newField, setNewField] = useState(null)
   const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])]
@@ -302,6 +307,13 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
             <button className="link" onClick={() => patch((it) => ({ ...it, sets: it.sets.map((x) => (x.done ? x : { ...x, w: prog.w })) }))}>Aplicar {prog.w} kg</button>
           )}
         </div>
+      )}
+      {warm.length > 0 && !item.sets.some((x) => x.done) && (
+        <details className="card hint small">
+          <summary>🔥 Calentamiento recomendado</summary>
+          <div>{warm.map((x, i) => <div key={i}>{x.label ? x.label + ': ' : ''}{x.w} kg × {x.r}</div>)}</div>
+          <div className="muted">1-2 min de descanso entre series. No se registran como series de trabajo.</div>
+        </details>
       )}
       {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}>✓ {r}</li>)}</ul>}
 
