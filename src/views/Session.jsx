@@ -95,7 +95,22 @@ export default function Session() {
         </div>
       </div>
 
-      {current ? (
+      {current && current.circuit ? (
+        <Circuit key={current.circuit} group={items.filter((i) => i.circuit === current.circuit && i.status === 'pending')} exMap={exMap}
+          setField={(uid, k, patchSet) => patchItem(uid, (it) => ({ ...it, sets: it.sets.map((x, j) => (j === k ? { ...x, ...patchSet } : x)) }))}
+          onRound={(r, group) => {
+            const ids = new Set(group.map((g) => g.uid))
+            updateActive((st) => ({ ...st, items: st.items.map((i) => {
+              if (!ids.has(i.uid)) return i
+              const sets = i.sets.map((x, j) => (j === r ? { ...x, done: true } : x))
+              return { ...i, sets, status: sets.every((x) => x.done) ? 'done' : i.status }
+            }) }))
+            const sec = +group[group.length - 1].target?.rest || 0
+            if (sec > 0) setRest({ end: Date.now() + sec * 1000, total: sec })
+          }}
+          onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
+          onInfo={(uid) => setModal({ type: 'info', uid })} />
+      ) : current ? (
         <Current key={current.uid} item={current} ex={exMap[current.exercise_id]} loc={loc}
           patch={(fn) => patchItem(current.uid, fn)}
           onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })}
@@ -167,6 +182,51 @@ export default function Session() {
           </div>
         </Modal>
       )}
+    </div>
+  )
+}
+
+// Circuito: varios ejercicios que se hacen seguidos, ronda a ronda
+function Circuit({ group, exMap, setField, onRound, onSkip, onInfo }) {
+  const r = group[0].sets.findIndex((x) => !x.done)
+  if (r < 0) return null
+  const rounds = group[0].sets.length
+  const timedEx = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+  const lastRest = +group[group.length - 1].target?.rest || 0
+  return (
+    <div className="card current">
+      <span className="muted small">CIRCUITO · {group.length} ejercicios</span>
+      <h2 className="exname">Ronda {r + 1} de {rounds}</h2>
+      {group[0].target.note && <div className="small ai-note">📝 {group[0].target.note}</div>}
+      <div className="list">
+        {group.map((it) => {
+          const ex = exMap[it.exercise_id]
+          const st = it.sets[r] || {}
+          const timed = timedEx(ex)
+          return (
+            <div key={it.uid} className="item circ-row">
+              <Thumb ex={ex} />
+              <div className="grow">
+                <b>{ex?.name || it.exercise_id}</b>
+                {it.target.note && it.target.note !== group[0].target.note && <div className="muted small">{it.target.note}</div>}
+              </div>
+              <label className="circ-f">{timed ? 'seg' : 'reps'}
+                <input type="number" inputMode="numeric" value={(timed ? st.t : st.r) ?? ''} onChange={(e) => setField(it.uid, r, timed ? { t: e.target.value } : { r: e.target.value })} />
+              </label>
+              {!timed && ex?.metric !== 'distancia' && (
+                <label className="circ-f">kg
+                  <input type="number" inputMode="decimal" step="0.5" value={st.w ?? ''} onChange={(e) => setField(it.uid, r, { w: e.target.value })} />
+                </label>
+              )}
+              <button className="icon" onClick={() => onInfo(it.uid)} aria-label="Técnica">ⓘ</button>
+            </div>
+          )
+        })}
+      </div>
+      <div className="actions">
+        <button className="btn primary big" onClick={() => onRound(r, group)}>✓ Ronda {r + 1} hecha{r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
+        <button className="btn" onClick={onSkip}>✕ Omitir circuito</button>
+      </div>
     </div>
   )
 }

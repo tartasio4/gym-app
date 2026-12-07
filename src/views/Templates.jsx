@@ -46,6 +46,18 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
     ;[items[i], items[j]] = [items[j], items[i]]
     setT({ ...t, items })
   }
+  const join = (i) => {
+    const cid = t.items[i - 1].circuit || 'c' + Math.random().toString(36).slice(2, 6)
+    setT({ ...t, items: t.items.map((x, j) => (j === i || j === i - 1 ? { ...x, circuit: cid } : x)) })
+  }
+  const separate = (i) => setT({ ...t, items: t.items.map((x, j) => {
+    if (j !== i) return x
+    const { circuit, ...rest } = x; return rest
+  }) })
+  const setScheme = (i, text) => {
+    const scheme = text.split(/[-,\s]+/).map(Number).filter((n) => n > 0)
+    setItem(i, scheme.length > 1 ? { scheme, sets: scheme.length, reps: scheme[0] } : { scheme: undefined })
+  }
   const valid = t.name.trim() && t.items.length
   const totalMin = Math.round(t.items.reduce((a, i) => a + (+i.sets || 0) * (40 + (+i.rest || 0)), 0) / 60)
   return (
@@ -75,12 +87,19 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
                 </div>
               </div>
               <div className="nums">
-                <label>Series<input type="number" inputMode="numeric" min="1" value={it.sets} onChange={(e) => setItem(i, { sets: +e.target.value })} /></label>
+                <label>{it.circuit ? 'Rondas' : 'Series'}<input type="number" inputMode="numeric" min="1" value={it.sets} onChange={(e) => setItem(i, { sets: +e.target.value })} /></label>
                 <label>{timed ? 'Segundos' : 'Reps'}<input type="number" inputMode="numeric" min="1" value={it.reps} onChange={(e) => setItem(i, { reps: +e.target.value })} /></label>
                 {!timed && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
                 <label>Descanso (s)<input type="number" inputMode="numeric" step="15" value={it.rest} onChange={(e) => setItem(i, { rest: +e.target.value })} /></label>
                 <button className="icon danger" onClick={() => setT({ ...t, items: t.items.filter((_, j) => j !== i) })} aria-label="Quitar">🗑</button>
               </div>
+              <div className="row gap wrap small">
+                <label>Esquema de reps (ej. 21-15-9)<input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional" onBlur={(e) => setScheme(i, e.target.value)} /></label>
+                {i > 0 && (it.circuit && it.circuit === t.items[i - 1].circuit
+                  ? <button className="chip" onClick={() => separate(i)}>🔗 En circuito con el anterior · separar</button>
+                  : <button className="chip" onClick={() => join(i)}>🔗 Unir en circuito con el anterior</button>)}
+              </div>
+              {it.circuit && <div className="muted small">Circuito: se hacen seguidos, ronda a ronda. El descanso del último ejercicio es el descanso entre rondas.</div>}
             </div>
           )
         })}

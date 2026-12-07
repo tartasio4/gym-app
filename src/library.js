@@ -4,6 +4,12 @@
 // (volumen 10-20 series/semana por músculo, 6-12 reps para hipertrofia, 3-5 para fuerza, descansos 60-180 s).
 const x = (id, sets, reps, rest, note) => ({ exercise_id: id, sets, reps, rest, ...(note ? { note } : {}) })
 
+// Ejercicio dentro de un circuito: x pero con id de circuito, esquema de reps por ronda (o rondas × reps) y descanso entre rondas
+const c = (circuit, id, rounds, reps, rest, note) => {
+  const scheme = Array.isArray(reps) ? reps : null
+  return { exercise_id: id, circuit, sets: scheme ? scheme.length : rounds, reps: scheme ? scheme[0] : reps, ...(scheme ? { scheme } : {}), rest, ...(note ? { note } : {}) }
+}
+
 const GEN = 'Principios generales de entrenamiento de fuerza (ACSM / NSCA)'
 
 export const GOALS = { fuerza: 'Fuerza', hipertrofia: 'Hipertrofia', general: 'Forma general', cardio: 'Cardio / HIIT', crossfit: 'CrossFit / WODs', casa: 'Sin máquinas' }
@@ -141,7 +147,8 @@ export const PROGRAMS = [
       { name: 'Tabata remo (20/10)', items: [
         x('remo_ergometro', 1, 300, 0, 'Calentamiento'), x('remo_ergometro', 8, 20, 10, '20 s a tope / 10 s descanso'), x('eliptica', 1, 300, 0, 'Vuelta a la calma') ] },
       { name: 'Circuito HIIT cuerpo completo', items: [
-        x('burpee', 4, 10, 45), x('kettlebell_swing', 4, 15, 45), x('escaladores', 4, 30, 30), x('jumping_jacks', 4, 40, 30), x('sentadilla_aire', 4, 20, 30) ] },
+        c('h', 'burpee', 4, 10, 0, '4 rondas seguidas, 60 s de descanso al terminar cada ronda'), c('h', 'kettlebell_swing', 4, 15, 0), c('h', 'escaladores', 4, 30, 0),
+        c('h', 'jumping_jacks', 4, 40, 0), c('h', 'sentadilla_aire', 4, 20, 60) ] },
     ],
   },
   {
@@ -157,34 +164,34 @@ export const PROGRAMS = [
   },
   {
     id: 'crossfit-benchmarks', name: 'WODs clásicos de CrossFit', goal: 'crossfit', level: 'avanzado', days: 1, minutes: 20,
-    desc: 'Entrenamientos "Girls" de referencia. Son por tiempo: anota cuánto tardas. Aquí se cargan como series; la nota indica el formato real (cargas orientativas, escálalas a tu nivel).',
+    desc: 'Entrenamientos "Girls" de referencia. Son por tiempo: anota cuánto tardas. Se hacen como circuitos, ronda a ronda (cargas orientativas, escálalas a tu nivel).',
     origen: 'ref', source: 'WODs de referencia de CrossFit (Fran, Cindy, Helen, Annie, Barbara, Diane, Elizabeth, Isabel, Grace, Jackie, Karen, Mary)',
     sessions: [
       { name: 'Fran', items: [
-        x('thruster', 3, 21, 0, '21-15-9 de thrusters (43 kg) y dominadas, lo más rápido posible. Series 21, 15, 9: ajusta las reps en la sesión'),
-        x('dominadas', 3, 21, 0, 'Alterna con los thrusters: 21-15-9') ] },
+        c('f', 'thruster', 3, [21, 15, 9], 0, '21-15-9 lo más rápido posible. Thrusters 43 kg (30 kg mujeres) y dominadas. Anota el tiempo total'), c('f', 'dominadas', 3, [21, 15, 9], 0) ] },
       { name: 'Cindy', items: [
-        x('dominadas', 1, 5, 0, 'AMRAP 20 min: 5 dominadas + 10 flexiones + 15 sentadillas. Apunta las rondas'),
-        x('flexiones', 1, 10, 0), x('sentadilla_aire', 1, 15, 0) ] },
+        c('ci', 'dominadas', 10, 5, 0, 'AMRAP 20 min: 5 dominadas + 10 flexiones + 15 sentadillas. Haz rondas hasta que acabe el tiempo; quita las que sobren'),
+        c('ci', 'flexiones', 10, 10, 0), c('ci', 'sentadilla_aire', 10, 15, 0) ] },
       { name: 'Helen', items: [
-        x('cinta', 3, 120, 0, '3 rondas: 400 m carrera + 21 swings KB (24 kg) + 12 dominadas. Registra los 400 m en la cinta'),
-        x('kettlebell_swing', 3, 21, 0), x('dominadas', 3, 12, 0) ] },
+        c('he', 'cinta', 3, 120, 0, '3 rondas: 400 m carrera + 21 swings KB (24 kg) + 12 dominadas. En la cinta, el tiempo de los 400 m es orientativo'),
+        c('he', 'kettlebell_swing', 3, 21, 0), c('he', 'dominadas', 3, 12, 0) ] },
       { name: 'Annie', items: [
-        x('combas_dobles', 5, 50, 0, '50-40-30-20-10 de comba doble y abdominales'), x('crunch', 5, 50, 0, 'Descenso 50-40-30-20-10') ] },
+        c('an', 'combas_dobles', 5, [50, 40, 30, 20, 10], 0, '50-40-30-20-10 de comba doble y abdominales, lo más rápido posible'), c('an', 'crunch', 5, [50, 40, 30, 20, 10], 0) ] },
       { name: 'Barbara', items: [
-        x('dominadas', 5, 20, 180, '5 rondas con 3 min de descanso entre rondas'), x('flexiones', 5, 30, 180), x('crunch', 5, 40, 180), x('sentadilla_aire', 5, 50, 180) ] },
+        c('ba', 'dominadas', 5, 20, 0, '5 rondas con 3 min de descanso entre rondas'), c('ba', 'flexiones', 5, 30, 0), c('ba', 'crunch', 5, 40, 0), c('ba', 'sentadilla_aire', 5, 50, 180) ] },
       { name: 'Diane', items: [
-        x('peso_muerto', 3, 21, 0, '21-15-9: peso muerto 100 kg + hspu'), x('hspu', 3, 21, 0, 'Escala si hace falta') ] },
+        c('di', 'peso_muerto', 3, [21, 15, 9], 0, '21-15-9: peso muerto 100 kg (70 kg mujeres) + flexiones pino (hspu). Escala si hace falta'), c('di', 'hspu', 3, [21, 15, 9], 0) ] },
       { name: 'Elizabeth', items: [
-        x('cargada', 3, 21, 0, '21-15-9: cargada 61 kg + fondos en anillas'), x('fondos_paralelas', 3, 21, 0) ] },
-      { name: 'Isabel', items: [ x('arrancada', 1, 30, 0, '30 arrancadas con 61 kg (43 kg mujeres) lo más rápido posible') ] },
-      { name: 'Grace', items: [ x('cargada_envion', 1, 30, 0, '30 cargadas y envión con 61 kg (43 kg mujeres), lo más rápido posible') ] },
+        c('el', 'cargada', 3, [21, 15, 9], 0, '21-15-9: cargada 61 kg (43 kg mujeres) + fondos en anillas/paralelas'), c('el', 'fondos_paralelas', 3, [21, 15, 9], 0) ] },
+      { name: 'Isabel', items: [ x('arrancada', 1, 30, 0, '30 arrancadas con 61 kg (43 kg mujeres) lo más rápido posible. Anota el tiempo') ] },
+      { name: 'Grace', items: [ x('cargada_envion', 1, 30, 0, '30 cargadas y envión con 61 kg (43 kg mujeres), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Jackie', items: [
-        x('remo_ergometro', 1, 1000, 0, '1000 m remo → 50 thrusters (20 kg) → 30 dominadas. Anota el tiempo'),
-        x('thruster', 1, 50, 0), x('dominadas', 1, 30, 0) ] },
-      { name: 'Karen', items: [ x('wall_ball', 1, 150, 0, '150 wall balls (9 kg a 3 m; 6 kg a 2,7 m), lo más rápido posible') ] },
+        c('ja', 'remo_ergometro', 1, 1000, 0, '1000 m remo → 50 thrusters (20 kg) → 30 dominadas. Anota el tiempo. (Remo: reps = metros)'),
+        c('ja', 'thruster', 1, 50, 0), c('ja', 'dominadas', 1, 30, 0) ] },
+      { name: 'Karen', items: [ x('wall_ball', 1, 150, 0, '150 wall balls (9 kg a 3 m; 6 kg a 2,7 m), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Mary', items: [
-        x('hspu', 1, 5, 0, 'AMRAP 20 min: 5 hspu + 10 pistol + 15 dominadas'), x('pistol', 1, 10, 0), x('dominadas', 1, 15, 0) ] },
+        c('ma', 'hspu', 10, 5, 0, 'AMRAP 20 min: 5 hspu + 10 pistol + 15 dominadas. Haz rondas hasta que acabe el tiempo; quita las que sobren'),
+        c('ma', 'pistol', 10, 10, 0), c('ma', 'dominadas', 10, 15, 0) ] },
     ],
   },
 ]

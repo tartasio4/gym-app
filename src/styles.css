@@ -185,3 +185,7 @@ label > textarea { margin-top: .3rem; resize: vertical; }
 /* con aviso arriba, la zona segura ya está cubierta por el aviso */
 .app.has-banner .page { padding-top: 1rem; }
 .app.has-banner .offline + .resume { padding-top: .7rem; }
+
+.circ-row { align-items: center; gap: .5rem; }
+.circ-f { display: flex; flex-direction: column; font-size: .7rem; color: var(--mut); width: 3.6rem; }
+.circ-f input { width: 100%; padding: .4rem; text-align: center; }

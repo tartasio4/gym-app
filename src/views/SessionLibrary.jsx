@@ -112,7 +112,7 @@ function Program({ p }) {
                           <Thumb ex={ex} />
                           <div className="grow">
                             <b>{ex?.name || i.exercise_id}</b>
-                            <div className="muted small">{i.sets}×{i.reps}{timed ? ' s' : ''} · descanso {i.rest}s{ex ? ' · ' + muscles(ex.primary_muscles) : ''}</div>
+                            <div className="muted small">{i.circuit ? 'Circuito · ' : ''}{i.scheme ? i.scheme.join('-') : `${i.sets}×${i.reps}`}{timed ? ' s' : ''}{i.rest ? ` · descanso ${i.rest}s` : ''}{ex ? ' · ' + muscles(ex.primary_muscles) : ''}</div>
                             {i.note && <div className="small">📝 {i.note}</div>}
                           </div>
                         </div>

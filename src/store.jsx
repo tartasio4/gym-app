@@ -168,11 +168,15 @@ export function StoreProvider({ children }) {
     const ex = exercises.find((e) => e.id === exId)
     const t = { ...defaultTarget(ex), ...(target || {}) }
     const last = lastPerf(exId)
+    const scheme = Array.isArray(t.scheme) && t.scheme.length ? t.scheme.map(Number) : null
+    if (scheme) t.sets = scheme.length
+    const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
     const sets = Array.from({ length: t.sets }, (_, i) => {
       const prev = last?.sets[i] || last?.sets[last.sets.length - 1]
-      return { w: t.weight ?? prev?.w ?? '', r: t.reps ?? prev?.r ?? '', t: ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? t.reps : '', d: prev?.d ?? '', done: false }
+      const reps = scheme ? scheme[i] : t.reps
+      return { w: t.weight ?? prev?.w ?? '', r: reps ?? prev?.r ?? '', t: timed ? reps : '', d: prev?.d ?? '', done: false }
     })
-    return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: t.note || '' }
+    return { uid: uid(), exercise_id: exId, status: 'pending', postponed: 0, target: t, sets, note: t.note || '', circuit: t.circuit || null }
   }
   const pushActive = (s) => enqueue({ type: 'upsert', table: 'sessions', row: { ...s, updated_at: new Date().toISOString() } })
 
