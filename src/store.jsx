@@ -215,6 +215,28 @@ export function StoreProvider({ children }) {
     enqueue({ type: 'delete', table: 'sessions', match: { id: active.id } })
     setActive(null)
   }
+  // ---- Registro rápido: suma repeticiones (o segundos) de un ejercicio sin sesión completa
+  const logQuick = (exId, n, date = new Date()) => {
+    const ex = exercises.find((e) => e.id === exId)
+    const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+    const set = { w: '', r: timed ? '' : +n, t: timed ? +n : '', d: '', done: true }
+    const day = date.toDateString()
+    const ex0 = history.find((h) => h.source === 'rapido' && h.items[0]?.exercise_id === exId && new Date(h.started_at).toDateString() === day)
+    let row
+    if (ex0) {
+      row = { ...ex0, items: [{ ...ex0.items[0], sets: [...ex0.items[0].sets, set] }] }
+      setHistory((h) => h.map((x) => (x.id === row.id ? row : x)))
+    } else {
+      row = {
+        id: crypto.randomUUID(), user_id: userId, name: 'Registro rápido · ' + (ex?.name || exId), location_id: null, template_id: null, source: 'rapido',
+        started_at: date.toISOString(), finished_at: date.toISOString(), notes: null,
+        items: [{ uid: uid(), exercise_id: exId, status: 'done', postponed: 0, target: { sets: 1, reps: +n, rest: 0 }, sets: [set], note: '' }],
+      }
+      setHistory((h) => [row, ...h].sort((a, b) => (a.started_at < b.started_at ? 1 : -1)))
+    }
+    enqueue({ type: 'upsert', table: 'sessions', row: { ...row, updated_at: new Date().toISOString() } })
+    return row
+  }
   const deleteSession = (id) => {
     setHistory((h) => h.filter((s) => s.id !== id))
     enqueue({ type: 'delete', table: 'sessions', match: { id } })
@@ -225,7 +247,7 @@ export function StoreProvider({ children }) {
   const value = {
     auth, userId, online, pending, exercises, exMap, locations, templates, history, active, lastLocation,
     reload, saveLocation, deleteLocation, saveTemplate, deleteTemplate, getSetting, saveSetting, lastPerf,
-    makeItem, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
+    makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

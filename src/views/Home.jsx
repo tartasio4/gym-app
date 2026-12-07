@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
 import { LocationSelect } from '../components/ui'
+import QuickLog from './QuickLog'
 import Reminders, { useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
 
@@ -13,7 +14,8 @@ export default function Home() {
   const loc = locations.find((l) => l.id === locId)
   const weekAgo = Date.now() - 7 * 864e5
   const todayTime = useTodayReminder()
-  const week = history.filter((s) => new Date(s.started_at) > weekAgo)
+  const real = history.filter((s) => s.source !== 'rapido') // los registros rápidos no cuentan como sesiones
+  const week = real.filter((s) => new Date(s.started_at) > weekAgo)
 
   const start = (template) => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
@@ -56,7 +58,7 @@ export default function Home() {
       <div className="stats">
         <div><b>{week.length}</b><span>sesiones esta semana</span></div>
         <div><b>{Math.round(week.reduce((a, s) => a + sessionVolume(s.items), 0) / 1000 * 10) / 10}</b><span>toneladas movidas</span></div>
-        <div><b>{history.length}</b><span>sesiones totales</span></div>
+        <div><b>{real.length}</b><span>sesiones totales</span></div>
       </div>
 
       <h2>Empezar sesión</h2>
@@ -89,13 +91,15 @@ export default function Home() {
         <p className="muted small">Consejo: crea rutinas en la pestaña <a href="#/rutinas">Rutinas</a> para tenerlas listas antes de ir al gimnasio.</p>
       )}
 
+      <QuickLog />
+
       <Reminders />
 
-      {!!history.length && (
+      {!!real.length && (
         <>
           <h2>Últimas sesiones</h2>
           <div className="list">
-            {history.slice(0, 3).map((s) => (
+            {real.slice(0, 3).map((s) => (
               <button key={s.id} className="item" onClick={() => go('historial', s.id)}>
                 <div className="grow"><b>{s.name}</b><div className="muted small">{fmtDate(s.started_at)} · {s.items.filter((i) => i.status === 'done').length} ejercicios</div></div>
                 <span className="muted">›</span>

@@ -3,6 +3,7 @@ import { useStore } from '../store'
 import { go } from '../nav'
 import { SERIES_LABEL, exerciseSeries, fmtDate, seriesKey, sessionVolume } from '../data'
 import { Thumb } from '../components/ui'
+import CalendarView from './CalendarView'
 
 export default function History({ param }) {
   const { history, exMap, locations, deleteSession } = useStore()
@@ -49,8 +50,10 @@ export default function History({ param }) {
       <header className="top"><h1>Historial</h1></header>
       <div className="chips">
         <button className={'chip' + (tab === 'sesiones' ? ' on' : '')} onClick={() => setTab('sesiones')}>Sesiones</button>
+        <button className={'chip' + (tab === 'calendario' ? ' on' : '')} onClick={() => setTab('calendario')}>📅 Calendario</button>
         <button className={'chip' + (tab === 'progreso' ? ' on' : '')} onClick={() => setTab('progreso')}>🏆 Progreso y récords</button>
       </div>
+      {tab === 'calendario' && <CalendarView />}
       {tab === 'progreso' && <Progress />}
       {tab === 'sesiones' && !history.length && <p className="muted center">Aún no has terminado ninguna sesión.</p>}
       {tab === 'sesiones' && Object.entries(weeks).map(([w, list]) => (
