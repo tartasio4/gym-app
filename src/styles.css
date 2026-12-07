@@ -57,8 +57,8 @@ input[type=checkbox] { width: auto; accent-color: var(--acc); }
 .tabs a { flex: 1; max-width: 152px; display: flex; flex-direction: column; align-items: center; padding: .5rem 0 .45rem; color: var(--mut); text-decoration: none; font-size: .72rem; }
 .tabs a.on { color: var(--acc); }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.offline { background: #3a2a0b; color: var(--warn); font-size: .8rem; text-align: center; padding: .35rem; }
-.resume { display: flex; align-items: center; gap: .5rem; width: 100%; background: #2a1708; color: var(--acc2); border: 0; border-bottom: 1px solid #4a2a10; padding: .7rem 1rem; font: inherit; cursor: pointer; text-align: left; }
+.offline { background: #3a2a0b; color: var(--warn); font-size: .8rem; text-align: center; padding: .35rem; padding-top: calc(.35rem + env(safe-area-inset-top)); }
+.resume { display: flex; align-items: center; gap: .5rem; width: 100%; background: #2a1708; color: var(--acc2); border: 0; border-bottom: 1px solid #4a2a10; padding: .7rem 1rem; padding-top: calc(.7rem + env(safe-area-inset-top)); font: inherit; cursor: pointer; text-align: left; }
 .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); animation: pulse 1.4s infinite; flex: none; }
 @keyframes pulse { 50% { opacity: .3; } }
 
@@ -181,3 +181,7 @@ input[type=checkbox] { width: auto; accent-color: var(--acc); }
 label > textarea { margin-top: .3rem; resize: vertical; }
 .ai-note { color: var(--acc2); margin-top: .2rem; }
 .ai-item { border-color: var(--acc); }
+
+/* con aviso arriba, la zona segura ya está cubierta por el aviso */
+.app.has-banner .page { padding-top: 1rem; }
+.app.has-banner .offline + .resume { padding-top: .7rem; }

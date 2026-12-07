@@ -50,7 +50,7 @@ export default function App() {
   else page = <Home />
 
   return (
-    <div className={'app' + (inSession ? ' in-session' : '')}>
+    <div className={'app' + (inSession ? ' in-session' : '') + ((!online || (active && !inSession)) ? ' has-banner' : '')}>
       {!online && <div className="offline">Sin conexión · los cambios se guardan y se sincronizarán{pending.length ? ` (${pending.length})` : ''}</div>}
       {active && !inSession && (
         <button className="resume" onClick={() => go('sesion')}>
