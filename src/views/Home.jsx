@@ -51,6 +51,10 @@ export default function Home() {
 
       <h2>Empezar sesión</h2>
       <div className="list">
+        <div className="item ai-item">
+          <div className="grow"><b>✨ Sesión con IA</b><div className="muted small">Diseñada para hoy según tu material, objetivo e historial</div></div>
+          <button className="btn primary" onClick={() => go('ia')}>Crear</button>
+        </div>
         {sorted.map((t) => {
           const missing = loc ? t.items.filter((i) => exMap[i.exercise_id] && !isAvailable(exMap[i.exercise_id], loc)).length : 0
           return (
