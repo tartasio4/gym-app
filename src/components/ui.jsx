@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CATEGORIES, EQUIPMENT, IMG_BASE, MUSCLES, isAvailable } from '../data'
 import { useStore } from '../store'
 import Icon from './Icon'
+import MuscleMap from './MuscleMap'
 
 // Animación sencilla: alterna posición inicial y final del ejercicio
 export function ExerciseAnim({ ex, size = 'md' }) {
@@ -35,6 +36,7 @@ export function ExerciseInfo({ ex, compact }) {
   return (
     <div className="exinfo">
       <ExerciseAnim ex={ex} size={compact ? 'md' : 'lg'} />
+      <MuscleMap ex={ex} />
       <div className="tags">
         <span className="tag">{CATEGORIES[ex.category] || ex.category}</span>
         <span className="tag">{ex.level}</span>
