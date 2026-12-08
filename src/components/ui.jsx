@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CATEGORIES, EQUIPMENT, IMG_BASE, MUSCLES, isAvailable } from '../data'
 import { useStore } from '../store'
+import Icon from './Icon'
 
 // Animación sencilla: alterna posición inicial y final del ejercicio
 export function ExerciseAnim({ ex, size = 'md' }) {
@@ -44,9 +45,9 @@ export function ExerciseInfo({ ex, compact }) {
         <p className="small">Última vez ({new Date(last.date).toLocaleDateString('es-ES')}): {last.sets.map((s) => (s.w ? `${s.w}kg×${s.r}` : s.r || (s.t ? s.t + 's' : ''))).join(' · ')}</p>
       )}
       <Section title="Cómo se hace" items={ex.instructions} ordered />
-      <Section title="Reglas de correcta ejecución" items={ex.rules} icon="✓" cls="rules" />
-      <Section title="Errores típicos" items={ex.errors} icon="✗" cls="errors" />
-      <Section title="Consejos" items={ex.tips} icon="💡" />
+      <Section title="Reglas de correcta ejecución" items={ex.rules} icon={<Icon n="check" />} cls="rules" />
+      <Section title="Errores típicos" items={ex.errors} icon={<Icon n="close" />} cls="errors" />
+      <Section title="Consejos" items={ex.tips} icon={<Icon n="bulb" />} />
     </div>
   )
 }
@@ -94,7 +95,7 @@ export function ExercisePicker({ location, onPick, onClose, title = 'Añadir eje
             <Thumb ex={e} />
             <div className="grow">
               <b>{e.name}</b>
-              <div className="muted small">{muscles(e.primary_muscles)}{location && !isAvailable(e, location) ? ' · ⚠ no disponible aquí' : ''}</div>
+              <div className="muted small">{muscles(e.primary_muscles)}{location && !isAvailable(e, location) ? <span className="warn"> · <Icon n="warn" /> no disponible aquí</span> : ''}</div>
             </div>
           </button>
         ))}
@@ -114,7 +115,7 @@ export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className={'modal' + (wide ? ' wide' : '')} onClick={(e) => e.stopPropagation()}>
-        <header><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Cerrar">✕</button></header>
+        <header><h2>{title}</h2><button className="icon" onClick={onClose} aria-label="Cerrar"><Icon n="close" /></button></header>
         <div className="modal-body">{children}</div>
       </div>
     </div>

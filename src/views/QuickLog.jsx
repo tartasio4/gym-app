@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { ExercisePicker } from '../components/ui'
 
 const KEY = 'gym:quickfav'
@@ -39,18 +40,18 @@ export default function QuickLog() {
   if (!ex) return null
   return (
     <div className="card">
-      <b>⚡ Registro rápido</b>
+      <b><Icon n="bolt" /> Registro rápido</b>
       <p className="muted small">Para los días sin gimnasio: apunta lo que hagas y la app lleva la cuenta.</p>
       <div className="chips">
         {list.map((id) => <button key={id} className={'chip' + (id === cur ? ' on' : '')} onClick={() => setSel(id)}>{exMap[id].name}</button>)}
-        <button className="chip" onClick={() => setPick(true)}>+ otro</button>
+        <button className="chip" onClick={() => setPick(true)}><Icon n="plus" /> otro</button>
       </div>
       <div className="row gap quick-row">
         <input type="number" inputMode="numeric" min="1" value={n} placeholder={unit} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(n)} />
         <button className="btn primary" disabled={!+n} onClick={() => add(n)}>Sumar</button>
       </div>
       <div className="chips">{(timed ? [15, 30, 60] : [5, 10, 20]).map((v) => <button key={v} className="chip" onClick={() => add(v)}>+{v}</button>)}</div>
-      {flash && <p className="ok small">✓ {flash}</p>}
+      {flash && <p className="ok small"><Icon n="check" /> {flash}</p>}
       <div className="stats">
         <div><b>{totalAll(history, cur, d0)}</b><span>hoy</span></div>
         <div><b>{totalAll(history, cur, wk)}</b><span>esta semana</span></div>

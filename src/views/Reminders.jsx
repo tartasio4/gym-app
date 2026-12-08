@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 
 const DAYS = [['MO', 'L'], ['TU', 'M'], ['WE', 'X'], ['TH', 'J'], ['FR', 'V'], ['SA', 'S'], ['SU', 'D']]
 const KEY = 'gym:reminders'
@@ -54,7 +55,7 @@ export default function Reminders() {
         {DAYS.map(([k, l]) => <button key={k} className={'chip' + (r.days.includes(k) ? ' on' : '')} onClick={() => toggle(k)}>{l}</button>)}
       </div>
       <label>Hora<input type="time" value={r.time} onChange={(e) => save({ ...r, time: e.target.value || '19:00' })} /></label>
-      <button className="btn block" disabled={!r.days.length} onClick={download}>📅 Añadir al calendario con alarma</button>
+      <button className="btn block" disabled={!r.days.length} onClick={download}><Icon n="calendar" /> Añadir al calendario con alarma</button>
     </details>
   )
 }

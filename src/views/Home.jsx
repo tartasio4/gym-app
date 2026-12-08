@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { LocationSelect } from '../components/ui'
 import QuickLog from './QuickLog'
@@ -64,7 +65,7 @@ export default function Home() {
       <h2>Empezar sesión</h2>
       <div className="list">
         <div className="item ai-item">
-          <div className="grow"><b>✨ Sesión con IA</b><div className="muted small">Diseñada para hoy según tu material, objetivo e historial</div></div>
+          <div className="grow"><b><Icon n="sparkles" /> Sesión con IA</b><div className="muted small">Diseñada para hoy según tu material, objetivo e historial</div></div>
           <button className="btn primary" onClick={() => go('ia')}>Crear</button>
         </div>
         {shown.map((t) => {
@@ -102,7 +103,7 @@ export default function Home() {
             {real.slice(0, 3).map((s) => (
               <button key={s.id} className="item" onClick={() => go('historial', s.id)}>
                 <div className="grow"><b>{s.name}</b><div className="muted small">{fmtDate(s.started_at)} · {s.items.filter((i) => i.status === 'done').length} ejercicios</div></div>
-                <span className="muted">›</span>
+                <span className="muted"><Icon n="next" /></span>
               </button>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { defaultTarget, isAvailable, suggestProgression } from '../data'
 import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
@@ -19,13 +20,13 @@ export default function Templates({ param }) {
   const locName = (id) => locations.find((l) => l.id === id)?.name
   return (
     <div className="page">
-      <header className="top"><h1>Rutinas</h1><div className="row gap"><button className="btn" onClick={() => go('biblioteca')}>📚 Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}>+ Nueva</button></div></header>
+      <header className="top"><h1>Rutinas</h1><div className="row gap"><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
       <p className="muted">Prepara tus sesiones con antelación: ejercicios, series, repeticiones y descanso.</p>
       <div className="list">
         {templates.map((t) => (
           <button key={t.id} className="item" onClick={() => go('rutinas', t.id)}>
             <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios{locName(t.location_id) ? ' · ' + locName(t.location_id) : ''}</div></div>
-            <span className="muted">›</span>
+            <span className="muted"><Icon n="next" /></span>
           </button>
         ))}
         {!templates.length && <p className="muted center">Aún no tienes rutinas.</p>}
@@ -66,7 +67,7 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
   const totalMin = Math.round(t.items.reduce((a, i) => a + (+i.sets || 0) * (40 + (+i.rest || 0)), 0) / 60)
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('rutinas')}>‹ Rutinas</button></header>
+      <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
       <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
       <div className="card">
         <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
@@ -84,12 +85,12 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
                 <Thumb ex={ex} />
                 <div className="grow">
                   <b>{i + 1}. {ex?.name || it.exercise_id} <span className="muted small">ⓘ</span></b>
-                  <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · ⚠ no disponible en {loc.name}</span> : ''}</div>
+                  <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : ''}</div>
                 </div>
                 </button>
                 <div className="col tight">
-                  <button className="icon" onClick={() => move(i, -1)} aria-label="Subir">▲</button>
-                  <button className="icon" onClick={() => move(i, 1)} aria-label="Bajar">▼</button>
+                  <button className="icon" onClick={() => move(i, -1)} aria-label="Subir"><Icon n="up" /></button>
+                  <button className="icon" onClick={() => move(i, 1)} aria-label="Bajar"><Icon n="down" /></button>
                 </div>
               </div>
               <div className="nums">
@@ -97,23 +98,23 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
                 <label>{timed ? 'Segundos' : 'Reps'}<input type="number" inputMode="numeric" min="1" value={it.reps} onChange={(e) => setItem(i, { reps: +e.target.value })} /></label>
                 {!timed && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
                 <label>Descanso (s)<input type="number" inputMode="numeric" step="15" value={it.rest} onChange={(e) => setItem(i, { rest: +e.target.value })} /></label>
-                <button className="icon danger" onClick={() => setT({ ...t, items: t.items.filter((_, j) => j !== i) })} aria-label="Quitar">🗑</button>
+                <button className="icon danger" onClick={() => setT({ ...t, items: t.items.filter((_, j) => j !== i) })} aria-label="Quitar"><Icon n="trash" /></button>
               </div>
               <div className="row gap wrap small">
                 <label>Esquema de reps (ej. 21-15-9)<input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional" onBlur={(e) => setScheme(i, e.target.value)} /></label>
                 {i > 0 && (it.circuit && it.circuit === t.items[i - 1].circuit
-                  ? <button className="chip" onClick={() => separate(i)}>🔗 En circuito con el anterior · separar</button>
-                  : <button className="chip" onClick={() => join(i)}>🔗 Unir en circuito con el anterior</button>)}
+                  ? <button className="chip" onClick={() => separate(i)}><Icon n="link" /> En circuito con el anterior · separar</button>
+                  : <button className="chip" onClick={() => join(i)}><Icon n="link" /> Unir en circuito con el anterior</button>)}
               </div>
               {(() => { const g = sugg(it); return g && g.w !== it.weight ? (
-                <div className="small ai-note">📈 {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>) : null })()}
+                <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>) : null })()}
               {it.circuit && <div className="muted small">Circuito: se hacen seguidos, ronda a ronda. El descanso del último ejercicio es el descanso entre rondas.</div>}
             </div>
           )
         })}
       </div>
-      {anySugg && <button className="btn block" onClick={applySuggestions}>📈 Aplicar pesos sugeridos según tu historial</button>}
-      <button className="btn block" onClick={() => setPicker(true)}>+ Añadir ejercicio</button>
+      {anySugg && <button className="btn block" onClick={applySuggestions}><Icon n="trend" /> Aplicar pesos sugeridos según tu historial</button>}
+      <button className="btn block" onClick={() => setPicker(true)}><Icon n="plus" /> Añadir ejercicio</button>
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {picker && (
         <ExercisePicker location={loc} onClose={() => setPicker(false)}

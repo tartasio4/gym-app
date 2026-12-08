@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { aiGenerateSession } from '../ai'
 import { LocationSelect, Thumb, muscles } from '../components/ui'
@@ -51,8 +52,8 @@ export default function AiBuilder() {
     const totalMin = Math.round(plan.items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
     return (
       <div className="page">
-        <header className="top"><button className="link" onClick={() => setPlan(null)}>‹ Cambiar petición</button></header>
-        <h1>✨ {plan.name}</h1>
+        <header className="top"><button className="link" onClick={() => setPlan(null)}><Icon n="back" /> Cambiar petición</button></header>
+        <h1><Icon n="sparkles" /> {plan.name}</h1>
         {plan.summary && <p className="muted">{plan.summary}</p>}
         <h2>Ejercicios <span className="muted small">· ≈ {totalMin} min</span></h2>
         <div className="list">
@@ -70,14 +71,14 @@ export default function AiBuilder() {
                   </div>
                   {i.note && <div className="small ai-note">{i.note}</div>}
                 </div>
-                <button className="icon danger" onClick={() => removeItem(n)} aria-label="Quitar">✕</button>
+                <button className="icon danger" onClick={() => removeItem(n)} aria-label="Quitar"><Icon n="close" /></button>
               </div>
             )
           })}
         </div>
         {error && <p className="error">{error}</p>}
         <div className="row gap sticky-actions">
-          <button className="btn" disabled={loading || !online} onClick={generate}>{loading ? 'Generando…' : '↻ Otra'}</button>
+          <button className="btn" disabled={loading || !online} onClick={generate}>{loading ? 'Generando…' : <><Icon n="refresh" /> Otra</>}</button>
           <button className="btn grow" disabled={!plan.items.length} onClick={save}>Guardar rutina</button>
           <button className="btn primary grow" disabled={!plan.items.length} onClick={start}>Empezar</button>
         </div>
@@ -87,8 +88,8 @@ export default function AiBuilder() {
 
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('inicio')}>‹ Inicio</button></header>
-      <h1>✨ Sesión con IA</h1>
+      <header className="top"><button className="link" onClick={() => go('inicio')}><Icon n="back" /> Inicio</button></header>
+      <h1><Icon n="sparkles" /> Sesión con IA</h1>
       <p className="muted">Cuéntale qué quieres y la IA diseñará la sesión con el material de tu lugar y teniendo en cuenta lo que has entrenado últimamente.</p>
       <div className="card">
         <label>¿Dónde entrenas?<LocationSelect allowNone value={form.locationId} onChange={(v) => setForm({ locationId: v })} /></label>

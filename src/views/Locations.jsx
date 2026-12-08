@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { EQUIPMENT_GROUPS, isAvailable } from '../data'
 
@@ -16,13 +17,13 @@ export default function Locations({ param }) {
   if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation(l); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
-      <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}>+ Nuevo</button></header>
+      <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
       <p className="muted">Define dónde entrenas y con qué material. Las sesiones y las sustituciones se adaptan a cada lugar, y los ajustes de máquina (altura del asiento…) se guardan por lugar.</p>
       <div className="list">
         {locations.map((l) => (
           <button key={l.id} className="item" onClick={() => go('lugares', l.id)}>
             <div className="grow"><b>{l.name}</b><div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles</div></div>
-            <span className="muted">›</span>
+            <span className="muted"><Icon n="next" /></span>
           </button>
         ))}
         {!locations.length && <p className="muted center">Aún no tienes lugares.</p>}
@@ -38,7 +39,7 @@ function Editor({ loc, onSave, onDelete }) {
   const n = exercises.filter((e) => isAvailable(e, l)).length
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('lugares')}>‹ Lugares</button></header>
+      <header className="top"><button className="link" onClick={() => go('lugares')}><Icon n="back" /> Lugares</button></header>
       <h1>{loc.id ? 'Editar lugar' : 'Nuevo lugar'}</h1>
       <div className="card">
         <label>Nombre<input value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="Ej.: Gimnasio del barrio" /></label>

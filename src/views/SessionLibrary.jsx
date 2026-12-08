@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { isAvailable } from '../data'
 import { GOALS, LEVELS, ORIGEN, PROGRAMS } from '../library'
@@ -22,8 +23,8 @@ function Browse() {
     (!q || norm(p.name + ' ' + p.sessions.map((s) => s.name).join(' ')).includes(norm(q))))
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('rutinas')}>‹ Rutinas</button></header>
-      <h1>📚 Biblioteca de sesiones</h1>
+      <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+      <h1><Icon n="book" /> Biblioteca de sesiones</h1>
       <p className="muted">{PROGRAMS.length} programas y {PROGRAMS.reduce((a, p) => a + p.sessions.length, 0)} sesiones listas. Añádelas a tus rutinas o empieza directamente.</p>
       <div className="filters">
         <input placeholder="Buscar (Fran, pierna, HIIT…)" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -39,7 +40,7 @@ function Browse() {
       <div className="list">
         {list.map((p) => (
           <button key={p.id} className="item col" onClick={() => go('biblioteca', p.id)}>
-            <div className="row gap"><b className="grow">{p.name}</b><span className="muted">›</span></div>
+            <div className="row gap"><b className="grow">{p.name}</b><span className="muted"><Icon n="next" /></span></div>
             <div className="tags">
               <span className="tag hi">{GOALS[p.goal]}</span><span className="tag">{LEVELS[p.level]}</span>
               <span className="tag">{p.sessions.length} sesiones</span><span className="tag">{p.days} d/sem</span><span className="tag">≈ {p.minutes} min</span>
@@ -78,7 +79,7 @@ function Program({ p }) {
   }
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('biblioteca')}>‹ Biblioteca</button></header>
+      <header className="top"><button className="link" onClick={() => go('biblioteca')}><Icon n="back" /> Biblioteca</button></header>
       <h1>{p.name}</h1>
       <div className="tags">
         <span className="tag hi">{GOALS[p.goal]}</span><span className="tag">{LEVELS[p.level]}</span><span className="tag">{p.days} d/sem</span>
@@ -98,9 +99,9 @@ function Program({ p }) {
               <button className="link-row row gap" onClick={() => setOpen(isOpen ? null : idx)}>
                 <div className="grow">
                   <b>{s.name}</b>
-                  <div className="muted small">{s.items.length} ejercicios · ≈ {minutes(s.items)} min{has(s) ? ' · ✓ en tus rutinas' : ''}{m ? <span className="warn"> · ⚠ {m} no disponible(s) en {loc.name}</span> : ''}</div>
+                  <div className="muted small">{s.items.length} ejercicios · ≈ {minutes(s.items)} min{has(s) ? <> · <Icon n="check" /> en tus rutinas</> : ''}{m ? <span className="warn"> · <Icon n="warn" /> {m} no disponible(s) en {loc.name}</span> : ''}</div>
                 </div>
-                <span className="muted">{isOpen ? '▾' : '▸'}</span>
+                <span className="muted">{isOpen ? <Icon n="down" /> : <Icon n="right" />}</span>
               </button>
               {isOpen && (
                 <>
@@ -114,7 +115,7 @@ function Program({ p }) {
                           <div className="grow">
                             <b>{ex?.name || i.exercise_id} <span className="muted small">ⓘ</span></b>
                             <div className="muted small">{i.circuit ? 'Circuito · ' : ''}{i.scheme ? i.scheme.join('-') : `${i.sets}×${i.reps}`}{timed ? ' s' : ''}{i.rest ? ` · descanso ${i.rest}s` : ''}{ex ? ' · ' + muscles(ex.primary_muscles) : ''}</div>
-                            {i.note && <div className="small">📝 {i.note}</div>}
+                            {i.note && <div className="small"><Icon n="note" /> {i.note}</div>}
                           </div>
                         </div>
                       )

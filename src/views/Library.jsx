@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { CATEGORIES, MUSCLES, e1rm, fmtDate } from '../data'
 import { ExerciseInfo, Thumb, muscles } from '../components/ui'
@@ -54,7 +55,7 @@ function Detail({ ex }) {
     .reverse()
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => window.history.back()}>‹ Volver</button></header>
+      <header className="top"><button className="link" onClick={() => window.history.back()}><Icon n="back" /> Volver</button></header>
       <h1>{ex.name}</h1>
       <ExerciseInfo ex={ex} />
       {points.length > 0 && (

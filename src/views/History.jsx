@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { SERIES_LABEL, exerciseSeries, fmtDate, seriesKey, sessionVolume } from '../data'
 import { Thumb } from '../components/ui'
@@ -14,7 +15,7 @@ export default function History({ param }) {
 
   if (s) return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('historial')}>‹ Historial</button></header>
+      <header className="top"><button className="link" onClick={() => go('historial')}><Icon n="back" /> Historial</button></header>
       <h1>{s.name}</h1>
       <p className="muted">{fmtDate(s.started_at)} · {mins(s)} min{locName(s.location_id) ? ' · ' + locName(s.location_id) : ''} · {Math.round(sessionVolume(s.items))} kg</p>
       <div className="list">
@@ -29,7 +30,7 @@ export default function History({ param }) {
                   {i.status === 'skipped' ? 'Omitido' : i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || (x.t ? x.t + 's' : ''))).join(' · ') || 'Sin series'}
                   {i.replaced && exMap[i.replaced] ? ` · sustituyó a ${exMap[i.replaced].name}` : ''}
                 </div>
-                {i.note && <div className="small">📝 {i.note}</div>}
+                {i.note && <div className="small"><Icon n="note" /> {i.note}</div>}
               </div>
             </button>
           )
@@ -50,8 +51,8 @@ export default function History({ param }) {
       <header className="top"><h1>Historial</h1></header>
       <div className="chips">
         <button className={'chip' + (tab === 'sesiones' ? ' on' : '')} onClick={() => setTab('sesiones')}>Sesiones</button>
-        <button className={'chip' + (tab === 'calendario' ? ' on' : '')} onClick={() => setTab('calendario')}>📅 Calendario</button>
-        <button className={'chip' + (tab === 'progreso' ? ' on' : '')} onClick={() => setTab('progreso')}>🏆 Progreso y récords</button>
+        <button className={'chip' + (tab === 'calendario' ? ' on' : '')} onClick={() => setTab('calendario')}><Icon n="calendar" /> Calendario</button>
+        <button className={'chip' + (tab === 'progreso' ? ' on' : '')} onClick={() => setTab('progreso')}><Icon n="trophy" /> Progreso y récords</button>
       </div>
       {tab === 'calendario' && <CalendarView />}
       {tab === 'progreso' && <Progress />}
@@ -66,7 +67,7 @@ export default function History({ param }) {
                   <b>{x.name}</b>
                   <div className="muted small">{fmtDate(x.started_at)} · {mins(x)} min · {x.items.filter((i) => i.status === 'done').length}/{x.items.length} ejercicios · {Math.round(sessionVolume(x.items))} kg</div>
                 </div>
-                <span className="muted">›</span>
+                <span className="muted"><Icon n="next" /></span>
               </button>
             ))}
           </div>
@@ -103,7 +104,7 @@ function Progress() {
             <Thumb ex={exMap[r.id]} />
             <div className="grow"><b>{exMap[r.id]?.name || r.id}</b>
               <div className="muted small">{r.pts.length} sesiones · récord {r.best} · última {r.last}{r.k === 'e1rm' ? ' kg (1RM est.)' : r.k === 'maxT' ? ' s' : r.k === 'maxD' ? ' m' : ' reps'}</div></div>
-            <span className="muted">›</span>
+            <span className="muted"><Icon n="next" /></span>
           </button>
         ))}
       </div>

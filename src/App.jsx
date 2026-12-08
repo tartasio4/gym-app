@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { go } from './nav'
+import Icon from './components/Icon'
 import Auth from './views/Auth'
 import Home from './views/Home'
 import Locations from './views/Locations'
@@ -18,11 +19,11 @@ const parse = () => {
 }
 
 const TABS = [
-  ['inicio', 'Inicio', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'],
-  ['rutinas', 'Rutinas', 'M4 6h16M4 12h16M4 18h10'],
-  ['ejercicios', 'Ejercicios', 'M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12'],
-  ['lugares', 'Lugares', 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
-  ['historial', 'Historial', 'M12 7v5l3 2M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z'],
+  ['inicio', 'Inicio', 'home'],
+  ['rutinas', 'Rutinas', 'routines'],
+  ['ejercicios', 'Ejercicios', 'exercises'],
+  ['lugares', 'Lugares', 'places'],
+  ['historial', 'Historial', 'history'],
 ]
 
 export default function App() {
@@ -54,7 +55,7 @@ export default function App() {
       {!online && <div className="offline">Sin conexión · los cambios se guardan y se sincronizarán{pending.length ? ` (${pending.length})` : ''}</div>}
       {active && !inSession && (
         <button className="resume" onClick={() => go('sesion')}>
-          <span className="pulse" /> Sesión en curso: <b>{active.name}</b> · Continuar →
+          <span className="pulse" /> Sesión en curso: <b>{active.name}</b> · Continuar <Icon n="next" />
         </button>
       )}
       <main>{page}</main>
@@ -62,7 +63,7 @@ export default function App() {
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
             <a key={k} href={'#/' + k} className={view === k || (k === 'inicio' && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
-              <svg viewBox="0 0 24 24"><path d={d} /></svg>
+              <Icon n={d} />
               <span>{label}</span>
             </a>
           ))}

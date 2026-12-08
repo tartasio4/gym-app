@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { fmtTime } from '../data'
 
@@ -33,9 +34,9 @@ export default function CalendarView() {
     <>
       <div className="card">
         <div className="row gap">
-          <button className="icon" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))} aria-label="Mes anterior">‹</button>
+          <button className="icon" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))} aria-label="Mes anterior"><Icon n="back" /></button>
           <b className="grow center">{MESES[m.getMonth()]} {m.getFullYear()}</b>
-          <button className="icon" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))} aria-label="Mes siguiente">›</button>
+          <button className="icon" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))} aria-label="Mes siguiente"><Icon n="next" /></button>
         </div>
         <div className="cal">
           {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => <span key={d} className="cal-h">{d}</span>)}
@@ -66,18 +67,18 @@ export default function CalendarView() {
         {daySessions.map((s) => s.source === 'rapido' ? (
           <div key={s.id} className="item">
             <div className="grow">
-              <b>⚡ {exMap[s.items[0].exercise_id]?.name || 'Ejercicio'}</b>
+              <b><Icon n="bolt" /> {exMap[s.items[0].exercise_id]?.name || 'Ejercicio'}</b>
               <div className="muted small">{sumSets(s.items[0])} {(exMap[s.items[0].exercise_id]?.metric === 'tiempo') ? 's' : 'repeticiones'} · {s.items[0].sets.map((x) => +x.r || +x.t).join(' + ')}</div>
             </div>
-            <button className="icon danger" aria-label="Borrar" onClick={() => confirm('¿Borrar este registro?') && deleteSession(s.id)}>🗑</button>
+            <button className="icon danger" aria-label="Borrar" onClick={() => confirm('¿Borrar este registro?') && deleteSession(s.id)}><Icon n="trash" /></button>
           </div>
         ) : (
           <button key={s.id} className="item" onClick={() => go('historial', s.id)}>
             <div className="grow">
-              <b>🏋️ {s.name}</b>
+              <b><Icon n="exercises" /> {s.name}</b>
               <div className="muted small">{s.items.filter((i) => i.status === 'done').length} ejercicios · {fmtTime((new Date(s.finished_at) - new Date(s.started_at)) / 1000)}</div>
             </div>
-            <span className="muted">›</span>
+            <span className="muted"><Icon n="next" /></span>
           </button>
         ))}
       </div>

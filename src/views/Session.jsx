@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
+import Icon from '../components/Icon'
 import { go } from '../nav'
 import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, ProgressRing, Thumb, muscles } from '../components/ui'
@@ -71,7 +72,7 @@ export default function Session() {
   return (
     <div className="session">
       <header className="sbar">
-        <button className="icon" onClick={() => go('inicio')} aria-label="Salir">‹</button>
+        <button className="icon" onClick={() => go('inicio')} aria-label="Salir"><Icon n="back" /></button>
         <div className="grow">
           <b>{active.name}</b>
           <div className="muted small">{fmtTime((now - new Date(active.started_at)) / 1000)}{loc ? ' · ' + loc.name : ''}</div>
@@ -134,7 +135,7 @@ export default function Session() {
           pendingCount={items.filter((i) => i.status === 'pending').length} />
       ) : (
         <div className="card center done-card">
-          <h2>🎉 ¡Sesión completada!</h2>
+          <h2><Icon n="party" /> ¡Sesión completada!</h2>
           <p className="muted">{doneN} ejercicios · {setsDone} series · {Math.round(vol)} kg</p>
           {skippedN > 0 && <p className="small">Omitiste {skippedN}. Puedes recuperarlos desde la lista de abajo.</p>}
           <button className="btn primary block" onClick={finish}>Terminar y guardar</button>
@@ -147,7 +148,7 @@ export default function Session() {
           const ex = exMap[i.exercise_id]
           return (
             <button key={i.uid} className={'item q ' + i.status + (i === current ? ' cur' : '')} onClick={() => setModal({ type: 'item', uid: i.uid })}>
-              <span className="qn">{i.status === 'done' ? '✓' : i.status === 'skipped' ? '–' : n + 1}</span>
+              <span className="qn">{i.status === 'done' ? <Icon n="check" /> : i.status === 'skipped' ? '–' : n + 1}</span>
               <Thumb ex={ex} />
               <div className="grow">
                 <b>{ex?.name}</b>
@@ -160,7 +161,7 @@ export default function Session() {
             </button>
           )
         })}
-        <button className="btn block" onClick={() => setModal({ type: 'add' })}>+ Añadir ejercicio</button>
+        <button className="btn block" onClick={() => setModal({ type: 'add' })}><Icon n="plus" /> Añadir ejercicio</button>
         <button className="btn block" onClick={() => setModal({ type: 'adjust' })}>⏱ Ajustar la sesión</button>
         <button className="link danger center" onClick={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
       </div>
@@ -184,11 +185,11 @@ export default function Session() {
       {modal?.type === 'item' && modalItem && (
         <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}>
           <div className="col gap">
-            {modalItem !== current && <button className="btn primary" onClick={() => { doNow(modalItem.uid); setModal(null) }}>▶ Hacerlo ahora</button>}
+            {modalItem !== current && <button className="btn primary" onClick={() => { doNow(modalItem.uid); setModal(null) }}><Icon n="play" /> Hacerlo ahora</button>}
             {modalItem.status === 'pending' && modalItem === current && <button className="btn" onClick={() => { later(modalItem.uid); setModal(null) }}>⏭ Más tarde</button>}
-            {modalItem.status === 'pending' && <button className="btn" onClick={() => setModal({ type: 'sub', uid: modalItem.uid })}>⇄ Sustituir</button>}
-            {modalItem.status === 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'skipped' }); setModal(null) }}>✕ Omitir</button>}
-            {modalItem.status !== 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'pending' }); setModal(null) }}>↺ Volver a pendiente</button>}
+            {modalItem.status === 'pending' && <button className="btn" onClick={() => setModal({ type: 'sub', uid: modalItem.uid })}><Icon n="swap" /> Sustituir</button>}
+            {modalItem.status === 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'skipped' }); setModal(null) }}><Icon n="close" /> Omitir</button>}
+            {modalItem.status !== 'pending' && <button className="btn" onClick={() => { patchItem(modalItem.uid, { status: 'pending' }); setModal(null) }}><Icon n="redo" /> Volver a pendiente</button>}
             <button className="btn" onClick={() => setModal({ type: 'info', uid: modalItem.uid })}>ⓘ Ver técnica</button>
             <button className="btn danger" onClick={() => { updateActive((s) => ({ ...s, items: s.items.filter((i) => i.uid !== modalItem.uid) })); setModal(null) }}>Quitar de la sesión</button>
           </div>
@@ -217,11 +218,11 @@ function Circuit({ group, exMap, now, setField, onRound, onSkip, onInfo, onStart
       <h2 className="exname">{amrap ? `Ronda ${r + 1}` : `Ronda ${r + 1} de ${rounds}`}</h2>
       {amrap > 0 && (
         <div className={'amrap' + (left === 0 ? ' over' : '')}>
-          {start ? <b>{left > 0 ? fmtTime(left) : '¡Tiempo!'}</b> : <button className="btn primary" onClick={() => onStartClock(group)}>▶ Empezar reloj ({amrap} min)</button>}
+          {start ? <b>{left > 0 ? fmtTime(left) : '¡Tiempo!'}</b> : <button className="btn primary" onClick={() => onStartClock(group)}><Icon n="play" /> Empezar reloj ({amrap} min)</button>}
           {start && <span className="muted small"> · {r} ronda{r === 1 ? '' : 's'} completada{r === 1 ? '' : 's'}</span>}
         </div>
       )}
-      {group[0].target.note && <div className="small ai-note">📝 {group[0].target.note}</div>}
+      {group[0].target.note && <div className="small ai-note"><Icon n="note" /> {group[0].target.note}</div>}
       <div className="list">
         {group.map((it) => {
           const ex = exMap[it.exercise_id]
@@ -245,9 +246,9 @@ function Circuit({ group, exMap, now, setField, onRound, onSkip, onInfo, onStart
         })}
       </div>
       <div className="actions">
-        <button className="btn primary big" onClick={() => onRound(r, group)}>✓ Ronda {r + 1} hecha{!amrap && r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
-        {amrap > 0 && <button className="btn" onClick={() => onFinishAmrap(group)}>🏁 Terminar AMRAP</button>}
-        <button className="btn" onClick={onSkip}>✕ Omitir circuito</button>
+        <button className="btn primary big" onClick={() => onRound(r, group)}><Icon n="check" /> Ronda {r + 1} hecha{!amrap && r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
+        {amrap > 0 && <button className="btn" onClick={() => onFinishAmrap(group)}><Icon n="flag" /> Terminar AMRAP</button>}
+        <button className="btn" onClick={onSkip}><Icon n="close" /> Omitir circuito</button>
       </div>
     </div>
   )
@@ -293,16 +294,16 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
           <span className="muted small">AHORA{pendingCount > 1 ? ` · después quedan ${pendingCount - 1}` : ''}</span>
           <h2 className="exname">{ex.name}</h2>
           <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s</div>
-          {item.target.hint && <div className="small ai-note">✨ {item.target.hint}</div>}
-          <button className="link small" onClick={onInfo}>Ver técnica y reglas ›</button>
+          {item.target.hint && <div className="small ai-note"><Icon n="sparkles" /> {item.target.hint}</div>}
+          <button className="link small" onClick={onInfo}>Ver técnica y reglas <Icon n="next" /></button>
         </div>
       </div>
 
       {!avail && (
-        <div className="alert">⚠ En {loc.name} no tienes: {missing.map((k) => EQUIPMENT[k] || k).join(', ')}. <button className="link" onClick={onSub}>Sustituir</button></div>
+        <div className="alert"><Icon n="warn" /> En {loc.name} no tienes: {missing.map((k) => EQUIPMENT[k] || k).join(', ')}. <button className="link" onClick={onSub}>Sustituir</button></div>
       )}
       {prog && (
-        <div className="card hint small">📈 {prog.text}{' '}
+        <div className="card hint small"><Icon n="trend" /> {prog.text}{' '}
           {!item.sets.some((x) => x.done) && String(item.sets[0]?.w) !== String(prog.w) && (
             <button className="link" onClick={() => patch((it) => ({ ...it, sets: it.sets.map((x) => (x.done ? x : { ...x, w: prog.w })) }))}>Aplicar {prog.w} kg</button>
           )}
@@ -310,12 +311,12 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
       )}
       {warm.length > 0 && !item.sets.some((x) => x.done) && (
         <details className="card hint small">
-          <summary>🔥 Calentamiento recomendado</summary>
+          <summary><Icon n="fire" /> Calentamiento recomendado</summary>
           <div>{warm.map((x, i) => <div key={i}>{x.label ? x.label + ': ' : ''}{x.w} kg × {x.r}</div>)}</div>
           <div className="muted">1-2 min de descanso entre series. No se registran como series de trabajo.</div>
         </details>
       )}
-      {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}>✓ {r}</li>)}</ul>}
+      {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}><Icon n="check" /> {r}</li>)}</ul>}
 
       {loc && (
         <div className="settings">
@@ -323,7 +324,7 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
             <label key={f}>{f}<input value={vals[f] ?? ''} placeholder="—" onChange={(e) => setVals({ ...vals, [f]: e.target.value })} onBlur={() => commitSettings(vals)} /></label>
           ))}
           {newField === null
-            ? <button className="chip" onClick={() => setNewField('')}>+ ajuste</button>
+            ? <button className="chip" onClick={() => setNewField('')}><Icon n="plus" /> ajuste</button>
             : <label>Nuevo ajuste<input autoFocus value={newField} placeholder="Ej.: Agarre" onChange={(e) => setNewField(e.target.value)}
                 onBlur={() => { const k = newField.trim(); if (k) { const v = { ...vals, [k]: '' }; setVals(v); commitSettings(v) } setNewField(null) }} /></label>}
         </div>
@@ -341,23 +342,23 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
                     placeholder={last?.sets[i]?.[f] != null && last.sets[i][f] !== '' ? String(last.sets[i][f]) : ''} />
                 </td>
               ))}
-              <td><button className={'tick' + (s.done ? ' on' : '')} onClick={() => toggle(i)} aria-label="Serie hecha">✓</button></td>
+              <td><button className={'tick' + (s.done ? ' on' : '')} onClick={() => toggle(i)} aria-label="Serie hecha"><Icon n="check" /></button></td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="row gap small-actions">
-        <button className="link small" onClick={() => patch((it) => ({ ...it, sets: [...it.sets, { ...it.sets[it.sets.length - 1], done: false }] }))}>+ serie</button>
-        {item.sets.length > 1 && <button className="link small" onClick={() => patch((it) => ({ ...it, sets: it.sets.slice(0, -1) }))}>− serie</button>}
+        <button className="link small" onClick={() => patch((it) => ({ ...it, sets: [...it.sets, { ...it.sets[it.sets.length - 1], done: false }] }))}><Icon n="plus" /> serie</button>
+        {item.sets.length > 1 && <button className="link small" onClick={() => patch((it) => ({ ...it, sets: it.sets.slice(0, -1) }))}><Icon n="minus" /> serie</button>}
         {last && <span className="muted small grow right">Última vez: {last.sets.map((x) => (x.w ? `${x.w}×${x.r}` : x.r || x.t)).join(' · ')}</span>}
       </div>
       <input className="note" placeholder="Nota (sensaciones, molestias…)" value={item.note || ''} onChange={(e) => patch({ note: e.target.value })} />
 
       <div className="actions">
-        <button className="btn primary big" onClick={onDone}>✓ Hecho</button>
+        <button className="btn primary big" onClick={onDone}><Icon n="check" /> Hecho</button>
         <button className="btn" onClick={onLater}>⏭ Más tarde</button>
-        <button className="btn" onClick={onSub}>⇄ Sustituir</button>
-        <button className="btn" onClick={onSkip}>✕ Omitir</button>
+        <button className="btn" onClick={onSub}><Icon n="swap" /> Sustituir</button>
+        <button className="btn" onClick={onSkip}><Icon n="close" /> Omitir</button>
       </div>
     </div>
   )
@@ -436,7 +437,7 @@ function Summary({ s }) {
   const mins = Math.round((new Date(s.finished_at) - new Date(s.started_at)) / 60000)
   return (
     <div className="page">
-      <h1>¡Buen trabajo! 💪</h1>
+      <h1>¡Buen trabajo! <Icon n="muscle" /></h1>
       <div className="stats">
         <div><b>{mins}</b><span>minutos</span></div>
         <div><b>{done.length}</b><span>ejercicios</span></div>
@@ -444,7 +445,7 @@ function Summary({ s }) {
       </div>
       {records.length > 0 && (
         <div className="card hint">
-          <b>🏆 Nuevos récords</b>
+          <b><Icon n="trophy" /> Nuevos récords</b>
           {records.map((r) => <div key={r.name} className="small">{r.name}: {r.v} {r.k === 'e1rm' ? 'kg (1RM est.)' : r.k === 'maxT' ? 's' : r.k === 'maxD' ? 'm' : 'reps'} <span className="muted">(antes {r.old})</span></div>)}
         </div>
       )}
