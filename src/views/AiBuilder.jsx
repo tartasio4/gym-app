@@ -3,10 +3,13 @@ import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
 import { aiGenerateSession } from '../ai'
-import { LocationSelect, Thumb, muscles } from '../components/ui'
+import { LocationSelect } from '../components/ui'
+import AiBlocks, { aiMinutes } from '../components/AiBlocks'
+import { fromAiBlocks } from '../blocks'
 
 const GOALS = [['hipertrofia', 'Hipertrofia'], ['fuerza', 'Fuerza'], ['resistencia', 'Resistencia'], ['crossfit', 'CrossFit'], ['general', 'General']]
 const TIMES = [30, 45, 60, 75, 90]
+const FORMATS = [['auto', 'Lo que convenga'], ['clasico', 'Series clásicas'], ['intervalos', 'Con circuitos o intervalos']]
 const FOCUS = ['Pecho', 'Espalda', 'Hombros', 'Brazos', 'Piernas', 'Glúteos', 'Core', 'Cuerpo completo']
 
 const ss = {
@@ -18,9 +21,9 @@ export default function AiBuilder() {
   const { locations, lastLocation, online, exMap, active, startSession, saveTemplate, makeItem } = useStore()
   const [form, setFormState] = useState(() => ss.get('gym:ai:form', {
     locationId: lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null,
-    goal: 'hipertrofia', minutes: 60, focus: [], notes: '',
+    goal: 'hipertrofia', minutes: 60, focus: [], notes: '', format: 'auto',
   }))
-  const [plan, setPlanState] = useState(() => ss.get('gym:ai:plan', null))
+  const [plan, setPlanState] = useState(() => { const p = ss.get('gym:ai:plan', null); return p?.blocks ? p : null })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const setForm = (p) => { const f = { ...form, ...p }; setFormState(f); ss.set('gym:ai:form', f) }
@@ -34,53 +37,35 @@ export default function AiBuilder() {
     finally { setLoading(false) }
   }
 
-  const targetOf = (i) => ({ sets: i.sets, reps: i.reps, weight: i.weight ?? undefined, rest: i.rest, hint: i.note || undefined })
+  const flat = () => fromAiBlocks(plan.blocks, exMap)
   const start = () => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
-    startSession({ name: plan.name, locationId: plan.locationId, source: 'ai', items: plan.items.map((i) => makeItem(i.exercise_id, targetOf(i))) })
+    startSession({ name: plan.name, locationId: plan.locationId, source: 'ai', items: flat().map((i) => makeItem(i.exercise_id, i)) })
     setPlan(null)
     go('sesion')
   }
   const save = () => {
-    const t = saveTemplate({ name: plan.name, location_id: plan.locationId, items: plan.items.map((i) => ({ exercise_id: i.exercise_id, ...targetOf(i) })) })
+    const t = saveTemplate({ name: plan.name, location_id: plan.locationId, items: flat() })
     setPlan(null)
     go('rutinas', t.id)
   }
-  const removeItem = (n) => setPlan({ ...plan, items: plan.items.filter((_, j) => j !== n) })
+  const planLoc = plan && locations.find((l) => l.id === plan.locationId)
+  const empty = !plan?.blocks.some((b) => b.items.length)
 
   if (plan) {
-    const totalMin = Math.round(plan.items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
     return (
       <div className="page">
         <header className="top"><button className="link" onClick={() => setPlan(null)}><Icon n="back" /> Cambiar petición</button></header>
         <h1><Icon n="sparkles" /> {plan.name}</h1>
         {plan.summary && <p className="muted">{plan.summary}</p>}
-        <h2>Ejercicios <span className="muted small">· ≈ {totalMin} min</span></h2>
-        <div className="list">
-          {plan.items.map((i, n) => {
-            const ex = exMap[i.exercise_id]
-            const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
-            return (
-              <div key={i.exercise_id} className="item">
-                <Thumb ex={ex} />
-                <div className="grow">
-                  <b>{n + 1}. {ex?.name || i.exercise_id}</b>
-                  <div className="muted small">
-                    {i.sets}×{i.reps}{timed ? ' s' : ''}{i.weight ? ` · ${i.weight} kg` : ''} · descanso {i.rest}s
-                    {ex ? ' · ' + muscles(ex.primary_muscles) : ''}
-                  </div>
-                  {i.note && <div className="small ai-note">{i.note}</div>}
-                </div>
-                <button className="icon danger" onClick={() => removeItem(n)} aria-label="Quitar"><Icon n="close" /></button>
-              </div>
-            )
-          })}
-        </div>
+        <h2>Bloques <span className="muted small">· ≈ {aiMinutes(plan.blocks, exMap)} min</span></h2>
+        <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo por otro o quitarlo.</p>
+        <AiBlocks blocks={plan.blocks} loc={planLoc} onChange={(blocks) => setPlan({ ...plan, blocks })} />
         {error && <p className="error">{error}</p>}
         <div className="row gap sticky-actions">
           <button className="btn" disabled={loading || !online} onClick={generate}>{loading ? 'Generando…' : <><Icon n="refresh" /> Otra</>}</button>
-          <button className="btn grow" disabled={!plan.items.length} onClick={save}>Guardar rutina</button>
-          <button className="btn primary grow" disabled={!plan.items.length} onClick={start}>Empezar</button>
+          <button className="btn grow" disabled={empty} onClick={save}>Guardar rutina</button>
+          <button className="btn primary grow" disabled={empty} onClick={start}>Empezar</button>
         </div>
       </div>
     )
@@ -109,6 +94,12 @@ export default function AiBuilder() {
           <span>Priorizar <span className="muted small">(opcional)</span></span>
           <div className="chips">
             {FOCUS.map((f) => <button key={f} className={'chip' + (form.focus.includes(f) ? ' on' : '')} onClick={() => toggleFocus(f)}>{f}</button>)}
+          </div>
+        </div>
+        <div className="field">
+          <span>Formato</span>
+          <div className="chips">
+            {FORMATS.map(([k, l]) => <button key={k} className={'chip' + ((form.format || 'auto') === k ? ' on' : '')} onClick={() => setForm({ format: k })}>{l}</button>)}
           </div>
         </div>
         <label>Notas <span className="muted small">(opcional)</span>

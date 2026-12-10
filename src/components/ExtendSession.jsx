@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import Icon from './Icon'
 import { Modal } from './ui'
 import { aiExtendSession } from '../ai'
-import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockMinutes, blockSummary, newBlock } from '../blocks'
+import AiBlocks, { aiMinutes } from './AiBlocks'
 
 const TIMES = [5, 10, 15, 20, 30]
 const FOCUS = [['auto', 'Lo que convenga', 'sparkles'], ['cardio', 'Cardio', 'fire'], ['fuerza', 'Fuerza', 'muscle'], ['core', 'Core', 'bolt'], ['movilidad', 'Movilidad', 'refresh']]
@@ -18,7 +18,8 @@ const doneInfo = (items) => items.filter((i) => i.status === 'done' || i.sets.so
 
 // Ventana «Ampliar sesión con IA»: tiempo, tipo y notas → propuesta → añadir a la sesión
 export default function ExtendSession({ active, onClose, onAdd }) {
-  const { exMap, online } = useStore()
+  const { exMap, online, locations } = useStore()
+  const loc = locations.find((l) => l.id === active.location_id) || null
   const [opt, setOpt] = useState(load)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,15 +34,7 @@ export default function ExtendSession({ active, onClose, onAdd }) {
       setPlan(r)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  const fullBlock = (b) => ({ ...newBlock(b.type), ...Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== undefined && v !== null && k !== 'items')), items: b.items })
-  const total = plan ? Math.round(plan.blocks.reduce((a, b) => a + blockMinutes(fullBlock(b), exMap), 0)) : 0
-  const line = (it, b) => {
-    const ex = exMap[it.exercise_id]
-    const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
-    const reps = (it.scheme ? it.scheme.join('-') : it.reps) + (timed ? ' s' : ' reps')
-    const grouped = GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type)
-    return [grouped ? reps : `${it.sets} × ${reps}`, it.dist ? `${it.dist} m` : '', it.weight ? `${it.weight} kg` : ''].filter(Boolean).join(' · ')
-  }
+  const total = plan ? aiMinutes(plan.blocks, exMap) : 0
 
   return (
     <Modal title="Ampliar sesión con IA" onClose={onClose}>
@@ -66,26 +59,12 @@ export default function ExtendSession({ active, onClose, onAdd }) {
       ) : (
         <div className="col gap">
           {plan.message && <p className="small">{plan.message}</p>}
-          <p className="muted small">≈ {total} min</p>
-          {plan.blocks.map((b, k) => (
-            <div key={k} className={'imp-block blk-' + b.type}>
-              <div className="imp-bh"><span className={'blk-ico t-' + b.type}><Icon n={BLOCK_TYPES[b.type]?.icon || 'muscle'} /></span><b>{b.name || BLOCK_TYPES[b.type]?.label}</b>
-                <span className="muted small">{blockSummary(fullBlock(b))}</span></div>
-              <div className="list">
-                {b.items.map((it, j) => (
-                  <div key={j} className="item col">
-                    <b>{exMap[it.exercise_id]?.name || it.exercise_id}</b>
-                    <div className="muted small">{line(it, b)}</div>
-                    {it.note && <div className="small ai-note">{it.note}</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+          <p className="muted small">≈ {total} min · Toca un ejercicio para ver su ficha, cambiarlo o quitarlo.</p>
+          <AiBlocks blocks={plan.blocks} loc={loc} onChange={(blocks) => setPlan({ ...plan, blocks })} />
           {error && <p className="error small">{error}</p>}
           <div className="row gap sticky-actions">
             <button className="btn grow" disabled={busy} onClick={ask}>{busy ? <span className="spin" /> : <Icon n="refresh" />} Otra propuesta</button>
-            <button className="btn primary grow" disabled={busy} onClick={() => onAdd(plan.blocks)}><Icon n="plus" /> Añadir a la sesión</button>
+            <button className="btn primary grow" disabled={busy || !plan.blocks.length} onClick={() => onAdd(plan.blocks)}><Icon n="plus" /> Añadir a la sesión</button>
           </div>
           <button className="link center" onClick={() => setPlan(null)}>Cambiar tiempo o tipo</button>
         </div>

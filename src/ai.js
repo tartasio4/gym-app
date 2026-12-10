@@ -12,9 +12,12 @@ async function coach(body) {
   return data
 }
 
-// { name, summary, items: [{ exercise_id, sets, reps, weight, rest, note }] }
-export const aiGenerateSession = ({ locationId, goal, minutes, focus, notes }) =>
-  coach({ kind: 'generate', locationId, goal, minutes, focus, notes })
+// { name, summary, blocks: [{ type, name, rounds?, …, items: [{ exercise_id, sets, reps, scheme?, dist?, weight?, rest, note? }] }] }
+export const aiGenerateSession = async ({ locationId, goal, minutes, focus, notes, format }) => {
+  const r = await coach({ kind: 'generate', locationId, goal, minutes, focus, notes, format: format || 'auto' })
+  if (!Array.isArray(r.blocks)) throw new Error('La IA devolvió una respuesta antigua. Inténtalo de nuevo en unos minutos.')
+  return r
+}
 
 // Ficha de un ejercicio nuevo a partir del nombre (y, si hay, una foto)
 // { name, level, category, metric, primary_muscles, secondary_muscles, equipment, instructions, tips, errors }
