@@ -3,11 +3,13 @@ import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
 import { isAvailable } from '../data'
+import { toBlocks } from '../blocks'
+import { estMinutes } from '../pace'
 import { GOALS, LEVELS, ORIGEN, PROGRAMS } from '../library'
 import { ExerciseInfo, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
 
 const tplName = (p, s) => `${p.name} · ${s.name}`
-const minutes = (items) => Math.round(items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
+const minutes = (items, exMap, pace) => Math.round(pace ? estMinutes(toBlocks(items), exMap, pace) : items.reduce((a, i) => a + i.sets * (40 + i.rest), 0) / 60)
 
 export default function SessionLibrary({ param }) {
   const program = PROGRAMS.find((p) => p.id === param)
@@ -55,7 +57,7 @@ function Browse() {
 }
 
 function Program({ p }) {
-  const { exMap, locations, templates, programs, saveProgram, saveTemplate, lastLocation, setLastLocation } = useStore()
+  const { exMap, pace, locations, templates, programs, saveProgram, saveTemplate, lastLocation, setLastLocation } = useStore()
   const [locId, setLocId] = useState(lastLocation || locations[0]?.id || null)
   const [open, setOpen] = useState(null)
   const [msg, setMsg] = useState('')
@@ -108,7 +110,7 @@ function Program({ p }) {
               <button className="link-row row gap" onClick={() => setOpen(isOpen ? null : idx)}>
                 <div className="grow">
                   <b>{s.name}</b>
-                  <div className="muted small">{s.items.length} ejercicios · ≈ {minutes(s.items)} min{has(s) ? <> · <Icon n="check" /> en tus rutinas</> : ''}{m ? <span className="warn"> · <Icon n="warn" /> {m} no disponible(s) en {loc.name}</span> : ''}</div>
+                  <div className="muted small">{s.items.length} ejercicios · ≈ {minutes(s.items, exMap, pace)} min{has(s) ? <> · <Icon n="check" /> en tus rutinas</> : ''}{m ? <span className="warn"> · <Icon n="warn" /> {m} no disponible(s) en {loc.name}</span> : ''}</div>
                 </div>
                 <span className="muted">{isOpen ? <Icon n="down" /> : <Icon n="right" />}</span>
               </button>

@@ -18,7 +18,7 @@ const ss = {
 }
 
 export default function AiBuilder() {
-  const { locations, lastLocation, online, exMap, active, startSession, saveTemplate, makeItem } = useStore()
+  const { locations, lastLocation, online, exMap, pace, active, startSession, saveTemplate, makeItem } = useStore()
   const [form, setFormState] = useState(() => ss.get('gym:ai:form', {
     locationId: lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null,
     goal: 'hipertrofia', minutes: 60, focus: [], notes: '', format: 'auto',
@@ -58,7 +58,7 @@ export default function AiBuilder() {
         <header className="top"><button className="link" onClick={() => setPlan(null)}><Icon n="back" /> Cambiar petición</button></header>
         <h1><Icon n="sparkles" /> {plan.name}</h1>
         {plan.summary && <p className="muted">{plan.summary}</p>}
-        <h2>Bloques <span className="muted small">· ≈ {aiMinutes(plan.blocks, exMap)} min</span></h2>
+        <h2>Bloques <span className="muted small">· ≈ {aiMinutes(plan.blocks, exMap, pace)} min</span></h2>
         <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo por otro o quitarlo.</p>
         <AiBlocks blocks={plan.blocks} loc={planLoc} onChange={(blocks) => setPlan({ ...plan, blocks })} />
         {error && <p className="error">{error}</p>}

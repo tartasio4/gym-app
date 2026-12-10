@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { computePace } from './pace'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultTarget, uid } from './data'
 import { GUIDE_ONLY } from './blocks'
@@ -357,9 +358,10 @@ export function StoreProvider({ children }) {
   }
 
   const exMap = useMemo(() => Object.fromEntries(exercises.map((e) => [e.id, e])), [exercises])
+  const pace = useMemo(() => computePace(history, templates, exMap), [history, templates, exMap])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, locations, machines, templates, programs, weekPlans, saveWeekPlan, history, active, lastLocation,
+    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },

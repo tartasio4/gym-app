@@ -11,11 +11,14 @@ import { byZone } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
+import { remainingMinutes } from '../pace'
 import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
+
+const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 
 export default function Session() {
   const st = useStore()
-  const { active, exMap, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
+  const { active, exMap, pace, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
   const [now, setNow] = useState(Date.now())
   const [rest, setRest] = useState(null) // { end, total }
   const [modal, setModal] = useState(null) // {type, uid}
@@ -99,6 +102,7 @@ export default function Session() {
   }
 
   const modalItem = modal && items.find((i) => i.uid === modal.uid)
+  const left = Math.round(remainingMinutes(items, exMap, pace))
   return (
     <div className={'session' + (rest ? ' resting' : '')}>
       <header className="sbar">
@@ -106,7 +110,7 @@ export default function Session() {
         <MiniRing done={doneN} total={totalN} />
         <div className="grow">
           <div className="stime">{fmtTime((now - new Date(active.started_at)) / 1000)}</div>
-          <div className="muted small ellip">{active.name}{loc ? ' · ' + loc.name : ''}</div>
+          <div className="muted small ellip">{left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : ''}{active.name}{loc ? ' · ' + loc.name : ''}</div>
         </div>
         {rest && typing && <span className="sbar-rest"><Icon n="alarm" /> {rest.end > now ? fmtTime((rest.end - now) / 1000) : '¡Vamos!'}</span>}
         <button className="btn small primary" onClick={finish}>Terminar</button>
@@ -196,7 +200,7 @@ export default function Session() {
           onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />
       )}
       {modal?.type === 'adjust' && (
-        <AdjustModal items={items} exMap={exMap} onClose={() => setModal(null)}
+        <AdjustModal items={items} exMap={exMap} pace={pace} onClose={() => setModal(null)}
           onApply={(fn) => { updateActive((st) => ({ ...st, items: fn(st.items) })); setModal(null) }} />
       )}
       {modal?.type === 'extend' && <ExtendSession active={active} onClose={() => setModal(null)} onAdd={addExtra} />}
@@ -250,7 +254,8 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
     const s = { ...item.sets[i], ...extra }
     const nowDone = !item.sets[i].done
     patch((it) => {
-      const sets = it.sets.map((x, j) => (j === i ? { ...x, ...extra, done: nowDone } : x))
+      // `at`: hora a la que se marcó la serie (para calcular tu ritmo real, ver pace.js)
+      const sets = it.sets.map((x, j) => (j === i ? { ...x, ...extra, done: nowDone, at: nowDone ? Date.now() : undefined } : x))
       // propaga el peso a las series siguientes no hechas
       if (nowDone) for (let k = i + 1; k < sets.length; k++) if (!sets[k].done && !sets[k].w && s.w) sets[k] = { ...sets[k], w: s.w }
       return { ...it, sets }
@@ -367,12 +372,13 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
 }
 
 // Reajusta lo que queda de sesión: por tiempo disponible, o quitando una serie a cada ejercicio
-function AdjustModal({ items, exMap, onClose, onApply }) {
+function AdjustModal({ items, exMap, pace, onClose, onApply }) {
+  const mins = (i) => (pace ? itemMinutes(i) * pace.k + pace.c / 60 : itemMinutes(i)) // con tu ritmo si lo hay
   const [min, setMin] = useState(20)
   const pend = items.filter((i) => i.status === 'pending')
-  const total = Math.round(pend.reduce((a, i) => a + itemMinutes(i), 0))
+  const total = Math.round(pend.reduce((a, i) => a + mins(i), 0))
   // conserva ejercicios por orden hasta que quepan en el tiempo; el resto se omite
-  const plan = (m) => { let acc = 0; const keep = new Set(); for (const i of pend) { const t = itemMinutes(i); if (acc + t <= m || !keep.size) { acc += t; keep.add(i.uid) } } return keep }
+  const plan = (m) => { let acc = 0; const keep = new Set(); for (const i of pend) { const t = mins(i); if (acc + t <= m || !keep.size) { acc += t; keep.add(i.uid) } } return keep }
   const keep = plan(+min || 0)
   const dropped = pend.filter((i) => !keep.has(i.uid))
   return (

@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { MUSCLES, canWarmup, isAvailable, suggestProgression, warmupPlan } from '../data'
 import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
+import { estMinutes } from '../pace'
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
 import ZoneTag from '../components/ZoneTag'
@@ -81,7 +82,7 @@ const num = (v) => (v === '' ? '' : +v)
 const URL_IN = /https?:\/\/[^\s<>"']+/
 
 function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
-  const { exMap, locations, lastPerf, templates } = useStore()
+  const { exMap, pace, locations, lastPerf, templates } = useStore()
   const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
@@ -158,7 +159,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const anySugg = blocks.some((b) => b.type === 'normal' && b.items.some((it) => { const g = sugg(it); return g && g.w !== it.weight }))
   const applySuggestions = () => setBlocks((bs) => bs.map((b) => (b.type !== 'normal' ? b : { ...b, items: b.items.map((it) => { const g = sugg(it); return g ? { ...it, weight: g.w } : it }) })))
   const valid = t.name.trim() && allItems.length
-  const totalMin = blocks.reduce((a, b) => a + blockMinutes(b, exMap), 0)
+  const totalMin = pace ? Math.round(estMinutes(blocks, exMap, pace)) : blocks.reduce((a, b) => a + blockMinutes(b, exMap), 0)
   const result = () => ({ ...t, name: t.name.trim(), items: fromBlocks(blocks.filter((b) => b.items.length)) })
 
   return (
@@ -223,6 +224,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
 }
 
 function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB, warmKeys, isOpen, toggleOpen }) {
+  const { pace } = useStore()
   const [bulk, setBulk] = useState(null) // edición de todos los ejercicios del bloque a la vez
   const T = BLOCK_TYPES[b.type] || BLOCK_TYPES.normal
   const overBlock = drag?.payload.kind === 'block' && drag.over?.block === bi
@@ -240,7 +242,7 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
             {BLOCK_ORDER.map((k) => <option key={k} value={k}>{BLOCK_TYPES[k].label}</option>)}
           </select>
           <input className="blk-name" value={b.name || ''} placeholder="Nombre (opcional)" onChange={(e) => setBlock({ name: e.target.value })} />
-          <span className="muted small nowrap">≈ {blockMinutes(b, exMap)} min</span>
+          <span className="muted small nowrap">≈ {pace ? Math.round(estMinutes([b], exMap, pace)) : blockMinutes(b, exMap)} min</span>
           <div className="blk-tools">
             <button className="icon" onClick={() => onMove(-1)} disabled={bi === 0} aria-label="Subir bloque"><Icon n="up" /></button>
             <button className="icon" onClick={() => onMove(1)} disabled={bi === count - 1} aria-label="Bajar bloque"><Icon n="down" /></button>

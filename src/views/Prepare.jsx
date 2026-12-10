@@ -10,6 +10,7 @@ import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, isoWeekday, programDays } from '../programs'
 import { muscleLoad, overlap, overlapScore, recentLoad } from '../recovery'
 import { weekKey } from '../week'
+import { paceText } from '../pace'
 import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
@@ -36,7 +37,7 @@ export default function Prepare({ param }) {
 
 // Todo lo que hay que decidir antes de entrenar, en una pantalla: lugar, sustitutos, pesos de hoy y notas de la última vez
 function PrepareView({ tpl }) {
-  const { weekPlans, saveWeekPlan, exMap, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
+  const { weekPlans, saveWeekPlan, exMap, pace, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
   const [locId, setLocId] = useState(() => [lastLocation, tpl.location_id, locations[0]?.id].find((id) => id && locations.some((l) => l.id === id)) || null)
   const loc = locations.find((l) => l.id === locId) || null
   const initial = useMemo(() => toBlocks(tpl.items), [tpl])
@@ -53,7 +54,8 @@ function PrepareView({ tpl }) {
   const lastNotes = last ? [last.notes, ...last.items.filter((i) => i.note?.trim()).map((i) => `${exMap[i.exercise_id]?.name || i.exercise_id}: ${i.note.trim()}`)].filter(Boolean) : []
   const lastMin = last?.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 60000) : 0
 
-  const minutes = aiMinutes(blocks, exMap)
+  const minutes = aiMinutes(blocks, exMap, pace)
+  const formulaMin = aiMinutes(blocks, exMap)
   // Recuperación: ¿hoy se repiten músculos muy cargados ayer o anteayer?
   const [recOk, setRecOk] = useState(false)
   const todayLoad = muscleLoad(fromBlocks(blocks), exMap)
@@ -78,7 +80,7 @@ function PrepareView({ tpl }) {
   }
   const nSets = (v) => Math.round(v)
   const bag = [...new Set([...(loc?.bag || []), ...(tpl.bag || [])])]
-  const fullMin = fit ? aiMinutes(fit.base, exMap) : minutes
+  const fullMin = fit ? aiMinutes(fit.base, exMap, pace) : minutes
   const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
   // Recorrido por zonas del plano y versión ordenada para moverse menos
   const route = zoneRoute(blocks, exMap, loc, machines)
@@ -93,7 +95,7 @@ function PrepareView({ tpl }) {
   const pickTime = (min) => {
     const base = fit ? fit.base : blocks
     if (!min) { setBlocks(base); setFit(null); return }
-    const r = trimToMinutes(base, min, exMap)
+    const r = trimToMinutes(base, min, exMap, pace)
     setBlocks(r.blocks)
     setFit({ min, base, changes: r.changes, minutes: Math.round(r.minutes), reached: r.reached })
   }
@@ -158,6 +160,9 @@ function PrepareView({ tpl }) {
         <div><b>{used.size}</b><span>ejercicios en {blocks.length} bloque{blocks.length === 1 ? '' : 's'}</span></div>
         <div><b>{last ? daysAgo(last.started_at) : '—'}</b><span>{last ? `última vez${lastMin ? ` · ${lastMin} min` : ''}` : 'aún no la has hecho'}</span></div>
       </div>
+      <p className="muted small prep-pace"><Icon n="stopwatch" /> {pace
+        ? <>{paceText(pace)}{Math.abs(formulaMin - minutes) >= 3 ? ` Con la cuenta fija (40 s por serie) saldrían ${formulaMin} min.` : ''}</>
+        : 'Cuenta fija de 40 s por serie más los descansos. Cuando termines un par de sesiones, se ajustará a lo que tardas tú.'}</p>
 
       {over.length > 0 && (
         <div className="card col gap prep-rec">

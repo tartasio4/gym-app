@@ -4,9 +4,10 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { Modal } from '../components/ui'
 import { blockMinutes, toBlocks } from '../blocks'
+import { estMinutes } from '../pace'
 import { WD_SHORT, WEEKDAYS, programDays, programToday, weekdayFromName } from '../programs'
 
-export const tplMinutes = (t, exMap) => Math.round(toBlocks(t.items).reduce((a, b) => a + blockMinutes(b, exMap), 0))
+export const tplMinutes = (t, exMap, pace) => Math.round(pace ? estMinutes(toBlocks(t.items), exMap, pace) : toBlocks(t.items).reduce((a, b) => a + blockMinutes(b, exMap), 0))
 
 export default function Program({ param }) {
   const { programs } = useStore()
@@ -78,7 +79,7 @@ function NewProgram() {
 
 // ---------- Ver y organizar un programa ----------
 function ProgramView({ p }) {
-  const { templates, history, exMap, saveProgram, deleteProgram, saveTemplate } = useStore()
+  const { templates, history, exMap, pace, saveProgram, deleteProgram, saveTemplate } = useStore()
   const days = programDays(templates, p.id)
   const loose = templates.filter((t) => !t.program_id)
   const [name, setName] = useState(p.name)
@@ -135,7 +136,7 @@ function ProgramView({ p }) {
             <span className="day-num on">{i + 1}</span>
             <button className="link-row grow" onClick={() => go('rutinas', t.id)}>
               <b>{t.name}</b>
-              <div className="muted small">{t.items.length ? `${t.items.length} ejercicios · ≈ ${tplMinutes(t, exMap)} min` : 'Vacía: toca para añadir ejercicios'}</div>
+              <div className="muted small">{t.items.length ? `${t.items.length} ejercicios · ≈ ${tplMinutes(t, exMap, pace)} min` : 'Vacía: toca para añadir ejercicios'}</div>
             </button>
             <select className="wd-select" value={t.weekday || ''} onChange={(e) => setWeekday(t, +e.target.value)} aria-label="Día de la semana">
               <option value="">Sin día</option>

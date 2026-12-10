@@ -5,13 +5,15 @@ import Icon from './Icon'
 import ZoneTag from './ZoneTag'
 import { ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from './ui'
 import { isAvailable } from '../data'
+import { estMinutes } from '../pace'
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockMinutes, blockSummary, newBlock } from '../blocks'
 
 const timed = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
 
 // Bloque de la IA con la configuración por defecto de su tipo (para resúmenes y minutos)
 export const fullBlock = (b) => ({ ...newBlock(b.type), ...Object.fromEntries(Object.entries(b).filter(([k, v]) => v !== undefined && v !== null && k !== 'items')), items: b.items })
-export const aiMinutes = (blocks, exMap) => Math.round((blocks || []).reduce((a, b) => a + blockMinutes(fullBlock(b), exMap), 0))
+// con `pace` (tu ritmo del historial, ver pace.js) la estimación es la realista; sin él, la fórmula
+export const aiMinutes = (blocks, exMap, pace) => Math.round(pace ? estMinutes(blocks, exMap, pace) : (blocks || []).reduce((a, b) => a + blockMinutes(fullBlock(b), exMap), 0))
 
 // Ejercicios parecidos: mismo músculo principal, disponibles en el lugar; primero los de la misma métrica
 export function similarExercises(ex, exercises, loc, exclude = new Set(), n = 8) {

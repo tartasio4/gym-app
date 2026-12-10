@@ -18,7 +18,7 @@ const doneInfo = (items) => items.filter((i) => i.status === 'done' || i.sets.so
 
 // Ventana «Ampliar sesión con IA»: tiempo, tipo y notas → propuesta → añadir a la sesión
 export default function ExtendSession({ active, onClose, onAdd }) {
-  const { exMap, online, locations } = useStore()
+  const { exMap, pace, online, locations } = useStore()
   const loc = locations.find((l) => l.id === active.location_id) || null
   const [opt, setOpt] = useState(load)
   const [notes, setNotes] = useState('')
@@ -34,7 +34,7 @@ export default function ExtendSession({ active, onClose, onAdd }) {
       setPlan(r)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  const total = plan ? aiMinutes(plan.blocks, exMap) : 0
+  const total = plan ? aiMinutes(plan.blocks, exMap, pace) : 0
 
   return (
     <Modal title="Ampliar sesión con IA" onClose={onClose}>

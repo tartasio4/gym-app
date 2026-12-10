@@ -2,9 +2,10 @@
 // Va de lo que menos se nota a lo que más: descansos largos, series de accesorios, bloques por tiempo,
 // estiramiento, ejercicios accesorios y, por último, series de los principales.
 import { blockMinutes, newBlock } from './blocks'
+import { estMinutes } from './pace'
 
 const full = (b) => ({ ...newBlock(b.type), ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined && v !== null)) })
-export const totalMinutes = (blocks, exMap) => blocks.reduce((a, b) => a + blockMinutes(full(b), exMap), 0)
+export const formulaMinutes = (blocks, exMap) => blocks.reduce((a, b) => a + blockMinutes(full(b), exMap), 0)
 
 const setSets = (it, n) => ({ ...it, sets: n, ...(Array.isArray(it.scheme) && it.scheme.length ? { scheme: it.scheme.slice(0, n) } : {}) })
 const MAIN = new Set(['normal', 'circuito', 'emom', 'amrap', 'fortime', 'tabata'])
@@ -76,16 +77,17 @@ const STEPS = [
   },
 ]
 
-export function trimToMinutes(blocks, target, exMap) {
+export function trimToMinutes(blocks, target, exMap, pace) {
+  const totalMinutes = (bs) => (pace ? estMinutes(bs, exMap, pace) : formulaMinutes(bs, exMap))
   let bs = blocks
   let guard = 0
-  while (totalMinutes(bs, exMap) > target && guard++ < 200) {
+  while (totalMinutes(bs) > target && guard++ < 200) {
     let next = null
     for (const step of STEPS) { next = step(bs); if (next) break }
     if (!next) break
     bs = next
   }
-  const minutes = totalMinutes(bs, exMap)
+  const minutes = totalMinutes(bs)
   return { blocks: bs, minutes, reached: minutes <= target, changes: describe(blocks, bs, exMap) }
 }
 
