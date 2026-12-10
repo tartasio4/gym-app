@@ -1,4 +1,6 @@
 export const IMG_BASE = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/'
+// Las fotos del catálogo son rutas relativas; las que sube el usuario, direcciones completas
+export const imgSrc = (src) => (/^(https?:|blob:|data:)/.test(src) ? src : IMG_BASE + src)
 
 export const EQUIPMENT_GROUPS = [
   ['Peso libre', [

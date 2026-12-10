@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { CATEGORIES, EQUIPMENT, IMG_BASE, MUSCLES, isAvailable } from '../data'
+import { CATEGORIES, EQUIPMENT, MUSCLES, imgSrc, isAvailable } from '../data'
 import { useStore } from '../store'
 import Icon from './Icon'
+import ExerciseForm from './ExerciseForm'
 
 // Animación sencilla: alterna posición inicial y final del ejercicio
 export function ExerciseAnim({ ex, size = 'md' }) {
@@ -15,14 +16,14 @@ export function ExerciseAnim({ ex, size = 'md' }) {
   if (!imgs.length) return <div className={'anim empty ' + size}><span>{ex?.name?.[0] || '?'}</span></div>
   return (
     <div className={'anim ' + size}>
-      {imgs.map((src, i) => <img key={src} src={IMG_BASE + src} alt="" loading="lazy" className={i === f ? 'on' : ''} />)}
+      {imgs.map((src, i) => <img key={src} src={imgSrc(src)} alt="" loading="lazy" className={i === f ? 'on' : ''} />)}
     </div>
   )
 }
 
 export function Thumb({ ex }) {
   if (!ex?.images?.length) return <div className="thumb empty">{ex?.name?.[0]}</div>
-  return <img className="thumb" src={IMG_BASE + ex.images[0]} alt="" loading="lazy" />
+  return <img className="thumb" src={imgSrc(ex.images[0])} alt="" loading="lazy" />
 }
 
 export const muscles = (l) => l.map((m) => MUSCLES[m] || m).join(', ')
@@ -37,7 +38,8 @@ export function ExerciseInfo({ ex, compact }) {
       <ExerciseAnim ex={ex} size={compact ? 'md' : 'lg'} />
       <div className="tags">
         <span className="tag">{CATEGORIES[ex.category] || ex.category}</span>
-        <span className="tag">{ex.level}</span>
+        {ex.level && <span className="tag">{ex.level}</span>}
+        {ex.created_by && <span className="tag mine">Tuyo</span>}
         {ex.primary_muscles.map((m) => <span key={m} className="tag hi">{MUSCLES[m] || m}</span>)}
       </div>
       <p className="muted small">Secundarios: {muscles(ex.secondary_muscles) || '—'} · Material: {equipment(ex.equipment)}</p>
@@ -63,16 +65,41 @@ function Section({ title, items, ordered, icon, cls }) {
 }
 
 // Selector de ejercicios con búsqueda y filtros
+export const normName = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+export const catMatch = (e, cat) => !cat || (cat === 'mine' ? !!e.created_by : e.category === cat)
+export function CategoryOptions({ all = 'Todas las categorías' }) {
+  return (
+    <>
+      <option value="">{all}</option>
+      {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      <option value="mine">Mis ejercicios</option>
+    </>
+  )
+}
+// Botón «Crear ejercicio» al final de una lista: con el texto buscado como nombre
+export function CreateExerciseButton({ q, onClick }) {
+  return (
+    <button className="item create-ex" onClick={onClick}>
+      <div className="thumb empty"><Icon n="plus" /></div>
+      <div className="grow">
+        <b>{q.trim() ? `Crear «${q.trim()}»` : 'Crear un ejercicio nuevo'}</b>
+        <div className="muted small">Se guarda en tu biblioteca, con foto si quieres</div>
+      </div>
+    </button>
+  )
+}
+
 export function ExercisePicker({ location, onPick, onClose, title = 'Añadir ejercicio', only }) {
   const { exercises } = useStore()
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState('')
   const [cat, setCat] = useState('')
   const [onlyAvail, setOnlyAvail] = useState(!!location)
-  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const [creating, setCreating] = useState(null)
   const list = (only || exercises).filter((e) =>
-    (!q || norm(e.name).includes(norm(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles.includes(muscle)) &&
-    (!cat || e.category === cat) && (!onlyAvail || isAvailable(e, location)))
+    (!q || normName(e.name).includes(normName(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles.includes(muscle)) &&
+    catMatch(e, cat) && (!onlyAvail || isAvailable(e, location)))
+  if (creating) return <ExerciseForm initial={{ name: creating.name }} onClose={() => setCreating(null)} onSaved={(ex) => { setCreating(null); onPick(ex) }} />
   return (
     <Modal title={title} onClose={onClose}>
       {!only && (
@@ -82,10 +109,7 @@ export function ExercisePicker({ location, onPick, onClose, title = 'Añadir eje
             <option value="">Todos los músculos</option>
             {Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="">Todas las categorías</option>
-            {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <select value={cat} onChange={(e) => setCat(e.target.value)}><CategoryOptions /></select>
           {location && <label className="check"><input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} /> Solo disponibles en {location.name}</label>}
         </div>
       )}
@@ -100,6 +124,7 @@ export function ExercisePicker({ location, onPick, onClose, title = 'Añadir eje
           </button>
         ))}
         {!list.length && <p className="muted center">No hay ejercicios con esos filtros.</p>}
+        {!only && <CreateExerciseButton q={q} onClick={() => setCreating({ name: q.trim() })} />}
       </div>
     </Modal>
   )

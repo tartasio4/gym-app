@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { CATEGORIES, MUSCLES, isAvailable, suggestProgression } from '../data'
+import { MUSCLES, isAvailable, suggestProgression } from '../data'
 import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
-import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
+import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
+import ExerciseForm from '../components/ExerciseForm'
 import { DragGhost, useDnd } from '../components/dnd'
 
 export default function Templates({ param }) {
@@ -22,7 +23,7 @@ export default function Templates({ param }) {
   const locName = (id) => locations.find((l) => l.id === id)?.name
   return (
     <div className="page">
-      <header className="top"><h1>Rutinas</h1><div className="row gap"><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
+      <header className="top rut-top"><h1>Rutinas</h1><div className="rut-actions"><button className="btn" onClick={() => go('importar')}><Icon n="sparkles" /> Importar</button><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
       <p className="muted">Prepara tus sesiones con antelación por bloques: calentamiento, series, circuitos, EMOM, AMRAP…</p>
       <div className="list">
         {templates.map((t) => {
@@ -42,10 +43,11 @@ export default function Templates({ param }) {
 }
 
 const num = (v) => (v === '' ? '' : +v)
+const URL_IN = /https?:\/\/[^\s<>"']+/
 
 function Editor({ tpl, onSave, onDelete, onStart }) {
   const { exMap, locations, lastPerf } = useStore()
-  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id }))
+  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '' }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
   const [picker, setPicker] = useState(null) // índice de bloque
@@ -118,6 +120,10 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
         <div className="card ed-head">
           <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
           <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
+          <label className="ed-notes">Notas <span className="muted small">(opcional)</span>
+            <textarea rows="2" value={t.notes} onChange={(e) => setT({ ...t, notes: e.target.value })} placeholder="Fuente, objetivo, cómo escalarla…" />
+          </label>
+          {URL_IN.test(t.notes) && <a className="small src-link" href={t.notes.match(URL_IN)[0]} target="_blank" rel="noreferrer"><Icon n="link" /> Abrir la fuente</a>}
         </div>
         <h2>Bloques <span className="muted small">· {allItems.length} ejercicios · ≈ {totalMin} min</span></h2>
 
@@ -265,10 +271,10 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
   const [muscle, setMuscle] = useState('')
   const [cat, setCat] = useState('')
   const [onlyAvail, setOnlyAvail] = useState(false)
-  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const [creating, setCreating] = useState(null)
   const list = useMemo(() => exercises.filter((e) =>
-    (!q || norm(e.name).includes(norm(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles?.includes(muscle)) &&
-    (!cat || e.category === cat) && (!onlyAvail || isAvailable(e, loc))), [exercises, q, muscle, cat, onlyAvail, loc])
+    (!q || normName(e.name).includes(normName(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles?.includes(muscle)) &&
+    catMatch(e, cat) && (!onlyAvail || isAvailable(e, loc))), [exercises, q, muscle, cat, onlyAvail, loc])
   return (
     <aside className="ed-lib">
       <div className="ed-lib-in">
@@ -279,10 +285,7 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
             <option value="">Músculo</option>
             {Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select value={cat} onChange={(e) => setCat(e.target.value)}>
-            <option value="">Categoría</option>
-            {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          <select value={cat} onChange={(e) => setCat(e.target.value)}><CategoryOptions all="Categoría" /></select>
         </div>
         {loc && <label className="check small"><input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} /> Solo disponibles en {loc.name}</label>}
         <div className="muted small">Arrastra un ejercicio a un bloque, o pulsa <Icon n="plus" /> para añadirlo a <b>{target ? blockLabel(target) : '—'}</b>. {list.length} ejercicios.</div>
@@ -298,8 +301,10 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
             </div>
           ))}
           {!list.length && <p className="muted center">No hay ejercicios con esos filtros.</p>}
+          <CreateExerciseButton q={q} onClick={() => setCreating({ name: q.trim() })} />
         </div>
       </div>
+      {creating && <ExerciseForm initial={creating} onClose={() => setCreating(null)} onSaved={(ex) => { setCreating(null); setQ(''); onAdd(ex) }} />}
     </aside>
   )
 }

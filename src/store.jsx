@@ -7,6 +7,10 @@ const URL = import.meta.env.VITE_SUPABASE_URL || 'https://ksmpvpuprxylrzhnxjcm.s
 const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NW7pmguNLto9k0SV88wDIA_-ppZqUJ7'
 export const supabase = createClient(URL, KEY)
 
+const EX_BUCKET = 'exercise-images'
+// Ruta dentro del almacén a partir de la dirección pública de una foto subida por el usuario
+const storagePath = (url) => (typeof url === 'string' && url.includes(`/object/public/${EX_BUCKET}/`) ? decodeURIComponent(url.split(`/object/public/${EX_BUCKET}/`)[1]) : null)
+
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
 
@@ -65,7 +69,7 @@ export function StoreProvider({ children }) {
       return out
     }
     const skey = (r) => [r.exercise_id, r.location_id]
-    if (ex.data) setExercises(ex.data)
+    if (ex.data) setExercises((l) => merge('exercises', ex.data, l).sort((a, b) => a.name.localeCompare(b.name, 'es')))
     if (lo.data) setLocations((l) => merge('locations', lo.data, l))
     if (te.data) setTemplates((l) => merge('templates', te.data, l))
     if (hi.data) setHistory((l) => merge('sessions', hi.data, l).sort((a, b) => (a.started_at < b.started_at ? 1 : -1)))
@@ -135,7 +139,7 @@ export function StoreProvider({ children }) {
 
   // ---- Rutinas
   const saveTemplate = (t) => {
-    const row = { id: t.id || crypto.randomUUID(), user_id: userId, name: t.name, location_id: t.location_id || null, items: t.items, updated_at: new Date().toISOString() }
+    const row = { id: t.id || crypto.randomUUID(), user_id: userId, name: t.name, location_id: t.location_id || null, items: t.items, notes: t.notes || null, updated_at: new Date().toISOString() }
     setTemplates((l) => [row, ...l.filter((x) => x.id !== row.id)])
     enqueue({ type: 'upsert', table: 'templates', row })
     return row
@@ -143,6 +147,38 @@ export function StoreProvider({ children }) {
   const deleteTemplate = (id) => {
     setTemplates((l) => l.filter((x) => x.id !== id))
     enqueue({ type: 'delete', table: 'templates', match: { id } })
+  }
+
+  // ---- Ejercicios propios (los comunes no se pueden cambiar)
+  const saveExercise = (ex) => {
+    const row = {
+      id: ex.id || 'u_' + uid(), created_by: userId, name: ex.name.trim(), category: ex.category || 'fuerza', metric: ex.metric || 'reps',
+      level: ex.level || 'intermedio', primary_muscles: ex.primary_muscles || [], secondary_muscles: ex.secondary_muscles || [],
+      equipment: ex.equipment || [], instructions: ex.instructions || [], tips: ex.tips || [], rules: ex.rules || [], errors: ex.errors || [],
+      images: ex.images || [], settings_fields: ex.settings_fields || [],
+    }
+    setExercises((l) => [...l.filter((x) => x.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, 'es')))
+    enqueue({ type: 'upsert', table: 'exercises', row })
+    return row
+  }
+  const deleteExercise = (id) => {
+    const ex = exercises.find((e) => e.id === id)
+    if (!ex || ex.created_by !== userId) return
+    setExercises((l) => l.filter((x) => x.id !== id))
+    enqueue({ type: 'delete', table: 'exercises', match: { id } })
+    const files = (ex.images || []).map(storagePath).filter(Boolean)
+    if (files.length && navigator.onLine) supabase.storage.from(EX_BUCKET).remove(files).catch(() => {})
+  }
+  // Sube una foto (ya reducida) y devuelve su dirección pública
+  const uploadExerciseImage = async (blob) => {
+    const path = `${userId}/${crypto.randomUUID()}.jpg`
+    const { error } = await supabase.storage.from(EX_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
+    if (error) throw new Error('No se pudo subir la foto. ¿Tienes conexión?')
+    return supabase.storage.from(EX_BUCKET).getPublicUrl(path).data.publicUrl
+  }
+  const removeExerciseImage = (url) => {
+    const p = storagePath(url)
+    if (p) supabase.storage.from(EX_BUCKET).remove([p]).catch(() => {})
   }
 
   // ---- Ajustes de máquina
@@ -248,7 +284,7 @@ export function StoreProvider({ children }) {
 
   const value = {
     auth, userId, online, pending, exercises, exMap, locations, templates, history, active, lastLocation,
-    reload, saveLocation, deleteLocation, saveTemplate, deleteTemplate, getSetting, saveSetting, lastPerf,
+    reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveTemplate, deleteTemplate, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
   }
