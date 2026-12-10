@@ -696,3 +696,29 @@ details[open] > summary::after { transform: rotate(180deg); }
 .set-ico { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--bg3); font-size: 1.1rem; flex-shrink: 0; }
 .settings-page .set-account .grow { min-width: 0; }
 .settings-page .list .item { text-align: left; }
+
+/* Lista de rutinas: buscador, filtros y favoritas */
+.rut-search { display: grid; gap: .5rem; margin: .6rem 0 .4rem; }
+.rut-search .btn.on { border-color: var(--acc); color: var(--acc); }
+.rut-chips { margin: 0; }
+.rut-filters { margin: 0; }
+.rut-filters label { margin: 0; }
+.rut-card { align-items: stretch; gap: .25rem; padding-right: .3rem; }
+.rut-card .link-row { text-align: left; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.rut-meta { display: flex; flex-wrap: wrap; gap: .15rem .7rem; align-items: center; }
+.rut-meta > span { display: inline-flex; align-items: center; gap: .25rem; }
+.kind { padding: .05rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--bg3); color: var(--fg); }
+.kind.k-metcon { color: var(--acc2); }
+.kind.k-cardio { color: var(--ok); }
+.rut-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .2rem; }
+.rut-tags .tag { cursor: pointer; }
+.fav-btn { align-self: flex-start; color: var(--mut); font-size: 1.25rem; }
+.fav-btn.on { color: var(--warn); }
+.rut-card.fav { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.prog-chip .icon, .prog-chip svg { color: var(--warn); }
+.ed-tags { display: grid; gap: .35rem; margin: .2rem 0 .5rem; }
+.ed-tags .lbl { margin: 0; }
+.ed-tags .chips { margin: 0; align-items: center; }
+.tag-input { width: 9rem; padding: .35rem .6rem; border-radius: 999px; font-size: .85rem; }
+.tag-sugg .chip { font-size: .78rem; }
+.ed-fav { margin: 0 0 .3rem; }

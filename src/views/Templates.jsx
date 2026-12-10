@@ -11,7 +11,9 @@ import ZoneTag from '../components/ZoneTag'
 import { BagEditor } from '../components/BagList'
 import { MAX_ALTS, PlanBPicker, PlanBRow } from '../components/PlanB'
 import { DragGhost, useDnd } from '../components/dnd'
-import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
+import { WD_SHORT, WEEKDAYS, programDays } from '../programs'
+import RoutineList from './RoutineList'
+import { allTags, cleanTag } from '../tplmeta'
 
 export default function Templates({ param }) {
   const { templates, programs, history, locations, saveTemplate, deleteTemplate, lastLocation } = useStore()
@@ -28,54 +30,7 @@ export default function Templates({ param }) {
       onDelete={editing.id ? () => { if (confirm('¿Borrar esta rutina?')) { deleteTemplate(editing.id); back() } } : null} />
     )
   }
-  const locName = (id) => locations.find((l) => l.id === id)?.name
-  return (
-    <div className="page">
-      <header className="top rut-top"><h1>Rutinas</h1><div className="rut-actions"><button className="btn" onClick={() => go('importar')}><Icon n="sparkles" /> Importar</button><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
-      <p className="muted">Prepara tus sesiones con antelación por bloques: calentamiento, series, circuitos, EMOM, AMRAP…</p>
-      <div className="row prog-head"><h2 className="grow">Programas</h2><button className="btn small" onClick={() => go('programa', 'nuevo')}><Icon n="plus" /> Nuevo programa</button></div>
-      {programs.length ? (
-        <div className="list">
-          {programs.map((p) => {
-            const days = programDays(templates, p.id)
-            const today = programToday(days, history)
-            return (
-              <div key={p.id} className="item col prog-card">
-                <button className="link-row row gap" onClick={() => go('programa', p.id)}>
-                  <span className="prog-ico"><Icon n="layers" /></span>
-                  <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} {days.length === 1 ? 'día' : 'días'}{today && !today.done && today.mode !== 'descanso' ? ` · Hoy: ${today.day.name}` : ''}</div></div>
-                  <span className="muted"><Icon n="next" /></span>
-                </button>
-                {days.length > 0 && (
-                  <div className="prog-days">
-                    {days.map((t, i) => (
-                      <button key={t.id} className={'prog-chip' + (today?.day.id === t.id && !today.done && today.mode !== 'descanso' ? ' on' : '')} onClick={() => go('rutinas', t.id)} title={t.weekday ? WEEKDAYS[t.weekday] : ''}>
-                        <span className="muted">{t.weekday ? WD_SHORT[t.weekday] : i + 1}</span> {t.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      ) : <p className="muted small">Agrupa varias rutinas, una por día (por ejemplo, una semana de 5 días), y la app te dirá cuál toca hoy.</p>}
-      <h2>{programs.length ? 'Rutinas sueltas' : 'Tus rutinas'}</h2>
-      <div className="list">
-        {templates.filter((t) => !programs.some((p) => p.id === t.program_id)).map((t) => {
-          const blocks = toBlocks(t.items)
-          const types = [...new Set(blocks.map((b) => BLOCK_TYPES[b.type]?.label))].join(' · ')
-          return (
-            <button key={t.id} className="item" onClick={() => go('rutinas', t.id)}>
-              <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios · {types}{locName(t.location_id) ? ' · ' + locName(t.location_id) : ''}</div></div>
-              <span className="muted"><Icon n="next" /></span>
-            </button>
-          )
-        })}
-        {!templates.filter((t) => !programs.some((p) => p.id === t.program_id)).length && <p className="muted center">{templates.length ? 'Todas tus rutinas están en programas.' : 'Aún no tienes rutinas.'}</p>}
-      </div>
-    </div>
-  )
+  return <RoutineList />
 }
 
 const num = (v) => (v === '' ? '' : +v)
@@ -83,7 +38,7 @@ const URL_IN = /https?:\/\/[^\s<>"']+/
 
 function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const { exMap, pace, locations, lastPerf, templates } = useStore()
-  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null }))
+  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null, tags: tpl.tags || null, fav: !!tpl.fav }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
   const [picker, setPicker] = useState(null) // índice de bloque
@@ -171,6 +126,8 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
         <div className="card ed-head">
           <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
           <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
+          <TagsEditor value={t.tags || []} all={allTags(templates)} onChange={(tags) => setT({ ...t, tags: tags.length ? tags : null })} />
+          <label className="check ed-fav"><input type="checkbox" checked={!!t.fav} onChange={(e) => setT({ ...t, fav: e.target.checked })} /> <Icon n="star" /> Favorita: sale la primera en la lista</label>
           <label className="ed-notes">Notas <span className="muted small">(opcional)</span>
             <textarea rows="2" value={t.notes} onChange={(e) => setT({ ...t, notes: e.target.value })} placeholder="Fuente, objetivo, cómo escalarla…" />
           </label>
@@ -473,5 +430,27 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
       </div>
       {creating && <ExerciseForm initial={creating} onClose={() => setCreating(null)} onSaved={(ex) => { setCreating(null); setQ(''); onAdd(ex) }} />}
     </aside>
+  )
+}
+
+// Etiquetas propias de una rutina (para filtrar en la lista)
+function TagsEditor({ value, all, onChange }) {
+  const [text, setText] = useState('')
+  const add = (raw) => {
+    const x = cleanTag(raw)
+    if (!x || value.some((v) => v.toLowerCase() === x.toLowerCase())) { setText(''); return }
+    onChange([...value, all.find((a) => a.toLowerCase() === x.toLowerCase()) || x]); setText('')
+  }
+  const sugg = all.filter((a) => !value.some((v) => v.toLowerCase() === a.toLowerCase()) && (!text || a.toLowerCase().includes(text.trim().toLowerCase()))).slice(0, 6)
+  return (
+    <div className="ed-tags">
+      <div className="lbl small"><Icon n="label" /> Etiquetas <span className="muted">(opcional: «casa», «rápida», «verano»…)</span></div>
+      <div className="chips">
+        {value.map((x) => <button key={x} type="button" className="chip on" onClick={() => onChange(value.filter((v) => v !== x))} aria-label={`Quitar la etiqueta ${x}`}>{x} <Icon n="close" /></button>)}
+        <input className="tag-input" value={text} placeholder="Añadir…" onChange={(e) => { const v = e.target.value; if (/[,;]$/.test(v)) add(v.slice(0, -1)); else setText(v) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(text) } else if (e.key === 'Backspace' && !text && value.length) onChange(value.slice(0, -1)) }} onBlur={() => text.trim() && add(text)} />
+      </div>
+      {sugg.length > 0 && <div className="chips tag-sugg">{sugg.map((x) => <button key={x} type="button" className="chip" onClick={() => add(x)}><Icon n="plus" /> {x}</button>)}</div>}
+    </div>
   )
 }
