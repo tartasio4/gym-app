@@ -537,3 +537,33 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .prep-foot { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); padding-top: 1.2rem; margin-top: .5rem; display: flex; flex-direction: column; gap: .3rem; z-index: 2; }
 .prep-foot .btn.block { margin-top: 0; }
 @media (min-width: 1000px) { .prep-foot { bottom: 0; } }
+
+/* Planificador semanal (Inicio) */
+.row.between { justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.wk h2 { margin-bottom: .5rem; }
+.wk > .row.between { align-items: baseline; }
+.wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.wk-day { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: .4rem .2rem .45rem; display: flex; flex-direction: column; align-items: center; gap: .1rem; min-height: 78px; min-width: 0; color: var(--fg); font: inherit; cursor: pointer; }
+.wk-day.past { opacity: .75; }
+.wk-day.today { border-color: var(--acc); }
+.wk-day.sel { background: var(--bg3); box-shadow: 0 0 0 1px var(--acc) inset; opacity: 1; }
+.wk-day.over { background: #3a2a0b; border-color: var(--warn); }
+.wk-d { font-size: .68rem; color: var(--mut); text-transform: uppercase; }
+.wk-day.today .wk-d { color: var(--acc); font-weight: 700; }
+.wk-n { font-weight: 700; font-size: 1.05rem; line-height: 1.1; }
+.wk-name { font-size: .62rem; line-height: 1.25; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--acc2); }
+.wk-name.done { color: var(--ok); }
+.wk-name.miss { color: var(--mut); text-decoration: line-through; }
+.wk-name.rest { color: var(--mut); }
+.wk-detail { margin-top: .5rem; display: flex; flex-direction: column; gap: .5rem; }
+.wk-row { display: flex; align-items: center; gap: .6rem; background: var(--bg3); border: 0; border-radius: 10px; padding: .55rem .6rem; color: var(--fg); font: inherit; text-align: left; width: 100%; }
+.wk-row .grow { min-width: 0; cursor: pointer; }
+.wk-row.done { cursor: pointer; }
+.wk-row .wd-select { max-width: 6.5rem; }
+.wk-tip { margin: 0; }
+@media (min-width: 1000px) { .wk-day { min-height: 92px; padding: .5rem .35rem; } .wk-name { font-size: .72rem; } }
+@media (max-width: 599px) {
+  .wk-row:not(.done) { flex-wrap: wrap; }
+  .wk-row:not(.done) .grow { flex: 1 1 calc(100% - 2.5rem); }
+  .wk-row .wd-select { margin-left: auto; }
+}

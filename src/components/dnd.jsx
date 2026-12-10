@@ -3,6 +3,7 @@
 //   data-block-card={b}          tarjeta de un bloque (soltar al final del bloque, o reordenar bloques)
 //   data-drop-item={b}:{i}       ejercicio i del bloque b (soltar antes o después según la mitad)
 //   data-drop-newblock           zona para crear un bloque nuevo con lo que se suelta
+//   data-drop-day={1-7}          día del planificador semanal (payload.kind = 'day')
 import { useEffect, useRef, useState } from 'react'
 
 export function useDnd(onDrop) {
@@ -18,6 +19,7 @@ export function useDnd(onDrop) {
     const findOver = (x, y, payload) => {
       const el = document.elementFromPoint(x, y)
       if (!el) return null
+      if (payload.kind === 'day') { const d = el.closest('[data-drop-day]'); return d ? { wd: +d.dataset.dropDay } : null }
       if (payload.kind === 'block') {
         const card = el.closest('[data-block-card]')
         if (!card) return el.closest('[data-drop-newblock]') ? { block: Infinity } : null

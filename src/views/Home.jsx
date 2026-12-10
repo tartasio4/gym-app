@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { LocationSelect } from '../components/ui'
 import QuickLog from './QuickLog'
+import WeekPlanner from '../components/WeekPlanner'
 import Reminders, { useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
 import { WEEKDAYS, programDays, programLastUsed, programToday } from '../programs'
@@ -33,7 +34,8 @@ export default function Home() {
   const shown = showAll ? sorted : sorted.slice(0, 4)
   // Programas: qué toca hoy (los usados más recientemente primero)
   const plans = programs.map((p) => { const all = programDays(templates, p.id), days = all.filter((t) => t.items.length); return { p, days: all, today: programToday(days, history), used: programLastUsed(days, history) } })
-    .filter((x) => x.today).sort((a, b) => (a.used < b.used ? 1 : -1)).slice(0, 3)
+    .filter((x) => x.today && !x.days.some((t) => t.weekday)) // los de días fijos ya salen en «Tu semana»
+    .sort((a, b) => (a.used < b.used ? 1 : -1)).slice(0, 3)
 
   return (
     <div className="page">
@@ -58,6 +60,8 @@ export default function Home() {
           </label>
         </div>
       )}
+
+      {templates.some((t) => t.items.length) && <WeekPlanner onStart={start} />}
 
       {todayTime && <div className="card hint"><Icon n="alarm" /> Hoy toca entrenar (a las {todayTime}). ¡Elige una sesión abajo!</div>}
 

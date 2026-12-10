@@ -27,6 +27,7 @@ export function StoreProvider({ children }) {
   const [programs, setPrograms] = useState(() => ls.get('gym:programs', []))
   const [machines, setMachines] = useState(() => ls.get('gym:machines', []))
   const [history, setHistory] = useState(() => ls.get('gym:history', []))
+  const [weekPlans, setWeekPlans] = useState(() => ls.get('gym:weekPlans', []))
   const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
   const [active, setActive] = useState(() => ls.get('gym:active', null))
   const [pending, setPending] = useState(() => ls.get('gym:pending', []))
@@ -49,6 +50,7 @@ export function StoreProvider({ children }) {
   useEffect(() => ls.set('gym:programs', programs), [programs])
   useEffect(() => ls.set('gym:machines', machines), [machines])
   useEffect(() => ls.set('gym:history', history), [history])
+  useEffect(() => ls.set('gym:weekPlans', weekPlans), [weekPlans])
   useEffect(() => ls.set('gym:settings', settings), [settings])
   useEffect(() => ls.set('gym:active', active), [active])
   useEffect(() => ls.set('gym:pending', pending), [pending])
@@ -58,7 +60,8 @@ export function StoreProvider({ children }) {
   const reload = useCallback(async () => {
     if (!userId) return
     dirtyRef.current = new Map()
-    const [ex, lo, te, hi, se, pr, ma] = await Promise.all([
+    const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10)
+    const [ex, lo, te, hi, se, pr, ma, wp] = await Promise.all([
       supabase.from('exercises').select('*').order('name'),
       supabase.from('locations').select('*').order('created_at'),
       supabase.from('templates').select('*').order('updated_at', { ascending: false }),
@@ -66,6 +69,7 @@ export function StoreProvider({ children }) {
       supabase.from('machine_settings').select('*'),
       supabase.from('programs').select('*').order('created_at'),
       supabase.from('machines').select('*').order('created_at'),
+      supabase.from('week_plans').select('*').gte('week', since),
     ])
     const touched = new Map(dirtyRef.current)
     for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
@@ -82,13 +86,14 @@ export function StoreProvider({ children }) {
     if (se.data) setSettings((l) => merge('machine_settings', se.data, l, skey))
     if (pr.data) setPrograms((l) => merge('programs', pr.data, l))
     if (ma.data) setMachines((l) => merge('machines', ma.data, l))
+    if (wp.data) setWeekPlans((l) => merge('week_plans', wp.data, l, (r) => r.week))
   }, [userId])
 
   useEffect(() => {
     if (!userId) return
     const prev = ls.get('gym:user', null)
     if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
-      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setHistory([]); setSettings([]); setActive(null); setPending([])
+      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setHistory([]); setSettings([]); setActive(null); setPending([])
     }
     ls.set('gym:user', userId)
     reload()
@@ -209,6 +214,13 @@ export function StoreProvider({ children }) {
     }
     setPrograms((l) => l.filter((x) => x.id !== id))
     enqueue({ type: 'delete', table: 'programs', match: { id } })
+  }
+
+  // ---- Cambios de la semana en el planificador: { [tplId]: día 1-7, o 0 = esta semana no } (una fila por semana)
+  const saveWeekPlan = (week, moves) => {
+    const row = { user_id: userId, week, moves, updated_at: new Date().toISOString() }
+    setWeekPlans((l) => [...l.filter((x) => x.week !== week), row])
+    enqueue({ type: 'upsert', table: 'week_plans', row, onConflict: 'user_id,week', key: week })
   }
 
   // ---- Ejercicios propios (los comunes no se pueden cambiar)
@@ -345,7 +357,7 @@ export function StoreProvider({ children }) {
   const exMap = useMemo(() => Object.fromEntries(exercises.map((e) => [e.id, e])), [exercises])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, locations, machines, templates, programs, history, active, lastLocation,
+    auth, userId, online, pending, exercises, exMap, locations, machines, templates, programs, weekPlans, saveWeekPlan, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
