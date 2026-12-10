@@ -8,6 +8,7 @@ import AiBlocks, { aiMinutes, similarExercises } from '../components/AiBlocks'
 import { EQUIPMENT, fmtDate, isAvailable, suggestProgression } from '../data'
 import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, programDays } from '../programs'
+import { trimToMinutes } from '../trim'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -36,6 +37,7 @@ function PrepareView({ tpl }) {
   const [useSugg, setUseSugg] = useState(true)
   const [keep, setKeep] = useState(false)
   const [picking, setPicking] = useState(null) // { it, swap }
+  const [fit, setFit] = useState(null) // { min, base, changes, minutes, reached }: recorte para «Tengo X minutos»
   const changed = JSON.stringify(fromBlocks(blocks)) !== JSON.stringify(fromBlocks(initial))
 
   const program = programs.find((p) => p.id === tpl.program_id)
@@ -45,6 +47,15 @@ function PrepareView({ tpl }) {
   const lastMin = last?.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 60000) : 0
 
   const minutes = aiMinutes(blocks, exMap)
+  const fullMin = fit ? aiMinutes(fit.base, exMap) : minutes
+  const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
+  const pickTime = (min) => {
+    const base = fit ? fit.base : blocks
+    if (!min) { setBlocks(base); setFit(null); return }
+    const r = trimToMinutes(base, min, exMap)
+    setBlocks(r.blocks)
+    setFit({ min, base, changes: r.changes, minutes: Math.round(r.minutes), reached: r.reached })
+  }
   const used = new Set(blocks.flatMap((b) => b.items.map((i) => i.exercise_id)))
   const equipment = [...new Set([...used].flatMap((id) => exMap[id]?.equipment || []))]
   const missingEq = loc ? equipment.filter((k) => !loc.equipment.includes(k)) : []
@@ -119,6 +130,24 @@ function PrepareView({ tpl }) {
         )}
       </div>
 
+      {limits.length > 0 && (
+        <div className="card col gap prep-time">
+          <div className="lbl"><Icon n="stopwatch" /> ¿Cuánto tiempo tienes?</div>
+          <div className="chips">
+            <button className={'chip' + (!fit ? ' on' : '')} onClick={() => pickTime(null)}>Toda (≈ {fullMin} min)</button>
+            {limits.map((m) => <button key={m} className={'chip' + (fit?.min === m ? ' on' : '')} onClick={() => pickTime(m)}>{m} min</button>)}
+          </div>
+          {fit && (
+            <div className="prep-fit small">
+              {fit.changes.length > 0
+                ? <><div className="lbl">Cambios para caber en {fit.min} min</div>{fit.changes.map((c, k) => <div key={k}><Icon n="minus" /> {c}</div>)}</>
+                : <div className="muted">Sin cambios.</div>}
+              {!fit.reached && <div className="warn"><Icon n="warn" /> No cabe del todo sin quitar lo principal: queda en ≈ {fit.minutes} min.</div>}
+            </div>
+          )}
+        </div>
+      )}
+
       <h2>Plan de hoy</h2>
       <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo o quitarlo. Los cambios son solo para hoy.</p>
       <AiBlocks blocks={blocks} loc={loc} onChange={setBlocks} extra={extra} />
@@ -127,7 +156,7 @@ function PrepareView({ tpl }) {
         {changed && (
           <div className="row gap wrap">
             <label className="check grow"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar también los cambios en la rutina</label>
-            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false) }}><Icon n="undo" /> Deshacer cambios</button>
+            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false); setFit(null) }}><Icon n="undo" /> Deshacer cambios</button>
           </div>
         )}
         <button className="btn primary block big" disabled={!blocks.length} onClick={start}><Icon n="play" /> Empezar</button>
