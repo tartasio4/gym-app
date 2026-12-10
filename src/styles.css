@@ -649,3 +649,19 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .prep-rec p { margin: 0; }
 .prep-rec-alt { background: var(--bg3); border-radius: 10px; padding: .5rem .6rem; align-items: center; }
 .prep-rec > .link { align-self: flex-start; }
+
+/* Programas por semanas (ciclo) */
+.cycle-card .lbl, .prep-cycle .lbl, .cycle-form .lbl { margin: 0; }
+.cycle-weeks { display: flex; gap: 6px; flex-wrap: wrap; }
+.cycle-weeks .cw { min-width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: .9rem;
+  background: var(--bg3); color: var(--mut); border: 1px solid transparent; }
+.cycle-weeks .cw.past { opacity: .75; }
+.cycle-weeks .cw.done { color: var(--fg); }
+.cycle-weeks .cw.now { border-color: var(--acc); color: var(--fg); background: color-mix(in srgb, var(--acc) 22%, transparent); }
+.cycle-weeks .cw.dl { font-style: italic; }
+.cycle-empty { align-items: center; }
+.prep-cycle p { margin: 0; }
+.prep-cycle.deload, .cycle-card.deload { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.prep-cycle-list { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; }
+.wk-cycle { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 6px; }
+.wk-cycle.dl { color: var(--ok); }

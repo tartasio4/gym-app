@@ -203,8 +203,12 @@ export function StoreProvider({ children }) {
   }
 
   // ---- Programas (varias rutinas, una por día)
+  const progRef = useRef(programs)
+  progRef.current = programs
   const saveProgram = (p) => {
-    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name, notes: p.notes || null, updated_at: new Date().toISOString() }
+    const prev = p.id ? progRef.current.find((x) => x.id === p.id) : null
+    // cycle: semanas y progresión (cycle.js); se conserva si no se pasa
+    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name ?? prev?.name, notes: p.notes !== undefined ? p.notes || null : prev?.notes || null, cycle: p.cycle !== undefined ? p.cycle : prev?.cycle ?? null, updated_at: new Date().toISOString() }
     setPrograms((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...l, { ...row, created_at: row.updated_at }]))
     enqueue({ type: 'upsert', table: 'programs', row })
     return row

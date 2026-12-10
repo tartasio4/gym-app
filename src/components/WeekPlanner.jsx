@@ -9,6 +9,7 @@ import { DragGhost, useDnd } from './dnd'
 import { go } from '../nav'
 import { WEEKDAYS, WD_SHORT } from '../programs'
 import { buildWeek, weekKey } from '../week'
+import { cycleInfo, cycleLabel } from '../cycle'
 
 const LETTER = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D']
 
@@ -56,10 +57,13 @@ export default function WeekPlanner({ onStart }) {
     else setMove(t, +v)
   }
 
+  // programas por semanas con algo en marcha (Semana 3 de 6…)
+  const cycles = programs.map((p) => ({ p, c: cycleInfo(p) })).filter(({ p, c }) => c && !c.ended && templates.some((t) => t.program_id === p.id))
   return (
     <div className="wk">
       <div className="row between"><h2>Tu semana</h2>
         {Object.keys(moves).length > 0 && <button className="link small" onClick={() => saveWeekPlan(key, {})}><Icon n="undo" /> Deshacer cambios</button>}</div>
+      {cycles.map(({ p, c }) => <button key={p.id} className={'link small wk-cycle' + (c.deloadNow ? ' dl' : '')} onClick={() => go('programa', p.id)}><Icon n="trend" /> {p.name}: {cycleLabel(c)}</button>)}
       <div className="wk-strip">
         {days.map((d) => {
           const pend = d.planned.filter((x) => !x.done)

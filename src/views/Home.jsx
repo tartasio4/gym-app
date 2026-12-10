@@ -8,6 +8,7 @@ import WeekPlanner from '../components/WeekPlanner'
 import Reminders, { useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
 import { WEEKDAYS, programDays, programLastUsed, programToday } from '../programs'
+import { cycleInfo } from '../cycle'
 
 export default function Home() {
   const { auth, locations, templates, programs, history, lastLocation, startSession, active, exMap, signOut, setLastLocation } = useStore()
@@ -74,7 +75,7 @@ export default function Home() {
                 <div className="grow" onClick={() => go('programa', p.id)}>
                   <div className="muted small"><Icon n="layers" /> {p.name} · {today.mode === 'descanso' ? 'hoy no hay nada asignado' : today.done ? 'hoy ya has entrenado' : 'hoy toca'}</div>
                   <b>{today.mode === 'descanso' ? `Próximo: ${today.day.name} (${WEEKDAYS[today.day.weekday].toLowerCase()})` : today.done ? (today.next ? `Siguiente: ${today.next.name}` : today.day.name) : today.day.name}</b>
-                  <div className="muted small">Día {days.indexOf(today.mode === 'descanso' || !today.done ? today.day : today.next || today.day) + 1} de {days.length}</div>
+                  <div className="muted small">{(() => { const c = cycleInfo(p); return c && !c.ended && !c.upcoming ? `Semana ${c.week} de ${c.weeks}${c.deloadNow ? ' (descarga)' : ''} · ` : '' })()}Día {days.indexOf(today.mode === 'descanso' || !today.done ? today.day : today.next || today.day) + 1} de {days.length}</div>
                 </div>
                 {today.mode !== 'descanso' && !today.done && <button className="btn primary" onClick={() => start(today.day)}>Empezar</button>}
                 {today.done && <span className="ok"><Icon n="check" /></span>}

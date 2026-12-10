@@ -100,13 +100,13 @@ function describe(before, after, exMap) {
   for (const b of before) {
     const a = after.find((x) => x.id === b.id)
     if (!a) { out.push(b.type === 'normal' ? `Quitados: ${b.items.map(name).join(', ')}` : `Sin bloque «${label(b)}»`); continue }
-    if (+a.rounds !== +b.rounds && b.rounds != null) out.push(`${label(b)}: ${b.rounds} → ${a.rounds} rondas`)
-    if (+a.minutes !== +b.minutes && b.minutes != null) out.push(`${label(b)}: ${b.minutes} → ${a.minutes} min`)
+    if (+a.rounds !== +b.rounds && b.rounds != null) out.push(`${label(b)}: ${a.rounds} rondas en vez de ${b.rounds}`)
+    if (+a.minutes !== +b.minutes && b.minutes != null) out.push(`${label(b)}: ${a.minutes} min en vez de ${b.minutes}`)
     if (+a.restRound !== +b.restRound && b.restRound != null) rests++
     for (const it of b.items) {
       const x = a.items.find((y) => (it._k ? y._k === it._k : y.exercise_id === it.exercise_id))
       if (!x) { out.push(`Quitado: ${name(it)}`); continue }
-      if (+x.sets !== +it.sets) out.push(`${name(it)}: ${it.sets} → ${x.sets} series`)
+      if (+x.sets !== +it.sets) out.push(`${name(it)}: ${x.sets} series en vez de ${it.sets}`)
       if (+x.rest !== +it.rest) rests++
     }
   }

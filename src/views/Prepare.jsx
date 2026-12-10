@@ -10,6 +10,7 @@ import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, isoWeekday, programDays } from '../programs'
 import { muscleLoad, overlap, overlapScore, recentLoad } from '../recovery'
 import { weekKey } from '../week'
+import { CYCLE_MODES, DELOAD_WEIGHT, applyWeek, cycleInfo, cycleLabel, unWeek } from '../cycle'
 import { paceText } from '../pace'
 import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
@@ -40,7 +41,11 @@ function PrepareView({ tpl }) {
   const { weekPlans, saveWeekPlan, exMap, pace, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
   const [locId, setLocId] = useState(() => [lastLocation, tpl.location_id, locations[0]?.id].find((id) => id && locations.some((l) => l.id === id)) || null)
   const loc = locations.find((l) => l.id === locId) || null
-  const initial = useMemo(() => toBlocks(tpl.items), [tpl])
+  // Programa por semanas: lo programado para esta semana (más peso/reps o descarga) ya viene aplicado
+  const program = programs.find((p) => p.id === tpl.program_id)
+  const cyc = cycleInfo(program)
+  const wkPlan = useMemo(() => applyWeek(tpl.items, cyc, { exMap, history, tplId: tpl.id, lastPerf }), [tpl, program, exMap]) // eslint-disable-line react-hooks/exhaustive-deps
+  const initial = useMemo(() => toBlocks(wkPlan.items), [wkPlan])
   const [blocks, setBlocks] = useState(initial)
   const [useSugg, setUseSugg] = useState(true)
   const [keep, setKeep] = useState(false)
@@ -48,7 +53,6 @@ function PrepareView({ tpl }) {
   const [fit, setFit] = useState(null) // { min, base, changes, minutes, reached }: recorte para «Tengo X minutos»
   const changed = JSON.stringify(fromBlocks(blocks)) !== JSON.stringify(fromBlocks(initial))
 
-  const program = programs.find((p) => p.id === tpl.program_id)
   const day = program ? programDays(templates, program.id).findIndex((t) => t.id === tpl.id) + 1 : 0
   const last = history.find((s) => s.template_id === tpl.id && s.finished_at)
   const lastNotes = last ? [last.notes, ...last.items.filter((i) => i.note?.trim()).map((i) => `${exMap[i.exercise_id]?.name || i.exercise_id}: ${i.note.trim()}`)].filter(Boolean) : []
@@ -103,7 +107,9 @@ function PrepareView({ tpl }) {
   const equipment = [...new Set([...used].flatMap((id) => exMap[id]?.equipment || []))]
   const missingEq = loc ? equipment.filter((k) => !loc.equipment.includes(k)) : []
   const unavailable = loc ? [...used].filter((id) => exMap[id] && !isAvailable(exMap[id], loc)).length : 0
-  const sugg = (it, b) => (b.type === 'normal' ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
+  // con progresión programada (más reps, descarga o peso ya fijado para la semana) no se propone otro peso
+  const fixedByCycle = (it) => it.wk || (cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || cyc.mode === 'reps'))
+  const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
   const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
 
   // Peso de trabajo de hoy: el propuesto (si se usa), el de la rutina o el último que hiciste
@@ -114,12 +120,21 @@ function PrepareView({ tpl }) {
 
   const start = () => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
-    if (keep && changed) saveTemplate({ id: tpl.id, items: fromBlocks(blocks) })
+    if (keep && changed) saveTemplate({ id: tpl.id, items: unWeek(fromBlocks(blocks)) })
     const today = useSugg ? blocks.map((b) => ({ ...b, items: b.items.map((it) => { const g = sugg(it, b); return g ? { ...it, weight: g.w } : it }) })) : blocks
     startSession({ template: { ...tpl, items: fromBlocks(today) }, locationId: locId })
     go('sesion')
   }
 
+  // línea del ejercicio con lo programado esta semana
+  const wkLine = (it) => {
+    const p = it.wk.plan || {}, b = it.wk.base || {}
+    const parts = []
+    if (p.sets !== b.sets) parts.push(`${p.sets} series`)
+    if (p.reps !== b.reps) parts.push(`${p.reps} ${exMap[it.exercise_id]?.metric === 'tiempo' ? 's' : 'reps'}`)
+    if (p.weight !== b.weight && p.weight > 0) parts.push(`${kg(p.weight)} kg`)
+    return parts.length ? `${it.wk.deload ? 'Descarga' : `Semana ${cyc?.week}`}: ${parts.join(' · ')}` : ''
+  }
   const extra = (it, b, { swap, remove }) => {
     const ex = exMap[it.exercise_id]
     const lp = lastPerf(it.exercise_id)
@@ -128,11 +143,13 @@ function PrepareView({ tpl }) {
     const planB = missing ? (it.alts || []).map((id) => exMap[id]).find((e) => e && isAvailable(e, loc) && !used.has(e.id)) : null
     const alt = missing ? planB || similarExercises(ex, exercises, loc, used, 1)[0] : null
     const warm = warmFor.get(it)
-    if (!lp && !g && !missing && !warm) return null
+    const wkTxt = it.wk && wkPlan.changes.length ? wkLine(it, ex) : ''
+    if (!lp && !g && !missing && !warm && !wkTxt) return null
     return (
       <div className="prep-extra small">
         {lp && <div className="muted"><Icon n="history" /> Última vez ({daysAgo(lp.date)}): {setsText(lp.sets)}</div>}
         {g && useSugg && g.w !== +it.weight && <div className="prep-sugg"><Icon n="trend" /> Hoy: {kg(g.w)} kg{usesPlates(ex) && <PlateButton weight={g.w} loc={loc} />} · {g.text.replace(/\d+\.\d+/g, (x) => kg(x))}</div>}
+        {wkTxt && <div className="prep-sugg"><Icon n="trend" /> {wkTxt}{it.wk.plan?.weight > 0 && usesPlates(ex) && <PlateButton weight={it.wk.plan.weight} loc={loc} />}</div>}
         {warm && <div className="prep-warm"><Icon n="fire" /> Aproximación: {warm.map((x) => `${kg(x.w)}×${x.r}`).join(' · ')}</div>}
         {missing && (
           <div className="prep-miss">
@@ -152,7 +169,7 @@ function PrepareView({ tpl }) {
     <div className="page prep-page">
       <header className="top"><button className="link" onClick={() => (program ? go('programa', program.id) : go('inicio'))}><Icon n="back" /> {program ? program.name : 'Inicio'}</button>
         <button className="link small" onClick={() => go('rutinas', tpl.id)}><Icon n="edit" /> Editar rutina</button></header>
-      <p className="muted small prep-kicker">Preparar sesión{program ? ` · Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
+      <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Semana ${cyc.week} de ${cyc.weeks} · ` : ''}Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
       <h1>{tpl.name}</h1>
 
       <div className="prep-sum">
@@ -163,6 +180,20 @@ function PrepareView({ tpl }) {
       <p className="muted small prep-pace"><Icon n="stopwatch" /> {pace
         ? <>{paceText(pace)}{Math.abs(formulaMin - minutes) >= 3 ? ` Con la cuenta fija (40 s por serie) saldrían ${formulaMin} min.` : ''}</>
         : 'Cuenta fija de 40 s por serie más los descansos. Cuando termines un par de sesiones, se ajustará a lo que tardas tú.'}</p>
+
+      {cyc && (
+        <div className={'card col gap prep-cycle' + (cyc.deloadNow ? ' deload' : '')}>
+          <div className="lbl"><Icon n="trend" /> {cycleLabel(cyc)} · «{program.name}»</div>
+          <p className="small">
+            {cyc.upcoming ? 'Hasta entonces, la rutina tal cual.'
+              : cyc.ended ? <>Ya has hecho las {cyc.weeks} semanas: hoy va la rutina tal cual. <button className="link" onClick={() => go('programa', program.id)}>Empezar otro ciclo</button></>
+              : cyc.deloadNow ? `Semana de descarga: la mitad de series y el ${DELOAD_WEIGHT * 100} % del peso, para recuperar antes del siguiente ciclo.`
+              : <>Progresión: {CYCLE_MODES[cyc.mode]?.short}{cyc.mode === 'peso' ? ` (+${kg(cyc.step)} kg por semana; en mancuernas, menos)` : cyc.mode === 'reps' ? ` (+${cyc.repStep} por semana)` : ''}.
+                {cyc.week === 1 && cyc.mode !== 'auto' ? ' Primera semana: los valores de la rutina.' : ''}</>}
+          </p>
+          {wkPlan.changes.length > 0 && <ul className="prep-cycle-list small">{wkPlan.changes.map((c, k) => <li key={k}><b>{c.name}</b>: {c.text}</li>)}</ul>}
+        </div>
+      )}
 
       {over.length > 0 && (
         <div className="card col gap prep-rec">
@@ -237,7 +268,7 @@ function PrepareView({ tpl }) {
           </div>
           <div className="muted small">{route.length - 1} cambio{route.length === 2 ? '' : 's'} de zona{sorted != null && sorted > route.length - 1 ? ` (antes ${sorted}).` : '.'}</div>
           {orderedRoute.length < route.length && (
-            <button className="btn small" onClick={sortByZone}><Icon n="map" /> Ordenar para moverme menos ({route.length - 1} → {orderedRoute.length - 1} cambios)</button>
+            <button className="btn small" onClick={sortByZone}><Icon n="map" /> Ordenar para moverme menos (de {route.length - 1} a {orderedRoute.length - 1} cambios de zona)</button>
           )}
         </div>
       )}
