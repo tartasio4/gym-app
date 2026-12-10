@@ -13,6 +13,7 @@ import SessionLibrary from './views/SessionLibrary'
 import AiBuilder from './views/AiBuilder'
 import Import from './views/Import'
 import Program from './views/Program'
+import GymPlan from './views/GymPlan'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -50,6 +51,7 @@ export default function App() {
   else if (view === 'lugares') page = <Locations param={param} />
   else if (view === 'historial') page = <History param={param} />
   else if (view === 'ia') page = <AiBuilder />
+  else if (view === 'plano') page = <GymPlan param={param} />
   else if (view === 'programa') page = <Program param={param} />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
@@ -66,7 +68,7 @@ export default function App() {
       {!inSession && (
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
-            <a key={k} href={'#/' + k} className={(['importar', 'programa'].includes(view) ? 'rutinas' : view) === k || (k === 'inicio' && !['importar', 'programa'].includes(view) && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
+            <a key={k} href={'#/' + k} className={({ importar: 'rutinas', programa: 'rutinas', plano: 'lugares' }[view] || view) === k || (k === 'inicio' && !['importar', 'programa', 'plano'].includes(view) && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
               <Icon n={d} />
               <span>{label}</span>
             </a>

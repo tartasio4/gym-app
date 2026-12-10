@@ -6,6 +6,7 @@ import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, w
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from '../components/ui'
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
+import ZoneTag from '../components/ZoneTag'
 import BlockRunner from './BlockRunner'
 import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
 
@@ -139,7 +140,7 @@ export default function Session() {
               {head && <div className="upnext-b"><Icon n={BLOCK_TYPES[b.type]?.icon || 'layers'} /> {blockLabel(b)}{blockSummary(b) ? ' · ' + blockSummary(b) : ''}</div>}
               <button className="upnext-i" onClick={() => setModal({ type: 'item', uid: i.uid })}>
                 <span className="qn">{items.indexOf(i) + 1}</span>
-                <span className="grow ellip">{ex?.name || i.exercise_id}</span>
+                <span className="grow ellip">{ex?.name || i.exercise_id}<ZoneTag ex={ex} loc={loc} prefix=" " /></span>
                 <span className="muted">{b && GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? '' : i.target.sets + '×'}{i.target.reps}{ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? 's' : ''}</span>
               </button>
               </div>
@@ -163,6 +164,7 @@ export default function Session() {
                   {i.sets.filter((s) => s.done).length}/{i.sets.length} series
                   {i.postponed ? ' · aplazado' : ''}{i.status === 'skipped' ? ' · omitido' : ''}{i.ai ? <span className="tag-ai"> · <Icon n="sparkles" /> extra IA</span> : ''}
                   {loc && ex && !isAvailable(ex, loc) && i.status === 'pending' ? <span className="warn"> · sin material</span> : ''}
+                  {i.status === 'pending' && <ZoneTag ex={ex} loc={loc} />}
                 </div>
               </div>
             </button>
@@ -250,7 +252,7 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
         <div className="grow">
           <span className="muted small">AHORA{pendingCount > 1 ? ` · después quedan ${pendingCount - 1}` : ''}</span>
           <h2 className="exname">{ex.name}</h2>
-          <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s</div>
+          <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s<ZoneTag ex={ex} loc={loc} /></div>
           {item.target.hint && <div className="small ai-note"><Icon n="sparkles" /> {item.target.hint}</div>}
           <button className="link small" onClick={onInfo}>Ver técnica y reglas <Icon n="next" /></button>
         </div>

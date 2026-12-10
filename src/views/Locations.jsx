@@ -12,9 +12,9 @@ const PRESETS = {
 }
 
 export default function Locations({ param }) {
-  const { locations, exercises, saveLocation, deleteLocation } = useStore()
+  const { locations, exercises, machines, saveLocation, deleteLocation } = useStore()
   const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
-  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation(l); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
       <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
@@ -22,7 +22,7 @@ export default function Locations({ param }) {
       <div className="list">
         {locations.map((l) => (
           <button key={l.id} className="item" onClick={() => go('lugares', l.id)}>
-            <div className="grow"><b>{l.name}</b><div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles</div></div>
+            <div className="grow"><b>{l.name}</b><div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles{l.plan ? ' · con plano' : ''}{machines.some((m) => m.location_id === l.id) ? ` · ${machines.filter((m) => m.location_id === l.id).length} aparatos` : ''}</div></div>
             <span className="muted"><Icon n="next" /></span>
           </button>
         ))}
@@ -33,8 +33,11 @@ export default function Locations({ param }) {
 }
 
 function Editor({ loc, onSave, onDelete }) {
-  const { exercises } = useStore()
+  const { exercises, machines, saveLocation } = useStore()
   const [l, setL] = useState(loc)
+  const nMachines = machines.filter((m) => m.location_id === loc.id).length
+  // Guarda lo que se haya cambiado aquí antes de ir al plano
+  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes }); go('plano', loc.id) }
   const toggle = (k) => setL({ ...l, equipment: l.equipment.includes(k) ? l.equipment.filter((x) => x !== k) : [...l.equipment, k] })
   const n = exercises.filter((e) => isAvailable(e, l)).length
   return (
@@ -45,6 +48,13 @@ function Editor({ loc, onSave, onDelete }) {
         <label>Nombre<input value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="Ej.: Gimnasio del barrio" /></label>
         <label>Notas<input value={l.notes || ''} onChange={(e) => setL({ ...l, notes: e.target.value })} placeholder="Horario, mancuernas hasta 30 kg…" /></label>
       </div>
+      {loc.id && (
+        <button className="item plan-entry" onClick={openPlan}>
+          <span className="prog-ico"><Icon n="map" /></span>
+          <div className="grow"><b>Plano y aparatos</b><div className="muted small">{loc.plan ? `${loc.plan.zones.length} zonas` : 'Dibuja el gimnasio por zonas'} · {nMachines ? `${nMachines} aparatos con foto` : 'fotografía cada máquina'}</div></div>
+          <span className="muted"><Icon n="next" /></span>
+        </button>
+      )}
       <div className="row wrap gap">
         <span className="muted small">Plantillas:</span>
         {Object.entries(PRESETS).map(([k, v]) => <button key={k} className="chip" onClick={() => setL({ ...l, equipment: [...v] })}>{k}</button>)}

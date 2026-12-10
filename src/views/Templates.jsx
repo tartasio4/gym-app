@@ -6,6 +6,7 @@ import { MUSCLES, isAvailable, suggestProgression } from '../data'
 import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
+import ZoneTag from '../components/ZoneTag'
 import { DragGhost, useDnd } from '../components/dnd'
 import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
 
@@ -253,7 +254,7 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                       <Thumb ex={ex} />
                       <div className="grow">
                         <b>{GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? String.fromCharCode(65 + i) + '. ' : i + 1 + '. '}{ex?.name || it.exercise_id}</b>
-                        <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : ''}
+                        <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : <ZoneTag ex={ex} loc={loc || null} />}
                           {b.type === 'emom' && ivs ? ` · ${b.every && b.every !== 60 ? 'intervalos' : 'minutos'} ${Array.from({ length: Math.min(4, Math.ceil((ivs - i) / n)) }, (_, k) => i + 1 + k * n).join(', ')}${Math.ceil((ivs - i) / n) > 4 ? '…' : ''}` : ''}
                         </div>
                       </div>

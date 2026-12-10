@@ -1,6 +1,7 @@
 // Bloques de la sesión en marcha: guía (calentamiento/estiramiento), rondas (circuito, AMRAP, For time) e intervalos (EMOM, Tabata)
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../components/Icon'
+import ZoneTag from '../components/ZoneTag'
 import { FIELD_LABEL, METRICS, fmtTime } from '../data'
 import { BLOCK_TYPES, blockLabel, blockSummary } from '../blocks'
 import { Countdown, beep, keepAwake, tick, unlockAudio } from '../components/timer'
@@ -49,7 +50,7 @@ function GuideBlock({ blk, all, exMap, update, onSkip, onInfo }) {
               <Thumb ex={ex} />
               <button className="link-row grow" onClick={() => onInfo(it.uid)}>
                 <b>{ex?.name || it.exercise_id}</b>
-                <div className="muted small">{it.target.sets > 1 ? it.target.sets + ' × ' : ''}{amount(it, ex)}</div>
+                <div className="muted small">{it.target.sets > 1 ? it.target.sets + ' × ' : ''}{amount(it, ex)}<ZoneTag ex={ex} /></div>
               </button>
               {isTimed(ex) && !done && <button className="tick go" aria-label="Empezar cuenta atrás" onClick={() => { keepAwake(); unlockAudio(); setTimer(it.uid) }}><Icon n="play" /></button>}
               <button className={'tick' + (done ? ' on' : '')} aria-label="Hecho" onClick={() => setStatus(it.uid, done ? 'pending' : 'done')}><Icon n="check" /></button>
@@ -158,6 +159,7 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
             <div className="grow">
               <h2 className="exname big">{ex?.name || it.exercise_id}</h2>
               <div className="run-amount">{isTimed(ex) ? `${it.sets[r]?.t || it.target.reps} s` : `${it.sets[r]?.r || it.target.reps} reps`}{it.sets[r]?.w ? ` · ${it.sets[r].w} kg` : ''}</div>
+              <div className="small muted"><ZoneTag ex={ex} prefix="" /></div>
             </div>
             <button className="icon" aria-label="Técnica"><Icon n="info" /></button>
           </div>
@@ -251,7 +253,7 @@ function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onIn
           return (
             <div key={g.uid} className="item">
               <span className="run-letter sm">{String.fromCharCode(65 + k)}</span>
-              <button className="link-row grow" onClick={() => onInfo(g.uid)}><b>{e?.name}</b><div className="muted small">{emom ? amount(g, e) : `${work} s`}</div></button>
+              <button className="link-row grow" onClick={() => onInfo(g.uid)}><b>{e?.name}</b><div className="muted small">{emom ? amount(g, e) : `${work} s`}<ZoneTag ex={e} /></div></button>
               {!isTimed(e) && <label className="w-in">kg<input type="number" inputMode="decimal" step="0.5" value={g.sets[0]?.w ?? ''} onChange={(ev) => setW(g.uid, ev.target.value)} /></label>}
             </div>
           )

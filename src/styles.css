@@ -461,3 +461,56 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 @keyframes spin { to { transform: rotate(360deg); } }
 .tag-ai { color: var(--acc2); font-size: .8rem; white-space: nowrap; }
 .done-card .btn + .btn { margin-top: .5rem; }
+
+/* ---------- Plano del gimnasio ---------- */
+.plan-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+.seg { display: inline-flex; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+.seg button { background: none; border: 0; color: var(--fg); font: inherit; font-size: .82rem; padding: .4rem .55rem; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.seg button.on { background: var(--acc); color: #1a0d00; }
+.seg button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 520px) { .seg button .seg-l { display: none; } .seg button { padding: .45rem .6rem; font-size: 1rem; } }
+.plan-palette { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .35rem 0; }
+.plan-palette .lbl { margin: 0 .25rem 0 0; }
+.pchip { background: var(--bg3); border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: .3rem .65rem; font: inherit; font-size: .8rem; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; }
+.pchip.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.pchip.add { border-style: dashed; color: var(--mut); }
+.pchip-edit { margin-left: .15rem; color: var(--acc2); }
+.zone-dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; vertical-align: -.02em; flex: none; }
+.zone-dot.sq { border-radius: 2px; }
+.color-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.color-dot.on { border-color: var(--fg); }
+.plan-hint { margin: .35rem 0 .5rem; }
+.pg-wrap { overflow: auto; max-width: 100%; max-height: 70vh; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+.pg-wrap.small-plan { max-height: 45vh; }
+.pg { position: relative; margin: 0 auto; user-select: none; -webkit-user-select: none; }
+.pg canvas { display: block; }
+.pg-edit canvas { touch-action: none; cursor: crosshair; }
+.pg > span, .pg > div, .pg > button { position: absolute; }
+.pg-ico { display: flex; align-items: center; justify-content: center; color: #fff; pointer-events: none; opacity: .9; }
+.pg-zone, .pg-label, .pg-pin, .pg-marker { transform: translate(-50%, -50%); }
+.pg-zone { pointer-events: none; font-size: .72rem; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; white-space: nowrap; }
+.pg-zone.dim { opacity: .35; }
+.pg-label { pointer-events: none; font-size: .68rem; color: var(--fg); background: rgba(0,0,0,.55); padding: 0 .3rem; border-radius: 4px; white-space: nowrap; }
+.pg-rect { pointer-events: none; opacity: .6; outline: 2px dashed var(--fg); }
+.pg-pin { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--bg3); color: var(--fg); padding: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: .8rem; box-shadow: 0 1px 4px rgba(0,0,0,.6); cursor: pointer; }
+.pg-pin img { width: 100%; height: 100%; object-fit: cover; }
+.pg-pin.on { border-color: var(--acc); width: 34px; height: 34px; z-index: 2; box-shadow: 0 0 0 4px rgba(255,122,26,.35), 0 1px 4px rgba(0,0,0,.6); }
+.pg-pin.dim { opacity: .4; }
+.pg-marker { color: var(--acc); font-size: 1.6rem; transform: translate(-50%, -90%); pointer-events: none; filter: drop-shadow(0 1px 2px #000); z-index: 3; }
+.plan-foot { margin: .4rem 0 1rem; }
+.size-custom input { width: 5rem; }
+.plan-entry .icon { color: var(--acc); }
+
+/* Ficha de aparato */
+.mf-photo { display: flex; gap: .75rem; align-items: center; }
+.mf-photo > img, .mf-empty { width: 110px; height: 110px; border-radius: 12px; object-fit: cover; background: var(--bg3); flex: none; }
+.mf-empty { display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: var(--mut); }
+.mf-suggest { display: flex; flex-direction: column; gap: .4rem; }
+.mf-search { width: 100%; }
+.chip-select { background: var(--bg3); border: 1px dashed var(--line); color: var(--mut); border-radius: 999px; padding: .35rem .6rem; font: inherit; font-size: .85rem; }
+
+/* Marca discreta de zona en rutinas y sesión */
+.zone-tag { display: inline-flex; align-items: center; gap: .25em; color: var(--mut); cursor: pointer; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 2px; }
+.zone-tag:hover { color: var(--fg); }
+.spot-head { align-items: center; }
+.spot-img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
