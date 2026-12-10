@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { MUSCLES, isAvailable, suggestProgression } from '../data'
+import { MUSCLES, canWarmup, isAvailable, suggestProgression, warmupPlan } from '../data'
 import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
@@ -87,6 +87,10 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const [picker, setPicker] = useState(null) // índice de bloque
   const [info, setInfo] = useState(null)
   const [planB, setPlanB] = useState(null) // { b, i }
+  // Qué ejercicios llevarán series de aproximación (los marcados y el primero pesado)
+  const flat = blocks.flatMap((b) => b.items.map((it) => ({ it, b })))
+  const warmIdx = warmupPlan(flat.map(({ it, b }) => ({ exercise_id: it.exercise_id, warmup: it.warmup, w: +it.weight || 100, skip: b.type !== 'normal' })), exMap)
+  const warmKeys = new Set(flat.filter((_, k) => warmIdx.has(k)).map(({ it }) => it._k))
   const loc = locations.find((l) => l.id === t.location_id)
   const ti = blocks.findIndex((b) => b.id === targetId)
   const tgt = ti < 0 ? blocks.length - 1 : ti
@@ -167,7 +171,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
           <Block key={b.id} b={b} bi={bi} active={bi === tgt} count={blocks.length} exMap={exMap} loc={loc} drag={drag} start={start} clickGuard={clickGuard}
             onFocus={() => setTarget(bi)} setBlock={(p) => setBlock(bi, p)} setItem={(i, p) => setItem(bi, i, p)} removeItem={(i) => removeItem(bi, i)}
             onType={(ty) => changeType(bi, ty)} onRemove={() => removeBlock(bi)} onDuplicate={() => duplicateBlock(bi)} onMove={(d) => moveBlock(bi, d)}
-            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} onPlanB={(i) => setPlanB({ b: bi, i })} />
+            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} onPlanB={(i) => setPlanB({ b: bi, i })} warmKeys={warmKeys} />
         ))}
         {drag?.payload.kind === 'block' && drag.over?.block === blocks.length && <div className="drop-line" />}
 
@@ -203,7 +207,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   )
 }
 
-function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB }) {
+function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB, warmKeys }) {
   const T = BLOCK_TYPES[b.type] || BLOCK_TYPES.normal
   const overBlock = drag?.payload.kind === 'block' && drag.over?.block === bi
   const overItem = (i) => drag && drag.payload.kind !== 'block' && drag.over?.b === bi && (drag.over.i === i || (i === b.items.length && drag.over.i >= b.items.length))
@@ -288,6 +292,10 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                       <input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional"
                         onBlur={(e) => { const s = e.target.value.split(/[-,\s]+/).map(Number).filter((x) => x > 0); setItem(i, s.length > 1 ? { scheme: s, sets: s.length, reps: s[0] } : { scheme: undefined }) }} />
                     </label>
+                  )}
+                  {b.type === 'normal' && canWarmup(ex) && (
+                    <label className="check small warm-check"><input type="checkbox" checked={warmKeys.has(it._k)} onChange={(e) => setItem(i, { warmup: e.target.checked })} />
+                      <Icon n="fire" /> Series de aproximación{it.warmup === undefined && warmKeys.has(it._k) ? <span className="muted"> (automático: primer ejercicio pesado)</span> : ''}</label>
                   )}
                   {!GUIDE_ONLY.has(b.type) && <PlanBRow alts={it.alts} onChange={(alts) => setItem(i, { alts: alts.length ? alts : undefined })} onAdd={() => onPlanB(i)} />}
                   {g && g.w !== it.weight && <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>}

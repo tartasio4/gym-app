@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
+import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, warmupPlan, canWarmup, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from '../components/ui'
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
@@ -49,6 +49,7 @@ export default function Session() {
   const loc = locations.find((l) => l.id === active.location_id)
   const items = active.items
   const current = items.find((i) => i.status === 'pending')
+  const warmOn = warmupPlan(items.map((i) => ({ exercise_id: i.exercise_id, warmup: i.target?.warmup, w: i.sets[0]?.w, skip: !!i.circuit || i.status === 'skipped' })), exMap)
   const doneN = items.filter((i) => i.status === 'done').length
   const skippedN = items.filter((i) => i.status === 'skipped').length
   const totalN = items.length - skippedN
@@ -115,7 +116,7 @@ export default function Session() {
           onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
           onInfo={(uid) => setModal({ type: 'info', uid })} />
       ) : current ? (
-        <Current key={current.uid} item={current} ex={exMap[current.exercise_id]} loc={loc}
+        <Current key={current.uid} item={current} ex={exMap[current.exercise_id]} loc={loc} warmAuto={warmOn.has(active.items.indexOf(current))}
           patch={(fn) => patchItem(current.uid, fn)}
           onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })}
           onDone={() => { patchItem(current.uid, { status: 'done' }); setRest((r) => r) }}
@@ -217,7 +218,7 @@ export default function Session() {
   )
 }
 
-function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub, onInfo, pendingCount }) {
+function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSkip, onSub, onInfo, pendingCount }) {
   const { getSetting, saveSetting, lastPerf } = useStore()
   const metric = METRICS[ex?.metric] || METRICS.peso_reps
   const avail = isAvailable(ex, loc)
@@ -225,7 +226,16 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
   const saved = ex && loc ? getSetting(ex.id, loc.id) : {}
   const [vals, setVals] = useState(saved)
   const prog = suggestProgression(last, item.target, ex)
-  const warm = warmupSets(ex, item.sets[0]?.w, item.target?.reps)
+  // Series de aproximación con el peso de trabajo de hoy (el de la primera serie)
+  const workW = item.sets[0]?.w
+  const warm = warmAuto ? warmupSets(ex, workW) : []
+  const warmDone = item.warmDone || []
+  const toggleWarm = (i) => {
+    const on = !warmDone[i]
+    patch((it) => { const d = [...(it.warmDone || [])]; d[i] = on; return { ...it, warmDone: d } })
+    if (on) onRest(i === warm.length - 1 ? 90 : 45)
+  }
+  const setWarmup = (v) => patch((it) => ({ ...it, target: { ...it.target, warmup: v } }))
   const hasW = item.sets.some((x) => x.w !== '' && x.w != null)
   const [newField, setNewField] = useState(null)
   const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])]
@@ -275,11 +285,24 @@ function Current({ item, ex, loc, patch, onRest, onDone, onLater, onSkip, onSub,
         </div>
       )}
       {warm.length > 0 && !item.sets.some((x) => x.done) && (
-        <details className="card hint small">
-          <summary><Icon n="fire" /> Calentamiento recomendado</summary>
-          <div>{warm.map((x, i) => <div key={i}>{x.label ? x.label + ': ' : ''}{x.w} kg × {x.r}</div>)}</div>
-          <div className="muted">1-2 min de descanso entre series. No se registran como series de trabajo.</div>
-        </details>
+        <div className="card hint small warmup">
+          <div className="row between"><b><Icon n="fire" /> Series de aproximación</b><button className="link small" onClick={() => setWarmup(false)}>Quitar</button></div>
+          <table className="sets warm">
+            <tbody>
+              {warm.map((x, i) => (
+                <tr key={i} className={warmDone[i] ? 'done' : ''}>
+                  <td>A{i + 1}</td>
+                  <td className="warm-w">{String(x.w).replace('.', ',')} kg × {x.r}{x.label ? <span className="muted"> · {x.label}</span> : ''}</td>
+                  <td className="tickcell"><button className={'tick' + (warmDone[i] ? ' on' : '')} onClick={() => toggleWarm(i)} aria-label="Aproximación hecha"><Icon n="check" /></button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="muted">Calculadas con tus {String(workW).replace('.', ',')} kg de hoy. No cuentan en el volumen ni en tus marcas.</div>
+        </div>
+      )}
+      {!warm.length && canWarmup(ex) && warmupSets(ex, workW).length > 0 && !item.sets.some((x) => x.done) && (
+        <button className="link small warm-add" onClick={() => setWarmup(true)}><Icon n="fire" /> Añadir series de aproximación</button>
       )}
       {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}><Icon n="check" /> {r}</li>)}</ul>}
 
@@ -415,7 +438,7 @@ function RestBar({ rest, now, setRest }) {
   )
 }
 
-const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom', 'alts']
+const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom', 'alts', 'warmup']
 
 function Summary({ s }) {
   const { exMap, history, templates, saveTemplate } = useStore()

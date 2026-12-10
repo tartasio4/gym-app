@@ -583,3 +583,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .route-step { display: inline-flex; align-items: center; gap: .3rem; color: var(--mut); }
 .route-step .chip { color: var(--fg); gap: .35rem; }
 .prep-route .btn { align-self: flex-start; }
+
+/* Series de aproximación */
+.warmup { display: flex; flex-direction: column; gap: .35rem; }
+.sets.warm { margin: 0; }
+.sets.warm td { padding: .2rem .3rem; }
+.sets.warm .warm-w { text-align: left; width: 100%; font-size: .95rem; }
+.sets.warm tr.done .warm-w { color: var(--mut); text-decoration: line-through; }
+.warm-add { align-self: flex-start; margin: .2rem 0 .4rem; }
+.warm-check { padding: .35rem .5rem; align-self: flex-start; }
+.prep-warm { color: var(--acc2); }

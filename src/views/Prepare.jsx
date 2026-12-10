@@ -5,7 +5,7 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { ExercisePicker, LocationSelect } from '../components/ui'
 import AiBlocks, { aiMinutes, similarExercises } from '../components/AiBlocks'
-import { EQUIPMENT, fmtDate, isAvailable, suggestProgression } from '../data'
+import { EQUIPMENT, fmtDate, isAvailable, suggestProgression, warmupPlan, warmupSets } from '../data'
 import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, programDays } from '../programs'
 import { trimToMinutes } from '../trim'
@@ -74,6 +74,12 @@ function PrepareView({ tpl }) {
   const sugg = (it, b) => (b.type === 'normal' ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
   const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
 
+  // Peso de trabajo de hoy: el propuesto (si se usa), el de la rutina o el último que hiciste
+  const workW = (it, b) => { const g = useSugg ? sugg(it, b) : null; const lp = lastPerf(it.exercise_id); return +(g?.w || it.weight || (lp ? Math.max(0, ...lp.sets.map((x) => +x.w || 0)) : 0)) }
+  const flat = blocks.flatMap((b) => b.items.map((it) => ({ it, b })))
+  const warmIdx = warmupPlan(flat.map(({ it, b }) => ({ exercise_id: it.exercise_id, warmup: it.warmup, w: workW(it, b), skip: b.type !== 'normal' })), exMap)
+  const warmFor = new Map(flat.filter((_, k) => warmIdx.has(k)).map(({ it, b }) => [it, warmupSets(exMap[it.exercise_id], workW(it, b))]))
+
   const start = () => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
     if (keep && changed) saveTemplate({ id: tpl.id, items: fromBlocks(blocks) })
@@ -89,11 +95,13 @@ function PrepareView({ tpl }) {
     const missing = loc && !isAvailable(ex, loc)
     const planB = missing ? (it.alts || []).map((id) => exMap[id]).find((e) => e && isAvailable(e, loc) && !used.has(e.id)) : null
     const alt = missing ? planB || similarExercises(ex, exercises, loc, used, 1)[0] : null
-    if (!lp && !g && !missing) return null
+    const warm = warmFor.get(it)
+    if (!lp && !g && !missing && !warm) return null
     return (
       <div className="prep-extra small">
         {lp && <div className="muted"><Icon n="history" /> Última vez ({daysAgo(lp.date)}): {setsText(lp.sets)}</div>}
         {g && useSugg && g.w !== +it.weight && <div className="prep-sugg"><Icon n="trend" /> Hoy: {kg(g.w)} kg · {g.text.replace(/\d+\.\d+/g, (x) => kg(x))}</div>}
+        {warm && <div className="prep-warm"><Icon n="fire" /> Aproximación: {warm.map((x) => `${kg(x.w)}×${x.r}`).join(' · ')}</div>}
         {missing && (
           <div className="prep-miss">
             <span className="warn"><Icon n="warn" /> Falta material en {loc.name}: {ex.equipment.filter((k) => !loc.equipment.includes(k)).map((k) => EQUIPMENT[k] || k).join(', ')}</span>
