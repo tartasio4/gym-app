@@ -23,3 +23,10 @@ export const aiDescribeExercise = ({ name, notes, images }) => coach({ kind: 'de
 // Rutinas a partir de un enlace, un texto o capturas
 // { source, message, warnings, routines: [{ name, summary, blocks: [{ type, ..., items }] }], new_exercises }
 export const aiImportRoutine = ({ url, text, notes, images }) => coach({ kind: 'import', url, text, notes, images })
+
+// Ejercicios extra para la sesión en curso
+// { message, blocks: [{ type, name, …, items }] }
+export const aiExtendSession = ({ minutes, focus, notes, locationId, done }) => coach({ kind: 'extend', minutes, focus, notes, locationId, done })
+
+// Aparato a partir de una foto: { name, equipment, exercise_ids, new_exercises, message }
+export const aiMachine = ({ name, notes, images }) => coach({ kind: 'machine', name, notes, images })

@@ -454,3 +454,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 @media (max-width: 520px) {
   .prog-add .btn, .prog-foot .btn { flex: 1 1 100%; }
 }
+
+/* Ampliar sesión con IA */
+.lbl { color: var(--mut); font-size: .9rem; margin-bottom: .35rem; }
+.spin { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -.15em; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tag-ai { color: var(--acc2); font-size: .8rem; white-space: nowrap; }
+.done-card .btn + .btn { margin-top: .5rem; }

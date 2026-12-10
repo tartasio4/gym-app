@@ -148,3 +148,24 @@ export function sessionBlock(item) {
   if (item?.circuit) return item.target?.amrap ? { id: item.circuit, type: 'amrap', minutes: +item.target.amrap, legacy: true } : { id: item.circuit, type: 'circuito', legacy: true }
   return null
 }
+
+// Bloques que propone la IA ({ type, name, rounds…, items: [{ exercise_id, sets, reps, scheme?, weight?, dist?, rest, note? }] })
+// → lista plana de ejercicios de rutina
+export function fromAiBlocks(list, exMap) {
+  return fromBlocks((list || []).map((b) => {
+    const cfg = {}
+    for (const k of CFG_KEYS) if (b[k] !== undefined && b[k] !== null) cfg[k] = b[k]
+    const nb = newBlock(b.type, { ...cfg, name: b.name || '' })
+    nb.items = (b.items || []).filter((it) => exMap[it.exercise_id]).map((it) => {
+      const o = { ...newItem(exMap[it.exercise_id], nb), reps: it.reps, rest: it.rest }
+      if (!GROUPED.has(b.type) || GUIDE_ONLY.has(b.type)) o.sets = it.sets
+      if (it.weight) o.weight = it.weight
+      if (it.note) o.note = it.note
+      if (it.dist) o.dist = it.dist
+      if (it.scheme && b.type === 'normal') { o.scheme = it.scheme; o.sets = it.scheme.length; o.reps = it.scheme[0] }
+      if (b.type === 'circuito' && b.rest != null && it.rest && it.rest !== b.rest) o.restCustom = true
+      return o
+    })
+    return nb
+  }).filter((b) => b.items.length))
+}

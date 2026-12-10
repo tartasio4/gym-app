@@ -30,6 +30,7 @@ export default function History({ param }) {
                   {i.result?.time != null ? <b className="res"> {(i.target?.block?.name || 'For time')}: {fmtTime(i.result.time)} · </b> : i.result?.rounds != null ? <b className="res"> {(i.target?.block?.name || 'AMRAP')}: {i.result.rounds} rondas{i.result.reps ? ' + ' + i.result.reps : ''} · </b> : null}
                   {i.status === 'skipped' ? 'Omitido' : i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || (x.t ? x.t + 's' : ''))).join(' · ') || 'Sin series'}
                   {i.replaced && exMap[i.replaced] ? ` · sustituyó a ${exMap[i.replaced].name}` : ''}
+                  {i.ai ? <span className="tag-ai"> · <Icon n="sparkles" /> extra IA</span> : ''}
                 </div>
                 {i.note && <div className="small"><Icon n="note" /> {i.note}</div>}
               </div>

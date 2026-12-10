@@ -4,7 +4,8 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from '../components/ui'
-import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, sessionBlock } from '../blocks'
+import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
+import ExtendSession from '../components/ExtendSession'
 import BlockRunner from './BlockRunner'
 import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
 
@@ -75,6 +76,12 @@ export default function Session() {
     return { ...s, items: ni }
   })
 
+  // Ejercicios propuestos por la IA para ampliar: van al final de la sesión, marcados
+  const addExtra = (blocks) => {
+    updateActive((s) => ({ ...s, items: [...s.items, ...fromAiBlocks(blocks, exMap).map((t) => ({ ...makeItem(t.exercise_id, t), ai: true }))] }))
+    setModal(null)
+  }
+
   const finish = () => {
     const pend = items.filter((i) => i.status === 'pending').length
     if (pend && !confirm(`Quedan ${pend} ejercicios sin hacer. ¿Terminar igualmente?`)) return
@@ -116,6 +123,7 @@ export default function Session() {
           <p className="muted">{doneN} ejercicios · {setsDone} series · {Math.round(vol)} kg</p>
           {skippedN > 0 && <p className="small">Omitiste {skippedN}. Puedes recuperarlos desde la lista de abajo.</p>}
           <button className="btn primary block" onClick={finish}>Terminar y guardar</button>
+          <button className="btn block" onClick={() => setModal({ type: 'extend' })}><Icon n="sparkles" /> Ampliar sesión con IA</button>
         </div>
       )}
 
@@ -153,7 +161,7 @@ export default function Session() {
                 <b>{ex?.name}</b>
                 <div className="muted small">
                   {i.sets.filter((s) => s.done).length}/{i.sets.length} series
-                  {i.postponed ? ' · aplazado' : ''}{i.status === 'skipped' ? ' · omitido' : ''}
+                  {i.postponed ? ' · aplazado' : ''}{i.status === 'skipped' ? ' · omitido' : ''}{i.ai ? <span className="tag-ai"> · <Icon n="sparkles" /> extra IA</span> : ''}
                   {loc && ex && !isAvailable(ex, loc) && i.status === 'pending' ? <span className="warn"> · sin material</span> : ''}
                 </div>
               </div>
@@ -161,6 +169,7 @@ export default function Session() {
           )
         })}
         <button className="btn block" onClick={() => setModal({ type: 'add' })}><Icon n="plus" /> Añadir ejercicio</button>
+        <button className="btn block" onClick={() => setModal({ type: 'extend' })}><Icon n="sparkles" /> Ampliar sesión con IA</button>
         <button className="btn block" onClick={() => setModal({ type: 'adjust' })}><Icon n="alarm" /> Ajustar la sesión</button>
         <button className="link danger center" onClick={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
       </div>
@@ -179,6 +188,7 @@ export default function Session() {
         <AdjustModal items={items} exMap={exMap} onClose={() => setModal(null)}
           onApply={(fn) => { updateActive((st) => ({ ...st, items: fn(st.items) })); setModal(null) }} />
       )}
+      {modal?.type === 'extend' && <ExtendSession active={active} onClose={() => setModal(null)} onAdd={addExtra} />}
       {modal?.type === 'add' && (
         <ExercisePicker location={loc} onClose={() => setModal(null)} onPick={(ex) => { addExercise(ex); setModal(null) }} />
       )}
@@ -382,8 +392,18 @@ function RestBar({ rest, now, setRest }) {
   )
 }
 
+const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom']
+
 function Summary({ s }) {
-  const { exMap, history } = useStore()
+  const { exMap, history, templates, saveTemplate } = useStore()
+  const tpl = templates.find((t) => t.id === s.template_id)
+  const extra = s.items.filter((i) => i.ai && i.status === 'done')
+  const [kept, setKept] = useState(false)
+  // Añade a la rutina los ejercicios extra de la IA que se hicieron
+  const keep = () => {
+    const add = extra.map((i) => ({ exercise_id: i.exercise_id, ...Object.fromEntries(TPL_KEYS.filter((k) => i.target?.[k] !== undefined && i.target?.[k] !== null && i.target?.[k] !== '').map((k) => [k, i.target[k]])) }))
+    saveTemplate({ id: tpl.id, items: [...tpl.items, ...add] }); setKept(true)
+  }
   const prev = history.filter((h) => h.id !== s.id)
   const records = s.items.filter((i) => i.status === 'done').map((i) => {
     const old = exerciseSeries(prev, i.exercise_id), cur = bestOfItem(i)
@@ -414,6 +434,13 @@ function Summary({ s }) {
             <div className="muted small">{i.result?.time != null ? <b className="res"> {(i.target?.block?.name || 'For time')}: {fmtTime(i.result.time)} · </b> : i.result?.rounds != null ? <b className="res"> {(i.target?.block?.name || 'AMRAP')}: {i.result.rounds} rondas{i.result.reps ? ' + ' + i.result.reps : ''} · </b> : null}{i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || x.t + 's')).join(' · ')}</div></div></div>
         ))}
       </div>
+      {tpl && extra.length > 0 && (
+        <div className="card">
+          <p className="small"><Icon n="sparkles" /> Hiciste {extra.length === 1 ? '1 ejercicio extra' : `${extra.length} ejercicios extra`} propuestos por la IA.</p>
+          {kept ? <p className="ok small"><Icon n="check" /> Añadidos al final de «{tpl.name}».</p>
+            : <button className="btn block" onClick={keep}><Icon n="plus" /> Guardarlos en la rutina «{tpl.name}»</button>}
+        </div>
+      )}
       <button className="btn primary block" onClick={() => go('inicio')}>Volver al inicio</button>
     </div>
   )
