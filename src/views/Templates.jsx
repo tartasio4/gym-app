@@ -14,6 +14,8 @@ import { DragGhost, useDnd } from '../components/dnd'
 import { WD_SHORT, WEEKDAYS, programDays } from '../programs'
 import RoutineList from './RoutineList'
 import { allTags, cleanTag } from '../tplmeta'
+import VariantModal from '../components/VariantModal'
+import { copyOf, familyOf } from '../variants'
 
 export default function Templates({ param }) {
   const { templates, programs, history, locations, saveTemplate, deleteTemplate, lastLocation } = useStore()
@@ -37,7 +39,8 @@ const num = (v) => (v === '' ? '' : +v)
 const URL_IN = /https?:\/\/[^\s<>"']+/
 
 function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
-  const { exMap, pace, locations, lastPerf, templates } = useStore()
+  const { exMap, pace, locations, lastPerf, templates, saveTemplate } = useStore()
+  const [variant, setVariant] = useState(false)
   const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null, tags: tpl.tags || null, fav: !!tpl.fav }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
@@ -116,6 +119,9 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const valid = t.name.trim() && allItems.length
   const totalMin = pace ? Math.round(estMinutes(blocks, exMap, pace)) : blocks.reduce((a, b) => a + blockMinutes(b, exMap), 0)
   const result = () => ({ ...t, name: t.name.trim(), items: fromBlocks(blocks.filter((b) => b.items.length)) })
+  // Duplicar / variantes: guarda antes lo que hayas cambiado aquí para no perderlo
+  const family = tpl.id ? familyOf(tpl, templates) : []
+  const duplicate = () => { const cur = saveTemplate(result()); const c = saveTemplate(copyOf(cur)); go('rutinas', c.id) }
 
   return (
     <div className="page editor-page">
@@ -155,6 +161,20 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
           </div>
         </div>
 
+        {tpl.id && (
+          <div className="card ed-copies">
+            <div className="row gap wrap">
+              <button className="btn small" disabled={!valid} onClick={duplicate}><Icon n="copy" /> Duplicar</button>
+              <button className="btn small" disabled={!valid} onClick={() => setVariant(true)}><Icon n="swap" /> Crear variante</button>
+            </div>
+            {family.length > 1 && (
+              <div className="ed-family small">
+                <span className="muted">{tpl.variant_of ? 'Variante de' : 'Variantes'}:</span>
+                {family.filter((x) => x.id !== tpl.id).map((x) => <button key={x.id} className="chip" onClick={() => go('rutinas', x.id)}>{x.name}{x.location_id ? ` · ${locations.find((l) => l.id === x.location_id)?.name || ''}` : ''}</button>)}
+              </div>
+            )}
+          </div>
+        )}
         {anySugg && <button className="btn block" onClick={applySuggestions}><Icon n="trend" /> Aplicar pesos sugeridos según tu historial</button>}
         <div className="row gap sticky-actions">
           {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
@@ -166,6 +186,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
       <LibraryPanel loc={loc} target={blocks[tgt]} start={start} clickGuard={clickGuard} onAdd={(ex) => addEx(ex)} onInfo={setInfo} />
 
       <DragGhost drag={drag} />
+      {variant && <VariantModal tpl={{ ...tpl, ...result() }} onClose={() => setVariant(false)} onCreated={(row) => { saveTemplate(result()); setVariant(false); go('rutinas', row.id) }} />}
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {planB && blocks[planB.b]?.items[planB.i] && (() => {
         const it = blocks[planB.b].items[planB.i]

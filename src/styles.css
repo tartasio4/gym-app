@@ -722,3 +722,18 @@ details[open] > summary::after { transform: rotate(180deg); }
 .tag-input { width: 9rem; padding: .35rem .6rem; border-radius: 999px; font-size: .85rem; }
 .tag-sugg .chip { font-size: .78rem; }
 .ed-fav { margin: 0 0 .3rem; }
+
+/* Duplicar y variantes */
+.rut-acts { display: flex; flex-direction: column; align-items: center; gap: .1rem; }
+.copy-btn { color: var(--mut); font-size: 1.1rem; }
+.copy-choice { display: flex; flex-direction: column; gap: .6rem; }
+.copy-choice .btn { display: flex; align-items: flex-start; gap: .6rem; text-align: left; padding: .75rem .9rem; }
+.copy-choice .btn > span { display: flex; flex-direction: column; gap: .15rem; }
+.variant-modal { display: flex; flex-direction: column; gap: .7rem; }
+.variant-changes { display: flex; flex-direction: column; gap: .35rem; }
+.variant-row { display: flex; gap: .45rem; align-items: baseline; }
+.variant-row .icon-svg, .variant-row svg { flex: none; }
+.ed-copies { display: flex; flex-direction: column; gap: .5rem; }
+.ed-family { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.prep-variant { display: flex; align-items: center; gap: .6rem; }
+.link.inline { display: inline; padding: 0; font: inherit; text-decoration: underline; }

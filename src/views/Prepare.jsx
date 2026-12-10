@@ -17,6 +17,8 @@ import { orderByZone, zoneRoute } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
 import { BagCheck } from '../components/BagList'
+import VariantModal from '../components/VariantModal'
+import { familyOf } from '../variants'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -107,6 +109,9 @@ function PrepareView({ tpl }) {
   const equipment = [...new Set([...used].flatMap((id) => exMap[id]?.equipment || []))]
   const missingEq = loc ? equipment.filter((k) => !loc.equipment.includes(k)) : []
   const unavailable = loc ? [...used].filter((id) => exMap[id] && !isAvailable(exMap[id], loc)).length : 0
+  // Variantes: la de este lugar, si la hay; si falta material, crear una
+  const [mkVariant, setMkVariant] = useState(false)
+  const variantHere = loc && tpl.location_id !== loc.id ? familyOf(tpl, templates).find((x) => x.id !== tpl.id && x.location_id === loc.id && x.items.length) : null
   // con progresión programada (más reps, descarga o peso ya fijado para la semana) no se propone otro peso
   const fixedByCycle = (it) => it.wk || (cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || cyc.mode === 'reps'))
   const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
@@ -225,7 +230,14 @@ function PrepareView({ tpl }) {
             <div className="chips">{equipment.map((k) => <span key={k} className={'chip static' + (missingEq.includes(k) ? ' miss' : '')}>{missingEq.includes(k) && <Icon n="warn" />} {EQUIPMENT[k] || k}</span>)}</div>
           </div>
         )}
-        {unavailable > 0 && <div className="alert small"><Icon n="warn" /> {unavailable} ejercicio{unavailable === 1 ? '' : 's'} no se puede{unavailable === 1 ? '' : 'n'} hacer en {loc.name}. Abajo puedes cambiarlo{unavailable === 1 ? '' : 's'} o quitarlo{unavailable === 1 ? '' : 's'} solo para hoy.</div>}
+        {variantHere && (
+          <div className="card prep-variant small">
+            <Icon n="swap" /><span className="grow">Para {loc.name} tienes la variante <b>{variantHere.name}</b>.</span>
+            <button className="btn small primary" onClick={() => go('preparar', variantHere.id)}>Usar esa</button>
+          </div>
+        )}
+        {unavailable > 0 && <div className="alert small"><Icon n="warn" /> {unavailable} ejercicio{unavailable === 1 ? '' : 's'} no se puede{unavailable === 1 ? '' : 'n'} hacer en {loc.name}. Abajo puedes cambiarlo{unavailable === 1 ? '' : 's'} o quitarlo{unavailable === 1 ? '' : 's'} solo para hoy{variantHere || tpl.location_id === loc.id ? '.' : <>, o <button className="link inline" onClick={() => setMkVariant(true)}>guardar una variante para {loc.name}</button> y no repetirlo cada vez.</>}</div>}
+        {mkVariant && <VariantModal tpl={tpl} initialLoc={loc?.id} onClose={() => setMkVariant(false)} onCreated={(row) => { setMkVariant(false); go('preparar', row.id) }} />}
         {tpl.notes && <div className="small"><Icon n="note" /> {tpl.notes}</div>}
         {lastNotes.length > 0 && (
           <div className="prep-notes small">

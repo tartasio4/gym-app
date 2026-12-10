@@ -189,7 +189,7 @@ export function StoreProvider({ children }) {
     const row = {
       id: t.id || crypto.randomUUID(), user_id: userId, name: t.name ?? prev?.name, location_id: t.location_id !== undefined ? t.location_id || null : prev?.location_id || null,
       items: t.items ?? prev?.items ?? [], notes: t.notes !== undefined ? t.notes || null : prev?.notes || null,
-      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), updated_at: new Date().toISOString(),
+      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), variant_of: keep('variant_of'), updated_at: new Date().toISOString(),
     }
     tplRef.current = [row, ...tplRef.current.filter((x) => x.id !== row.id)]
     setTemplates(tplRef.current)

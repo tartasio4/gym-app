@@ -6,6 +6,9 @@ import { MUSCLES, isAvailable } from '../data'
 import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
 import { tplMinutes } from './Program'
 import { KINDS, agoText, allTags, lastDoneMap, tplKind, tplMuscles } from '../tplmeta'
+import { Modal } from '../components/ui'
+import VariantModal from '../components/VariantModal'
+import { copyOf } from '../variants'
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -15,6 +18,7 @@ export default function RoutineList() {
   const [q, setQ] = useState('')
   const [f, setF] = useState({ fav: false, kind: null, muscle: '', loc: '', tag: null })
   const [showFilters, setShowFilters] = useState(false)
+  const [copying, setCopying] = useState(null) // { t, variant? }
   const last = lastDoneMap(history)
   const tags = allTags(templates)
   const progOf = (t) => programs.find((p) => p.id === t.program_id)
@@ -51,7 +55,7 @@ export default function RoutineList() {
   const setFilter = (k, v) => setF((x) => ({ ...x, [k]: x[k] === v ? (typeof v === 'boolean' ? false : k === 'kind' || k === 'tag' ? null : '') : v }))
   const clear = () => { setQ(''); setF({ fav: false, kind: null, muscle: '', loc: '', tag: null }) }
 
-  const card = (t) => <RoutineCard key={t.id} t={t} m={meta.get(t.id)} last={last[t.id]} prog={progOf(t)} loc={locations.find((l) => l.id === t.location_id)} onFav={() => toggleFav(t)} onTag={(x) => setF((s) => ({ ...s, tag: x }))} />
+  const card = (t) => <RoutineCard key={t.id} t={t} m={meta.get(t.id)} last={last[t.id]} prog={progOf(t)} loc={locations.find((l) => l.id === t.location_id)} root={t.variant_of && templates.find((x) => x.id === t.variant_of)} nVar={templates.filter((x) => x.variant_of === t.id).length} onCopy={() => setCopying({ t })} onFav={() => toggleFav(t)} onTag={(x) => setF((s) => ({ ...s, tag: x }))} />
 
   return (
     <div className="page rut-page">
@@ -137,11 +141,24 @@ export default function RoutineList() {
           {!loose.length && <p className="muted center">{templates.length ? 'Todas tus rutinas están en programas.' : 'Aún no tienes rutinas.'}</p>}
         </>
       )}
+      {copying && !copying.variant && (
+        <Modal title={`Copiar «${copying.t.name}»`} onClose={() => setCopying(null)}>
+          <div className="copy-choice">
+            <button className="btn block" onClick={() => { const c = saveTemplate(copyOf(copying.t)); setCopying(null); go('rutinas', c.id) }}>
+              <Icon n="copy" /> <span><b>Duplicar</b><span className="muted small">Una copia igual, como rutina suelta, para cambiarla a tu gusto.</span></span>
+            </button>
+            <button className="btn block" onClick={() => setCopying({ ...copying, variant: true })}>
+              <Icon n="swap" /> <span><b>Crear variante</b><span className="muted small">La misma rutina para otro lugar u otro material: cambia lo que no puedas hacer allí.</span></span>
+            </button>
+          </div>
+        </Modal>
+      )}
+      {copying?.variant && <VariantModal tpl={copying.t} onClose={() => setCopying(null)} onCreated={(row) => { setCopying(null); go('rutinas', row.id) }} />}
     </div>
   )
 }
 
-function RoutineCard({ t, m, last, prog, loc, onFav, onTag }) {
+function RoutineCard({ t, m, last, prog, loc, root, nVar, onCopy, onFav, onTag }) {
   const info = [m.min ? `≈ ${m.min} min` : `${t.items.length} ejercicios`, m.muscles.map((x) => MUSCLES[x] || x).join(', ')].filter(Boolean).join(' · ')
   return (
     <div className={'item rut-card' + (t.fav ? ' fav' : '')}>
@@ -153,10 +170,15 @@ function RoutineCard({ t, m, last, prog, loc, onFav, onTag }) {
           <span><Icon n="history" /> {agoText(last)}</span>
           {prog && <span><Icon n="layers" /> {prog.name}{t.weekday ? ` · ${WD_SHORT[t.weekday]}` : ''}</span>}
           {loc && <span><Icon n="pin" /> {loc.name}</span>}
+          {root && <span><Icon n="swap" /> variante de {root.name}</span>}
+          {nVar > 0 && <span><Icon n="swap" /> {nVar === 1 ? '1 variante' : `${nVar} variantes`}</span>}
         </div>
         {(t.tags || []).length > 0 && <div className="rut-tags">{t.tags.map((x) => <span key={x} className="tag" role="button" onClick={(e) => { e.stopPropagation(); onTag(x) }}>{x}</span>)}</div>}
       </button>
-      <button className={'icon fav-btn' + (t.fav ? ' on' : '')} onClick={onFav} aria-label={t.fav ? 'Quitar de favoritas' : 'Marcar como favorita'} aria-pressed={!!t.fav}><Icon n="star" /></button>
+      <div className="rut-acts">
+        <button className={'icon fav-btn' + (t.fav ? ' on' : '')} onClick={onFav} aria-label={t.fav ? 'Quitar de favoritas' : 'Marcar como favorita'} aria-pressed={!!t.fav}><Icon n="star" /></button>
+        {t.items.length > 0 && <button className="icon copy-btn" onClick={onCopy} aria-label="Duplicar o crear variante" title="Duplicar o crear variante"><Icon n="copy" /></button>}
+      </div>
     </div>
   )
 }
