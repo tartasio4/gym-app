@@ -24,6 +24,7 @@ export function StoreProvider({ children }) {
   const [exercises, setExercises] = useState(() => ls.get('gym:exercises', []))
   const [locations, setLocations] = useState(() => ls.get('gym:locations', []))
   const [templates, setTemplates] = useState(() => ls.get('gym:templates', []))
+  const [programs, setPrograms] = useState(() => ls.get('gym:programs', []))
   const [history, setHistory] = useState(() => ls.get('gym:history', []))
   const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
   const [active, setActive] = useState(() => ls.get('gym:active', null))
@@ -44,6 +45,7 @@ export function StoreProvider({ children }) {
   useEffect(() => ls.set('gym:exercises', exercises), [exercises])
   useEffect(() => ls.set('gym:locations', locations), [locations])
   useEffect(() => ls.set('gym:templates', templates), [templates])
+  useEffect(() => ls.set('gym:programs', programs), [programs])
   useEffect(() => ls.set('gym:history', history), [history])
   useEffect(() => ls.set('gym:settings', settings), [settings])
   useEffect(() => ls.set('gym:active', active), [active])
@@ -54,12 +56,13 @@ export function StoreProvider({ children }) {
   const reload = useCallback(async () => {
     if (!userId) return
     dirtyRef.current = new Map()
-    const [ex, lo, te, hi, se] = await Promise.all([
+    const [ex, lo, te, hi, se, pr] = await Promise.all([
       supabase.from('exercises').select('*').order('name'),
       supabase.from('locations').select('*').order('created_at'),
       supabase.from('templates').select('*').order('updated_at', { ascending: false }),
       supabase.from('sessions').select('*').not('finished_at', 'is', null).order('started_at', { ascending: false }).limit(100),
       supabase.from('machine_settings').select('*'),
+      supabase.from('programs').select('*').order('created_at'),
     ])
     const touched = new Map(dirtyRef.current)
     for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
@@ -74,13 +77,14 @@ export function StoreProvider({ children }) {
     if (te.data) setTemplates((l) => merge('templates', te.data, l))
     if (hi.data) setHistory((l) => merge('sessions', hi.data, l).sort((a, b) => (a.started_at < b.started_at ? 1 : -1)))
     if (se.data) setSettings((l) => merge('machine_settings', se.data, l, skey))
+    if (pr.data) setPrograms((l) => merge('programs', pr.data, l))
   }, [userId])
 
   useEffect(() => {
     if (!userId) return
     const prev = ls.get('gym:user', null)
     if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
-      setLocations([]); setTemplates([]); setHistory([]); setSettings([]); setActive(null); setPending([])
+      setLocations([]); setTemplates([]); setPrograms([]); setHistory([]); setSettings([]); setActive(null); setPending([])
     }
     ls.set('gym:user', userId)
     reload()
@@ -138,15 +142,43 @@ export function StoreProvider({ children }) {
   }
 
   // ---- Rutinas
+  // Los campos del programa (program_id, program_day, weekday) se conservan si no se indican
+  const tplRef = useRef(templates)
+  tplRef.current = templates
   const saveTemplate = (t) => {
-    const row = { id: t.id || crypto.randomUUID(), user_id: userId, name: t.name, location_id: t.location_id || null, items: t.items, notes: t.notes || null, updated_at: new Date().toISOString() }
-    setTemplates((l) => [row, ...l.filter((x) => x.id !== row.id)])
+    const prev = t.id ? tplRef.current.find((x) => x.id === t.id) : null
+    const keep = (k) => (t[k] !== undefined ? t[k] : prev?.[k] ?? null)
+    const row = {
+      id: t.id || crypto.randomUUID(), user_id: userId, name: t.name ?? prev?.name, location_id: t.location_id !== undefined ? t.location_id || null : prev?.location_id || null,
+      items: t.items ?? prev?.items ?? [], notes: t.notes !== undefined ? t.notes || null : prev?.notes || null,
+      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), updated_at: new Date().toISOString(),
+    }
+    tplRef.current = [row, ...tplRef.current.filter((x) => x.id !== row.id)]
+    setTemplates(tplRef.current)
     enqueue({ type: 'upsert', table: 'templates', row })
     return row
   }
   const deleteTemplate = (id) => {
-    setTemplates((l) => l.filter((x) => x.id !== id))
+    tplRef.current = tplRef.current.filter((x) => x.id !== id)
+    setTemplates(tplRef.current)
     enqueue({ type: 'delete', table: 'templates', match: { id } })
+  }
+
+  // ---- Programas (varias rutinas, una por día)
+  const saveProgram = (p) => {
+    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name, notes: p.notes || null, updated_at: new Date().toISOString() }
+    setPrograms((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...l, { ...row, created_at: row.updated_at }]))
+    enqueue({ type: 'upsert', table: 'programs', row })
+    return row
+  }
+  // withDays: borra también sus rutinas; si no, se quedan como rutinas sueltas
+  const deleteProgram = (id, withDays) => {
+    for (const t of tplRef.current.filter((x) => x.program_id === id)) {
+      if (withDays) deleteTemplate(t.id)
+      else saveTemplate({ id: t.id, program_id: null, program_day: null, weekday: null })
+    }
+    setPrograms((l) => l.filter((x) => x.id !== id))
+    enqueue({ type: 'delete', table: 'programs', match: { id } })
   }
 
   // ---- Ejercicios propios (los comunes no se pueden cambiar)
@@ -283,8 +315,8 @@ export function StoreProvider({ children }) {
   const exMap = useMemo(() => Object.fromEntries(exercises.map((e) => [e.id, e])), [exercises])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, locations, templates, history, active, lastLocation,
-    reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveTemplate, deleteTemplate, getSetting, saveSetting, lastPerf,
+    auth, userId, online, pending, exercises, exMap, locations, templates, programs, history, active, lastLocation,
+    reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
   }

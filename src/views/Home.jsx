@@ -6,9 +6,10 @@ import { LocationSelect } from '../components/ui'
 import QuickLog from './QuickLog'
 import Reminders, { useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
+import { WEEKDAYS, programDays, programLastUsed, programToday } from '../programs'
 
 export default function Home() {
-  const { auth, locations, templates, history, lastLocation, startSession, active, exMap, signOut, setLastLocation } = useStore()
+  const { auth, locations, templates, programs, history, lastLocation, startSession, active, exMap, signOut, setLastLocation } = useStore()
   const [picked, setLocId] = useState(null)
   const [showAll, setShowAll] = useState(false)
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
@@ -27,8 +28,11 @@ export default function Home() {
   const lastUsed = {}
   history.forEach((h) => { if (h.template_id && !lastUsed[h.template_id]) lastUsed[h.template_id] = h.started_at })
   const stamp = (t) => lastUsed[t.id] || t.updated_at || ''
-  const sorted = [...templates].sort((a, b) => ((b.location_id === locId) - (a.location_id === locId)) || (stamp(a) < stamp(b) ? 1 : -1))
+  const sorted = templates.filter((t) => t.items.length).sort((a, b) => ((b.location_id === locId) - (a.location_id === locId)) || (stamp(a) < stamp(b) ? 1 : -1))
   const shown = showAll ? sorted : sorted.slice(0, 4)
+  // Programas: qué toca hoy (los usados más recientemente primero)
+  const plans = programs.map((p) => { const all = programDays(templates, p.id), days = all.filter((t) => t.items.length); return { p, days: all, today: programToday(days, history), used: programLastUsed(days, history) } })
+    .filter((x) => x.today).sort((a, b) => (a.used < b.used ? 1 : -1)).slice(0, 3)
 
   return (
     <div className="page">
@@ -54,7 +58,26 @@ export default function Home() {
         </div>
       )}
 
-      {todayTime && <div className="card hint">⏰ Hoy toca entrenar (a las {todayTime}). ¡Elige una sesión abajo!</div>}
+      {todayTime && <div className="card hint"><Icon n="alarm" /> Hoy toca entrenar (a las {todayTime}). ¡Elige una sesión abajo!</div>}
+
+      {plans.length > 0 && (
+        <>
+          <h2>Tu programa</h2>
+          <div className="list">
+            {plans.map(({ p, days, today }) => (
+              <div key={p.id} className="item today-card">
+                <div className="grow" onClick={() => go('programa', p.id)}>
+                  <div className="muted small"><Icon n="layers" /> {p.name} · {today.mode === 'descanso' ? 'hoy no hay nada asignado' : today.done ? 'hoy ya has entrenado' : 'hoy toca'}</div>
+                  <b>{today.mode === 'descanso' ? `Próximo: ${today.day.name} (${WEEKDAYS[today.day.weekday].toLowerCase()})` : today.done ? (today.next ? `Siguiente: ${today.next.name}` : today.day.name) : today.day.name}</b>
+                  <div className="muted small">Día {days.indexOf(today.mode === 'descanso' || !today.done ? today.day : today.next || today.day) + 1} de {days.length}</div>
+                </div>
+                {today.mode !== 'descanso' && !today.done && <button className="btn primary" onClick={() => start(today.day)}>Empezar</button>}
+                {today.done && <span className="ok"><Icon n="check" /></span>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="stats">
         <div><b>{week.length}</b><span>sesiones esta semana</span></div>

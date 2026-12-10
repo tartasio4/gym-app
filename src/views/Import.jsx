@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { weekdayFromName } from '../programs'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
@@ -97,7 +98,9 @@ export default function Import({ param }) {
 }
 
 function Review({ result, setResult, onBack }) {
-  const { exMap, lastLocation, locations, saveTemplate, saveExercise } = useStore()
+  const { exMap, lastLocation, locations, saveTemplate, saveExercise, saveProgram } = useStore()
+  const [asProgram, setAsProgram] = useState(true)
+  const [progName, setProgName] = useState(() => String(result.source?.title || (result.routines.length > 1 ? 'Programa importado' : '')).trim().slice(0, 60))
   const [locId, setLocId] = useState(lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : null)
   const [picked, setPicked] = useState(() => result.routines.map(() => true))
   const [creating, setCreating] = useState(null) // ejercicio nuevo que se está creando
@@ -147,9 +150,15 @@ function Review({ result, setResult, onBack }) {
 
   const save = () => {
     const src = result.source?.url ? `Importada de ${result.source.url}` : ''
-    const saved = chosen.map((r) => saveTemplate({ name: r.name.trim() || 'Rutina importada', location_id: locId, items: build(r), notes: src })).filter((t) => t.items.length)
+    const group = asProgram && chosen.length > 1
+    const prog = group ? saveProgram({ name: progName.trim() || 'Programa importado', notes: src }) : null
+    const saved = chosen.map((r) => ({ r, items: build(r) })).filter((x) => x.items.length).map(({ r, items }, i) => saveTemplate({
+      name: r.name.trim() || 'Rutina importada', location_id: locId, items, notes: src,
+      ...(prog ? { program_id: prog.id, program_day: i + 1, weekday: weekdayFromName(r.name) } : {}),
+    }))
     setResult(null)
-    if (saved.length === 1) go('rutinas', saved[0].id)
+    if (prog) go('programa', prog.id)
+    else if (saved.length === 1) go('rutinas', saved[0].id)
     else go('rutinas')
   }
 
@@ -229,13 +238,19 @@ function Review({ result, setResult, onBack }) {
       ))}
 
       <div className="card">
+        {chosen.length > 1 && (
+          <>
+            <label className="check"><input type="checkbox" checked={asProgram} onChange={(e) => setAsProgram(e.target.checked)} /> Agruparlas en un programa (una rutina por día)</label>
+            {asProgram && <label>Nombre del programa<input value={progName} onChange={(e) => setProgName(e.target.value)} placeholder="Ej.: Rutina semanal" /></label>}
+          </>
+        )}
         <label>Lugar habitual<LocationSelect allowNone value={locId} onChange={setLocId} /></label>
       </div>
       {pendingNew.length > 0 && <p className="warn small center">Falta decidir qué hacer con {pendingNew.length === 1 ? 'un ejercicio nuevo' : `${pendingNew.length} ejercicios nuevos`}.</p>}
       <div className="row gap sticky-actions">
         <button className="btn grow" onClick={onBack}>Descartar</button>
         <button className="btn primary grow" disabled={pendingNew.length > 0 || !chosen.length} onClick={save}>
-          {chosen.length > 1 ? `Guardar ${chosen.length} rutinas` : 'Guardar y revisar en el editor'}
+          {chosen.length > 1 ? (asProgram ? `Guardar programa (${chosen.length} días)` : `Guardar ${chosen.length} rutinas`) : 'Guardar y revisar en el editor'}
         </button>
       </div>
 

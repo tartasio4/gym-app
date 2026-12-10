@@ -49,7 +49,7 @@ export default function Reminders() {
   }
   return (
     <details className="card">
-      <summary>⏰ Recordatorios de entreno</summary>
+      <summary><Icon n="alarm" /> Recordatorios de entreno</summary>
       <p className="muted small">Elige tus días y hora. Verás un aviso en el inicio los días que toque, y puedes añadirlos a tu calendario con alarma para que el móvil te avise aunque la app esté cerrada.</p>
       <div className="chips">
         {DAYS.map(([k, l]) => <button key={k} className={'chip' + (r.days.includes(k) ? ' on' : '')} onClick={() => toggle(k)}>{l}</button>)}

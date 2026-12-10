@@ -7,26 +7,59 @@ import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
 import { DragGhost, useDnd } from '../components/dnd'
+import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
 
 export default function Templates({ param }) {
-  const { templates, locations, saveTemplate, deleteTemplate, startSession, lastLocation, active } = useStore()
+  const { templates, programs, history, locations, saveTemplate, deleteTemplate, startSession, lastLocation, active } = useStore()
   const editing = param === 'nueva' ? { name: '', location_id: lastLocation || locations[0]?.id || null, items: [] } : templates.find((t) => t.id === param)
-  if (editing) return (
-    <Editor key={param} tpl={editing}
-      onSave={(t) => { saveTemplate(t); go('rutinas') }}
+  if (editing) {
+    const prog = programs.find((p) => p.id === editing.program_id)
+    const back = () => (prog ? go('programa', prog.id) : go('rutinas'))
+    return (
+    <Editor key={param} tpl={editing} program={prog} onBack={back}
+      onSave={(t) => { saveTemplate(t); back() }}
       onStart={(t) => {
         if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
         const saved = saveTemplate(t); startSession({ template: saved, locationId: t.location_id || lastLocation }); go('sesion')
       }}
-      onDelete={editing.id ? () => { if (confirm('¿Borrar esta rutina?')) { deleteTemplate(editing.id); go('rutinas') } } : null} />
-  )
+      onDelete={editing.id ? () => { if (confirm('¿Borrar esta rutina?')) { deleteTemplate(editing.id); back() } } : null} />
+    )
+  }
   const locName = (id) => locations.find((l) => l.id === id)?.name
   return (
     <div className="page">
       <header className="top rut-top"><h1>Rutinas</h1><div className="rut-actions"><button className="btn" onClick={() => go('importar')}><Icon n="sparkles" /> Importar</button><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
       <p className="muted">Prepara tus sesiones con antelación por bloques: calentamiento, series, circuitos, EMOM, AMRAP…</p>
+      <div className="row prog-head"><h2 className="grow">Programas</h2><button className="btn small" onClick={() => go('programa', 'nuevo')}><Icon n="plus" /> Nuevo programa</button></div>
+      {programs.length ? (
+        <div className="list">
+          {programs.map((p) => {
+            const days = programDays(templates, p.id)
+            const today = programToday(days, history)
+            return (
+              <div key={p.id} className="item col prog-card">
+                <button className="link-row row gap" onClick={() => go('programa', p.id)}>
+                  <span className="prog-ico"><Icon n="layers" /></span>
+                  <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} {days.length === 1 ? 'día' : 'días'}{today && !today.done && today.mode !== 'descanso' ? ` · Hoy: ${today.day.name}` : ''}</div></div>
+                  <span className="muted"><Icon n="next" /></span>
+                </button>
+                {days.length > 0 && (
+                  <div className="prog-days">
+                    {days.map((t, i) => (
+                      <button key={t.id} className={'prog-chip' + (today?.day.id === t.id && !today.done && today.mode !== 'descanso' ? ' on' : '')} onClick={() => go('rutinas', t.id)} title={t.weekday ? WEEKDAYS[t.weekday] : ''}>
+                        <span className="muted">{t.weekday ? WD_SHORT[t.weekday] : i + 1}</span> {t.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      ) : <p className="muted small">Agrupa varias rutinas, una por día (por ejemplo, una semana de 5 días), y la app te dirá cuál toca hoy.</p>}
+      <h2>{programs.length ? 'Rutinas sueltas' : 'Tus rutinas'}</h2>
       <div className="list">
-        {templates.map((t) => {
+        {templates.filter((t) => !programs.some((p) => p.id === t.program_id)).map((t) => {
           const blocks = toBlocks(t.items)
           const types = [...new Set(blocks.map((b) => BLOCK_TYPES[b.type]?.label))].join(' · ')
           return (
@@ -36,7 +69,7 @@ export default function Templates({ param }) {
             </button>
           )
         })}
-        {!templates.length && <p className="muted center">Aún no tienes rutinas.</p>}
+        {!templates.filter((t) => !programs.some((p) => p.id === t.program_id)).length && <p className="muted center">{templates.length ? 'Todas tus rutinas están en programas.' : 'Aún no tienes rutinas.'}</p>}
       </div>
     </div>
   )
@@ -45,8 +78,8 @@ export default function Templates({ param }) {
 const num = (v) => (v === '' ? '' : +v)
 const URL_IN = /https?:\/\/[^\s<>"']+/
 
-function Editor({ tpl, onSave, onDelete, onStart }) {
-  const { exMap, locations, lastPerf } = useStore()
+function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
+  const { exMap, locations, lastPerf, templates } = useStore()
   const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '' }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
@@ -115,8 +148,9 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
   return (
     <div className="page editor-page">
       <div className="ed-main">
-        <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+        <header className="top"><button className="link" onClick={onBack}><Icon n="back" /> {program ? program.name : 'Rutinas'}</button></header>
         <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
+        {program && <p className="muted small prog-crumb"><Icon n="layers" /> Día {programDays(templates, program.id).findIndex((x) => x.id === tpl.id) + 1} de «{program.name}»{tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}</p>}
         <div className="card ed-head">
           <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
           <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>

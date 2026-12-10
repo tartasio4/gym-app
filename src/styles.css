@@ -422,3 +422,35 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .nums:has(.timenum) { margin-bottom: 1.1rem; }
 .timenum.bad .hint { color: var(--warn); }
 .timenum.bad input { border-color: var(--warn); }
+
+/* Programas (varias rutinas, una por día) */
+.prog-head { margin: 1.2rem 0 .6rem; gap: .6rem; }
+.prog-head h2 { margin: 0; }
+.prog-card { gap: .6rem; cursor: default; }
+.prog-ico { width: 2.2rem; height: 2.2rem; border-radius: 10px; display: grid; place-items: center; background: rgba(255, 122, 26, .15); color: var(--acc); flex: none; }
+.prog-days { display: flex; flex-wrap: wrap; gap: 5px; }
+.prog-chip { background: var(--bg3); border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: .3rem .7rem; font: inherit; font-size: .82rem; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-chip.on { border-color: var(--acc); }
+.day-num { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .9rem; background: var(--bg3); color: var(--mut); border: 1px solid var(--line); }
+.day-num.on { background: var(--acc); border-color: var(--acc); color: #1a0d00; }
+.item.sel { border-color: var(--acc); }
+.prog-day { flex-wrap: wrap; cursor: default; }
+.prog-day .link-row { flex: 1 1 10rem; }
+.wd-select { width: auto; padding: .35rem .5rem; font-size: .9rem; }
+.prog-tools { display: flex; gap: 2px; }
+.prog-tools .icon:disabled { opacity: .3; cursor: default; }
+.icon.acc { color: var(--acc); }
+.prog-add, .prog-foot { margin-top: .8rem; }
+.prog-foot { margin-top: 1.6rem; }
+.prog-name { font-size: 1.2rem; font-weight: 700; }
+.prog-crumb { margin-top: -.3rem; }
+.today-card { display: flex; align-items: center; gap: .75rem; border-color: var(--acc); }
+.today-card .grow { cursor: pointer; }
+.today-card .ok { font-size: 1.3rem; }
+@media (max-width: 520px) {
+  .prog-day .wd-select { margin-left: 2.65rem; }
+  .prog-day .prog-tools { margin-left: auto; }
+}
+@media (max-width: 520px) {
+  .prog-add .btn, .prog-foot .btn { flex: 1 1 100%; }
+}

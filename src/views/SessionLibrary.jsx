@@ -55,7 +55,7 @@ function Browse() {
 }
 
 function Program({ p }) {
-  const { exMap, locations, templates, saveTemplate, startSession, lastLocation, active } = useStore()
+  const { exMap, locations, templates, programs, saveProgram, saveTemplate, startSession, lastLocation, active } = useStore()
   const [locId, setLocId] = useState(lastLocation || locations[0]?.id || null)
   const [open, setOpen] = useState(null)
   const [msg, setMsg] = useState('')
@@ -68,9 +68,18 @@ function Program({ p }) {
     saveTemplate({ name: tplName(p, s), location_id: locId, items: s.items.map((i) => ({ ...i })) })
     return true
   }
+  // Todas las sesiones como un programa (las que ya tuvieras sueltas se meten en él)
+  const mine = programs.find((x) => x.name === p.name)
   const addAll = () => {
-    const n = p.sessions.filter(add).length
-    setMsg(n ? `Añadidas ${n} rutinas a "Rutinas".` : 'Ya tenías todas estas rutinas.')
+    if (mine) { go('programa', mine.id); return }
+    const prog = saveProgram({ name: p.name, notes: p.desc })
+    p.sessions.forEach((s, i) => {
+      const old = templates.find((t) => t.name === tplName(p, s) && !t.program_id)
+      if (old) saveTemplate({ id: old.id, program_id: prog.id, program_day: i + 1 })
+      else saveTemplate({ name: tplName(p, s), location_id: locId, items: s.items.map((it) => ({ ...it })), program_id: prog.id, program_day: i + 1 })
+    })
+    setMsg('')
+    go('programa', prog.id)
   }
   const start = (s) => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
@@ -88,7 +97,7 @@ function Program({ p }) {
       <p className="muted small">Origen: {ORIGEN[p.origen]} · {p.source}</p>
       <div className="card">
         <label>Lugar donde entrenarás<LocationSelect allowNone value={locId} onChange={setLocId} /></label>
-        <button className="btn block" onClick={addAll}>Añadir las {p.sessions.length} sesiones a mis rutinas</button>
+        <button className="btn block" onClick={addAll}><Icon n="layers" /> {mine ? 'Ver el programa en mis rutinas' : `Añadir como programa (${p.sessions.length} días)`}</button>
         {msg && <p className="ok small">{msg}</p>}
       </div>
       <div className="list">

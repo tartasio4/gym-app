@@ -12,6 +12,7 @@ import History from './views/History'
 import SessionLibrary from './views/SessionLibrary'
 import AiBuilder from './views/AiBuilder'
 import Import from './views/Import'
+import Program from './views/Program'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -49,6 +50,7 @@ export default function App() {
   else if (view === 'lugares') page = <Locations param={param} />
   else if (view === 'historial') page = <History param={param} />
   else if (view === 'ia') page = <AiBuilder />
+  else if (view === 'programa') page = <Program param={param} />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
 
@@ -64,7 +66,7 @@ export default function App() {
       {!inSession && (
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
-            <a key={k} href={'#/' + k} className={(view === 'importar' ? 'rutinas' : view) === k || (k === 'inicio' && view !== 'importar' && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
+            <a key={k} href={'#/' + k} className={(['importar', 'programa'].includes(view) ? 'rutinas' : view) === k || (k === 'inicio' && !['importar', 'programa'].includes(view) && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
               <Icon n={d} />
               <span>{label}</span>
             </a>
