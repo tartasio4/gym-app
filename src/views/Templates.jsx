@@ -88,6 +88,11 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const [picker, setPicker] = useState(null) // índice de bloque
   const [info, setInfo] = useState(null)
   const [planB, setPlanB] = useState(null) // { b, i }
+  // Ejercicios desplegados (el resto se ve en una línea)
+  const [openK, setOpenK] = useState(() => new Set())
+  const [allOpen, setAllOpen] = useState(false)
+  const isOpen = (k) => allOpen || openK.has(k)
+  const toggleOpen = (k) => setOpenK((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })
   // Qué ejercicios llevarán series de aproximación (los marcados y el primero pesado)
   const flat = blocks.flatMap((b) => b.items.map((it) => ({ it, b })))
   const warmIdx = warmupPlan(flat.map(({ it, b }) => ({ exercise_id: it.exercise_id, warmup: it.warmup, w: +it.weight || 100, skip: b.type !== 'normal' })), exMap)
@@ -100,7 +105,11 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const setBlock = (b, patch) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, ...patch } : x)))
   const setItem = (b, i, patch) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: x.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) } : x)))
   const removeItem = (b, i) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: x.items.filter((_, k) => k !== i) } : x)))
-  const addEx = (ex, b = tgt) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: [...x.items, newItem(ex, x)] } : x)))
+  const addEx = (ex, b = tgt) => {
+    const it = newItem(ex, blocks[b])
+    setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: [...x.items, it] } : x)))
+    setOpenK((s) => new Set(s).add(it._k))
+  }
   const addBlock = (type) => { const nb = newBlock(type); setBlocks((bs) => [...bs, nb]); setTargetId(nb.id) }
   const removeBlock = (b) => {
     if (blocks[b].items.length && !confirm(`¿Quitar el bloque «${blockLabel(blocks[b])}» y sus ${blocks[b].items.length} ejercicios?`)) return
@@ -166,17 +175,18 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
           </label>
           {URL_IN.test(t.notes) && <a className="small src-link" href={t.notes.match(URL_IN)[0]} target="_blank" rel="noreferrer"><Icon n="link" /> Abrir la fuente</a>}
           <details className="ed-bag" open={!!t.bag?.length}>
-            <summary className="small"><Icon n="bag" /> Qué llevar para esta rutina{t.bag?.length ? ` (${t.bag.length})` : ''} <span className="muted">· se suma a la lista del lugar</span></summary>
+            <summary className="small"><Icon n="bag" /> Qué llevar para esta rutina <span className="bag-chev"><Icon n="down" /></span>{t.bag?.length ? ` (${t.bag.length})` : ''} <span className="muted">· se suma a la lista del lugar</span></summary>
             <BagEditor value={t.bag} onChange={(bag) => setT({ ...t, bag: bag.length ? bag : null })} title="" />
           </details>
         </div>
-        <h2>Bloques <span className="muted small">· {allItems.length} ejercicios · ≈ {totalMin} min</span></h2>
+        <div className="row between ed-blocks-h"><h2>Bloques <span className="muted small">· {allItems.length} ejercicios · ≈ {totalMin} min</span></h2>
+          {allItems.length > 0 && <button className="link small" onClick={() => { setAllOpen(!allOpen); setOpenK(new Set()) }}><Icon n={allOpen ? 'up' : 'down'} /> {allOpen ? 'Plegar todo' : 'Desplegar todo'}</button>}</div>
 
         {blocks.map((b, bi) => (
           <Block key={b.id} b={b} bi={bi} active={bi === tgt} count={blocks.length} exMap={exMap} loc={loc} drag={drag} start={start} clickGuard={clickGuard}
             onFocus={() => setTarget(bi)} setBlock={(p) => setBlock(bi, p)} setItem={(i, p) => setItem(bi, i, p)} removeItem={(i) => removeItem(bi, i)}
             onType={(ty) => changeType(bi, ty)} onRemove={() => removeBlock(bi)} onDuplicate={() => duplicateBlock(bi)} onMove={(d) => moveBlock(bi, d)}
-            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} onPlanB={(i) => setPlanB({ b: bi, i })} warmKeys={warmKeys} />
+            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} onPlanB={(i) => setPlanB({ b: bi, i })} warmKeys={warmKeys} isOpen={isOpen} toggleOpen={toggleOpen} />
         ))}
         {drag?.payload.kind === 'block' && drag.over?.block === blocks.length && <div className="drop-line" />}
 
@@ -212,7 +222,8 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   )
 }
 
-function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB, warmKeys }) {
+function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB, warmKeys, isOpen, toggleOpen }) {
+  const [bulk, setBulk] = useState(null) // edición de todos los ejercicios del bloque a la vez
   const T = BLOCK_TYPES[b.type] || BLOCK_TYPES.normal
   const overBlock = drag?.payload.kind === 'block' && drag.over?.block === bi
   const overItem = (i) => drag && drag.payload.kind !== 'block' && drag.over?.b === bi && (drag.over.i === i || (i === b.items.length && drag.over.i >= b.items.length))
@@ -254,28 +265,70 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
         )}
         {blockSummary(b) && <div className="small blk-sum">{blockSummary(b)}</div>}
 
+        {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && b.items.length > 1 && (
+          bulk ? (
+            <div className="bulk">
+              <div className="lbl">Cambiar los {b.items.length} ejercicios del bloque <span className="muted small">(deja en blanco lo que no quieras cambiar)</span></div>
+              <div className="nums">
+                <label>Series<input type="number" inputMode="numeric" value={bulk.sets ?? ''} onChange={(e) => setBulk({ ...bulk, sets: e.target.value })} /></label>
+                <label>Reps<input type="number" inputMode="numeric" value={bulk.reps ?? ''} onChange={(e) => setBulk({ ...bulk, reps: e.target.value })} /></label>
+                {b.type === 'normal' && <label>Descanso (s)<input type="number" inputMode="numeric" step="15" value={bulk.rest ?? ''} onChange={(e) => setBulk({ ...bulk, rest: e.target.value })} /></label>}
+              </div>
+              <p className="muted small">Las reps no se aplican a los ejercicios de tiempo.</p>
+              <div className="row gap">
+                <button className="btn small primary" onClick={() => {
+                  const has = (k) => bulk[k] !== undefined && bulk[k] !== ''
+                  setBlock({ items: b.items.map((it) => {
+                    const ex = exMap[it.exercise_id], timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+                    const o = { ...it }
+                    if (has('sets')) { o.sets = Math.max(1, +bulk.sets); o.scheme = undefined }
+                    if (has('reps') && !timed) { o.reps = +bulk.reps; o.scheme = undefined }
+                    if (has('rest')) o.rest = +bulk.rest
+                    return o
+                  }) })
+                  setBulk(null)
+                }}><Icon n="check" /> Aplicar a todos</button>
+                <button className="btn small" onClick={() => setBulk(null)}>Cancelar</button>
+              </div>
+            </div>
+          ) : <button className="link small bulk-open" onClick={() => setBulk({})}><Icon n="edit" /> Cambiar todos a la vez</button>
+        )}
         <div className="list blk-items">
           {b.items.map((it, i) => {
             const ex = exMap[it.exercise_id]
             const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
             const g = b.type === 'normal' ? sugg(it) : null
+            const open = isOpen(it._k)
+            const emomTxt = b.type === 'emom' && ivs ? ` · ${b.every && b.every !== 60 ? 'intervalos' : 'minutos'} ${Array.from({ length: Math.min(4, Math.ceil((ivs - i) / n)) }, (_, k) => i + 1 + k * n).join(', ')}${Math.ceil((ivs - i) / n) > 4 ? '…' : ''}` : ''
             return (
               <div key={it._k}>
                 {overItem(i) && <div className="drop-line" />}
-                <div className="item col exrow" data-drop-item={`${bi}:${i}`}>
+                <div className={'item col exrow' + (open ? ' open' : '')} data-drop-item={`${bi}:${i}`}>
                   <div className="row gap" onPointerDown={(e) => e.pointerType === 'mouse' && start(e, { kind: 'item', b: bi, i }, ex?.name || it.exercise_id)}>
                     <button className="icon grip" data-grip="" aria-label="Arrastrar ejercicio" onPointerDown={(e) => { e.stopPropagation(); start(e, { kind: 'item', b: bi, i }, ex?.name || it.exercise_id) }}><Icon n="grip" /></button>
-                    <button className="link-row row gap grow" onClick={clickGuard(() => ex && onInfo(ex))} aria-label="Ver ficha del ejercicio">
-                      <Thumb ex={ex} />
-                      <div className="grow">
-                        <b>{GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? String.fromCharCode(65 + i) + '. ' : i + 1 + '. '}{ex?.name || it.exercise_id}</b>
+                    <button className="thumb-btn" onClick={clickGuard(() => ex && onInfo(ex))} aria-label="Ver ficha del ejercicio"><Thumb ex={ex} /></button>
+                    <button className="link-row grow ex-head" onClick={clickGuard(() => toggleOpen(it._k))} aria-expanded={open}>
+                      <b>{GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? String.fromCharCode(65 + i) + '. ' : i + 1 + '. '}{ex?.name || it.exercise_id}</b>
+                      {open ? (
                         <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : <ZoneTag ex={ex} loc={loc || null} />}
-                          {b.type === 'emom' && ivs ? ` · ${b.every && b.every !== 60 ? 'intervalos' : 'minutos'} ${Array.from({ length: Math.min(4, Math.ceil((ivs - i) / n)) }, (_, k) => i + 1 + k * n).join(', ')}${Math.ceil((ivs - i) / n) > 4 ? '…' : ''}` : ''}
+                          {emomTxt}
                         </div>
-                      </div>
+                      ) : (
+                        <div className="small ex-line">
+                          <span>{exLine(it, b, ex)}</span>
+                          {loc && ex && !isAvailable(ex, loc) && <span className="warn"><Icon n="warn" /> sin material</span>}
+                          {warmKeys.has(it._k) && <span className="ex-badge" title="Series de aproximación"><Icon n="fire" /></span>}
+                          {it.alts?.length > 0 && <span className="ex-badge" title="Tiene plan B"><Icon n="swap" /> {it.alts.length}</span>}
+                          {g && g.w !== it.weight && <span className="ex-badge acc" title={g.text}><Icon n="trend" /></span>}
+                          {emomTxt && <span className="muted">{emomTxt.slice(3)}</span>}
+                        </div>
+                      )}
                     </button>
-                    <button className="icon danger" onClick={() => removeItem(i)} aria-label="Quitar"><Icon n="trash" /></button>
+                    {open
+                      ? <button className="icon danger" onClick={() => removeItem(i)} aria-label="Quitar"><Icon n="trash" /></button>
+                      : <button className="icon muted" onClick={clickGuard(() => toggleOpen(it._k))} aria-label="Desplegar"><Icon n="down" /></button>}
                   </div>
+                  {open && <>
                   <div className="nums">
                     {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && <Num label="Series" v={it.sets} on={(v) => setItem(i, { sets: v })} />}
                     {b.type !== 'tabata' && (timed
@@ -304,6 +357,8 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                   )}
                   {!GUIDE_ONLY.has(b.type) && <PlanBRow alts={it.alts} onChange={(alts) => setItem(i, { alts: alts.length ? alts : undefined })} onAdd={() => onPlanB(i)} />}
                   {g && g.w !== it.weight && <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>}
+                  <button className="link small ex-fold" onClick={() => toggleOpen(it._k)}><Icon n="up" /> Plegar</button>
+                  </>}
                 </div>
               </div>
             )
@@ -318,6 +373,16 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
 }
 
 // Duración: admite «900», «15:00», «15 min», «1,5 min», «1 h», «45 s». Se guarda en segundos.
+// Resumen de un ejercicio en una línea: «4 × 8 · 60 kg · 120 s»
+function exLine(it, b, ex) {
+  const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+  const reps = it.scheme?.length ? it.scheme.join('-') : timed ? fmtSecs(+it.reps || 0) : `${it.reps} reps`
+  const grouped = GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type)
+  return [b.type === 'tabata' ? `${b.work} s` : grouped ? reps : `${it.sets} × ${reps}`, it.weight ? `${String(it.weight).replace('.', ',')} kg` : '', it.dist ? `${it.dist} m` : '',
+    b.type === 'normal' ? `${it.rest || 0} s` : b.type === 'circuito' && it.restCustom ? `pausa ${it.rest} s` : ''].filter(Boolean).join(' · ')
+}
+const fmtSecs = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min` : `${s} s`)
+
 function parseDuration(text) {
   const t = String(text).trim().toLowerCase().replace(',', '.')
   if (!t) return ''

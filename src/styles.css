@@ -622,4 +622,23 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .bag-remind label { margin: 0; }
 .bag-hint { align-self: flex-start; }
 .ed-bag { margin-top: .6rem; }
-.ed-bag summary { cursor: pointer; padding: .3rem 0; }
+.ed-bag summary { cursor: pointer; padding: .3rem 0; list-style: none; }
+.ed-bag summary::-webkit-details-marker { display: none; }
+.ed-bag[open] .bag-chev { transform: rotate(180deg); }
+
+/* Editor compacto */
+.ed-blocks-h { align-items: baseline; }
+.thumb-btn { background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
+.ex-head { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.ex-head b { overflow: hidden; text-overflow: ellipsis; }
+.ex-line { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .5rem; color: var(--mut); }
+.ex-line > span:first-child { color: var(--fg); }
+.ex-badge { display: inline-flex; align-items: center; gap: .15rem; color: var(--acc2); }
+.ex-badge.acc { color: var(--ok); }
+.exrow:not(.open) { padding: .45rem .6rem; }
+.ex-fold { align-self: flex-end; margin-top: .3rem; }
+.bulk { background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: .6rem; margin-top: .6rem; display: flex; flex-direction: column; gap: .3rem; }
+.bulk .lbl { margin: 0; }
+.bulk .nums { margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); }
+.bulk p { margin: 0; }
+.bulk-open { margin-top: .5rem; }
