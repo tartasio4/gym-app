@@ -42,6 +42,9 @@ export default function History({ param }) {
     </div>
   )
 
+  // Resumen (antes en Inicio): los registros rápidos no cuentan como sesiones
+  const real = history.filter((x) => x.source !== 'rapido')
+  const thisWeek = real.filter((x) => new Date(x.started_at) > Date.now() - 7 * 864e5)
   // Agrupado por semanas
   const weeks = {}
   history.forEach((x) => {
@@ -51,6 +54,11 @@ export default function History({ param }) {
   return (
     <div className="page">
       <header className="top"><h1>Historial</h1></header>
+      <div className="stats">
+        <div><b>{thisWeek.length}</b><span>sesiones esta semana</span></div>
+        <div><b>{Math.round(thisWeek.reduce((a, x) => a + sessionVolume(x.items), 0) / 1000 * 10) / 10}</b><span>toneladas esta semana</span></div>
+        <div><b>{real.length}</b><span>sesiones en total</span></div>
+      </div>
       <div className="chips">
         <button className={'chip' + (tab === 'sesiones' ? ' on' : '')} onClick={() => setTab('sesiones')}>Sesiones</button>
         <button className={'chip' + (tab === 'calendario' ? ' on' : '')} onClick={() => setTab('calendario')}><Icon n="calendar" /> Calendario</button>

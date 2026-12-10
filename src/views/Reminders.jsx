@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
-import { go } from '../nav'
 import { todayRoutine, weekKey, weekdayRoutines } from '../week'
 import { tplMinutes } from './Program'
 
@@ -65,21 +64,7 @@ function ics(r, plan, exMap, pace) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gym App//ES', 'CALSCALE:GREGORIAN', ...events.flat(), 'END:VCALENDAR'].map(fold).join('\r\n')
 }
 
-// Aviso de Inicio: la rutina que toca hoy con un botón a su preparación
-export function TodayHint({ reminder }) {
-  if (!reminder) return null
-  const { time, routine } = reminder
-  if (!routine) return <div className="card hint"><Icon n="alarm" /> Hoy toca entrenar (a las {time}). ¡Elige una sesión abajo!</div>
-  return (
-    <div className="card hint row gap today-hint">
-      <Icon n="alarm" />
-      <div className="grow">Hoy toca <b>{routine.t.name}</b> a las {time}{routine.program ? <span className="muted small"> · siguiente de «{routine.program.name}»</span> : ''}</div>
-      <button className="btn small primary" onClick={() => go('preparar', routine.t.id)}><Icon n="play" /> Preparar</button>
-    </div>
-  )
-}
-
-export default function Reminders() {
+export default function Reminders({ open = false }) {
   const { templates, programs, exMap, pace } = useStore()
   const [r, setR] = useState(load)
   const save = (n) => { setR(n); try { localStorage.setItem(KEY, JSON.stringify(n)) } catch { /* lleno */ } }
@@ -94,7 +79,7 @@ export default function Reminders() {
     setTimeout(() => URL.revokeObjectURL(url), 5000)
   }
   return (
-    <details className="card">
+    <details className="card" open={open}>
       <summary><Icon n="alarm" /> Recordatorios de entreno</summary>
       <p className="muted small">Elige tus días y hora. Verás un aviso en el inicio los días que toque, y puedes añadirlos a tu calendario con alarma para que el móvil te avise aunque la app esté cerrada.</p>
       <div className="chips">

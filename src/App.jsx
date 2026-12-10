@@ -16,6 +16,7 @@ import Import from './views/Import'
 import Program from './views/Program'
 import GymPlan from './views/GymPlan'
 import Prepare from './views/Prepare'
+import Settings from './views/Settings'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -57,6 +58,7 @@ export default function App() {
   else if (view === 'preparar') page = <Prepare param={param} />
   else if (view === 'programa') page = <Program param={param} />
   else if (view === 'hoy') page = <GoToday />
+  else if (view === 'ajustes') page = <Settings />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
 
