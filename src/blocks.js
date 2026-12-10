@@ -116,21 +116,28 @@ export function toBlocks(items = []) {
   return blocks.map(({ legacyCircuit, fromLegacy, ...b }) => b) // eslint-disable-line no-unused-vars
 }
 
-// Minutos aproximados de un bloque
-export function blockMinutes(b) {
+// Segundos de trabajo de una serie: el tiempo indicado en ejercicios de tiempo/cardio; si no, unos 40 s
+export const workSeconds = (it, ex) => {
+  const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+  return timed && +it.reps > 0 ? +it.reps : 40
+}
+
+// Minutos aproximados de un bloque (exMap permite usar la duración real de los ejercicios de tiempo)
+export function blockMinutes(b, exMap = {}) {
   const n = b.items.length
   if (!n) return 0
+  const work = (it) => workSeconds(it, exMap[it.exercise_id])
   switch (b.type) {
     case 'emom': return +b.minutes || 0
     case 'amrap': return +b.minutes || 0
     case 'tabata': return Math.round(((+b.work || 0) + (+b.rest || 0)) * (+b.rounds || 0) / 60)
     case 'circuito': case 'fortime': {
-      const per = b.items.reduce((a, it) => a + 40 + (b.type === 'circuito' ? (it.restCustom ? +it.rest || 0 : +b.rest || 0) : 0), 0)
+      const per = b.items.reduce((a, it) => a + work(it) + (b.type === 'circuito' ? (it.restCustom ? +it.rest || 0 : +b.rest || 0) : 0), 0)
       return Math.round(((+b.rounds || 1) * per + Math.max(0, (+b.rounds || 1) - 1) * (+b.restRound || 0)) / 60)
     }
     case 'calentamiento': case 'estiramiento':
-      return Math.round(b.items.reduce((a, it) => a + (+it.sets || 1) * 40, 0) / 60)
-    default: return Math.round(b.items.reduce((a, it) => a + (+it.sets || 0) * (40 + (+it.rest || 0)), 0) / 60)
+      return Math.round(b.items.reduce((a, it) => a + (+it.sets || 1) * work(it), 0) / 60)
+    default: return Math.round(b.items.reduce((a, it) => a + (+it.sets || 0) * (work(it) + (+it.rest || 0)), 0) / 60)
   }
 }
 

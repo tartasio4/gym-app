@@ -109,7 +109,7 @@ function Editor({ tpl, onSave, onDelete, onStart }) {
   const anySugg = blocks.some((b) => b.type === 'normal' && b.items.some((it) => { const g = sugg(it); return g && g.w !== it.weight }))
   const applySuggestions = () => setBlocks((bs) => bs.map((b) => (b.type !== 'normal' ? b : { ...b, items: b.items.map((it) => { const g = sugg(it); return g ? { ...it, weight: g.w } : it }) })))
   const valid = t.name.trim() && allItems.length
-  const totalMin = blocks.reduce((a, b) => a + blockMinutes(b), 0)
+  const totalMin = blocks.reduce((a, b) => a + blockMinutes(b, exMap), 0)
   const result = () => ({ ...t, name: t.name.trim(), items: fromBlocks(blocks.filter((b) => b.items.length)) })
 
   return (
@@ -179,7 +179,7 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
             {BLOCK_ORDER.map((k) => <option key={k} value={k}>{BLOCK_TYPES[k].label}</option>)}
           </select>
           <input className="blk-name" value={b.name || ''} placeholder="Nombre (opcional)" onChange={(e) => setBlock({ name: e.target.value })} />
-          <span className="muted small nowrap">≈ {blockMinutes(b)} min</span>
+          <span className="muted small nowrap">≈ {blockMinutes(b, exMap)} min</span>
           <div className="blk-tools">
             <button className="icon" onClick={() => onMove(-1)} disabled={bi === 0} aria-label="Subir bloque"><Icon n="up" /></button>
             <button className="icon" onClick={() => onMove(1)} disabled={bi === count - 1} aria-label="Bajar bloque"><Icon n="down" /></button>
@@ -228,7 +228,9 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                   </div>
                   <div className="nums">
                     {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && <Num label="Series" v={it.sets} on={(v) => setItem(i, { sets: v })} />}
-                    {b.type !== 'tabata' && <Num label={timed ? 'Segundos' : 'Reps'} v={it.reps} on={(v) => setItem(i, { reps: v })} />}
+                    {b.type !== 'tabata' && (timed
+                      ? <TimeNum label="Tiempo" v={it.reps} on={(v) => setItem(i, { reps: v })} />
+                      : <Num label="Reps" v={it.reps} on={(v) => setItem(i, { reps: v })} />)}
                     {!timed && !GUIDE_ONLY.has(b.type) && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
                     {b.type === 'normal' && <Num label="Descanso (s)" v={it.rest} step={15} on={(v) => setItem(i, { rest: v })} />}
                     {b.type === 'circuito' && (
@@ -257,6 +259,49 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
         <button className="btn block" onClick={onAdd}><Icon n="plus" /> Añadir ejercicio</button>
       </section>
     </>
+  )
+}
+
+// Duración: admite «900», «15:00», «15 min», «1,5 min», «1 h», «45 s». Se guarda en segundos.
+function parseDuration(text) {
+  const t = String(text).trim().toLowerCase().replace(',', '.')
+  if (!t) return ''
+  const clock = t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/)
+  if (clock) return clock[3] !== undefined ? +clock[1] * 3600 + +clock[2] * 60 + +clock[3] : +clock[1] * 60 + +clock[2]
+  let total = 0, found = false
+  for (const m of t.matchAll(/(\d+(?:\.\d+)?)\s*(horas?|h|minutos?|min|m|''|"|'|segundos?|seg|s)?/g)) {
+    if (!m[1]) continue
+    found = true
+    const u = m[2] || ''
+    total += +m[1] * (/^h/.test(u) ? 3600 : /^(m|')$|^min/.test(u) ? 60 : 1)
+  }
+  return found ? Math.round(total) : null
+}
+const fmtDuration = (sec) => {
+  if (sec === '' || sec == null) return ''
+  const s = +sec
+  if (s < 60) return String(s)
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
+}
+const durationText = (sec) => {
+  const s = +sec
+  if (!s) return ''
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
+  return [h && `${h} h`, m && `${m} min`, r && `${r} s`].filter(Boolean).join(' ')
+}
+
+function TimeNum({ label, v, on }) {
+  const [text, setText] = useState(null) // texto mientras se escribe
+  const parsed = text === null ? v : parseDuration(text)
+  return (
+    <label className={'timenum' + (parsed === null ? ' bad' : '')}>{label}
+      <input inputMode="text" value={text ?? fmtDuration(v)} placeholder="15:00 o 15 min" autoComplete="off"
+        onFocus={() => setText(fmtDuration(v))}
+        onChange={(e) => { setText(e.target.value); const p = parseDuration(e.target.value); if (p !== null) on(p) }}
+        onBlur={() => setText(null)} />
+      <span className="hint">{parsed === null ? 'Ej.: 15:00, 15 min, 90 s' : durationText(parsed) ? '= ' + durationText(parsed) : 'm:ss o minutos'}</span>
+    </label>
   )
 }
 

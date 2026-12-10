@@ -417,3 +417,8 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .rut-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rut-actions .btn { padding-left: .4rem; padding-right: .4rem; }
 }
+.timenum { position: relative; }
+.timenum .hint { position: absolute; top: 100%; left: 0; right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .72rem; margin-top: .15rem; color: var(--mut); }
+.nums:has(.timenum) { margin-bottom: 1.1rem; }
+.timenum.bad .hint { color: var(--warn); }
+.timenum.bad input { border-color: var(--warn); }
