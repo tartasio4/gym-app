@@ -187,7 +187,7 @@ export const PROGRAMS = [
       { name: 'Isabel', items: [ x('arrancada', 1, 30, 0, '30 arrancadas con 61 kg (43 kg mujeres) lo más rápido posible. Anota el tiempo') ] },
       { name: 'Grace', items: [ x('cargada_envion', 1, 30, 0, '30 cargadas y envión con 61 kg (43 kg mujeres), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Jackie', items: [
-        c('ja', 'remo_ergometro', 1, 300, 0, '1000 m remo → 50 thrusters (20 kg) → 30 dominadas. Anota el tiempo y los metros', { dist: 1000 }),
+        c('ja', 'remo_ergometro', 1, 300, 0, '1000 m remo, luego 50 thrusters (20 kg) y después 30 dominadas. Anota el tiempo y los metros', { dist: 1000 }),
         c('ja', 'thruster', 1, 50, 0), c('ja', 'dominadas', 1, 30, 0) ] },
       { name: 'Karen', items: [ x('wall_ball', 1, 150, 0, '150 wall balls (9 kg a 3 m; 6 kg a 2,7 m), lo más rápido posible. Anota el tiempo') ] },
       { name: 'Mary', items: [

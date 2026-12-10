@@ -93,7 +93,7 @@ export default function Reminders({ open = false }) {
           {ordered.map((d) => { const dp = dayPlan(d, plan, exMap, pace); return <li key={d}><b>{DAY_NAME[d][0].toUpperCase() + DAY_NAME[d].slice(1)}</b>: {dp.title || <span className="muted">sin rutina asignada</span>}</li> })}
         </ul>
       )}
-      <button className="btn block" disabled={!r.days.length} onClick={download}><Icon n="calendar" /> Añadir al calendario con alarma</button>
+      <button className="btn block" disabled={!r.days.length} onClick={download}><Icon n="calendar" /> Añadir al calendario<span className="lbl-xs"> con alarma</span></button>
       {ordered.length > 0 && <p className="muted small">Cada aviso lleva el nombre de la rutina y un enlace a su preparación. Si cambias las rutinas de los días, vuelve a añadirlo (sustituye a los anteriores si tu calendario lo permite; si no, borra los viejos).</p>}
     </details>
   )

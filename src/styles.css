@@ -755,3 +755,20 @@ details[open] > summary::after { transform: rotate(180deg); }
 .alert-toggles { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }
 .alert-toggles p { flex-basis: 100%; margin: 0; }
 .adj-alerts { margin-top: 1rem; }
+
+/* Detalles: barra del editor y botones de la sesión */
+.sticky-actions { padding: .5rem 0; }
+.ed-del { flex: none; padding-left: .8rem; padding-right: .8rem; }
+.ed-actions .btn { white-space: nowrap; }
+.ed-top-save { flex: none; }
+@media (max-width: 999px) { .editor-page .ed-actions { position: static; margin-top: 1.2rem; padding-bottom: 1rem; } }
+@media (min-width: 1000px) { .ed-top-save { display: none; } }
+.actions .btn:not(.big) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; white-space: nowrap; font-size: .88rem; padding: .55rem .3rem; }
+.actions .btn:not(.big) svg, .actions .btn:not(.big) .ico { font-size: 1.15rem; }
+.ed-actions .btn.grow { flex: 1 1 auto; min-width: 0; padding-left: .6rem; padding-right: .6rem; }
+.lbl-narrow { display: none; }
+@media (max-width: 400px) { .lbl-wide { display: none; } .lbl-narrow { display: inline; } }
+@media (max-width: 360px) {
+  .lbl-xs { display: none; }
+  .rut-actions .btn { display: flex; flex-direction: column; align-items: center; gap: .15rem; font-size: .88rem; padding: .5rem .2rem; }
+}

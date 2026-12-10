@@ -126,14 +126,15 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   return (
     <div className="page editor-page">
       <div className="ed-main">
-        <header className="top"><button className="link" onClick={onBack}><Icon n="back" /> {program ? program.name : 'Rutinas'}</button></header>
+        <header className="top"><button className="link" onClick={onBack}><Icon n="back" /> {program ? program.name : 'Rutinas'}</button>
+          <button className="btn small primary ed-top-save" disabled={!valid} onClick={() => onSave(result())}><Icon n="check" /> Guardar</button></header>
         <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
         {program && <p className="muted small prog-crumb"><Icon n="layers" /> Día {programDays(templates, program.id).findIndex((x) => x.id === tpl.id) + 1} de «{program.name}»{tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}</p>}
         <div className="card ed-head">
           <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
           <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
           <TagsEditor value={t.tags || []} all={allTags(templates)} onChange={(tags) => setT({ ...t, tags: tags.length ? tags : null })} />
-          <label className="check ed-fav"><input type="checkbox" checked={!!t.fav} onChange={(e) => setT({ ...t, fav: e.target.checked })} /> <Icon n="star" /> Favorita: sale la primera en la lista</label>
+          <label className="check ed-fav"><input type="checkbox" checked={!!t.fav} onChange={(e) => setT({ ...t, fav: e.target.checked })} /> <Icon n="star" /> Favorita <span className="muted">(sale la primera)</span></label>
           <label className="ed-notes">Notas <span className="muted small">(opcional)</span>
             <textarea rows="2" value={t.notes} onChange={(e) => setT({ ...t, notes: e.target.value })} placeholder="Fuente, objetivo, cómo escalarla…" />
           </label>
@@ -176,10 +177,11 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
           </div>
         )}
         {anySugg && <button className="btn block" onClick={applySuggestions}><Icon n="trend" /> Aplicar pesos sugeridos según tu historial</button>}
-        <div className="row gap sticky-actions">
-          {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
+        {/* En el móvil van al final (sin tapar los bloques) y «Guardar» también arriba; en pantalla ancha, fijos abajo */}
+        <div className="row gap sticky-actions ed-actions">
+          {onDelete && <button className="btn danger ed-del" onClick={onDelete} aria-label="Borrar rutina" title="Borrar rutina"><Icon n="trash" /></button>}
           <button className="btn grow" disabled={!valid} onClick={() => onSave(result())}>Guardar</button>
-          <button className="btn primary grow" disabled={!valid} onClick={() => onStart(result())}>Guardar y empezar</button>
+          <button className="btn primary grow" disabled={!valid} title="Guarda los cambios y prepara la sesión" onClick={() => onStart(result())}><span className="lbl-wide">Guardar y empezar</span><span className="lbl-narrow">Empezar</span></button>
         </div>
       </div>
 
