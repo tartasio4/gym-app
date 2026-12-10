@@ -642,3 +642,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .bulk .nums { margin-top: 0; grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); }
 .bulk p { margin: 0; }
 .bulk-open { margin-top: .5rem; }
+
+/* Aviso de recuperación */
+.prep-rec { border-color: #6b4c12; }
+.prep-rec .lbl { margin: 0; }
+.prep-rec p { margin: 0; }
+.prep-rec-alt { background: var(--bg3); border-radius: 10px; padding: .5rem .6rem; align-items: center; }
+.prep-rec > .link { align-self: flex-start; }

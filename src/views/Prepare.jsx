@@ -5,9 +5,11 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { ExercisePicker, LocationSelect } from '../components/ui'
 import AiBlocks, { aiMinutes, similarExercises } from '../components/AiBlocks'
-import { EQUIPMENT, fmtDate, isAvailable, suggestProgression, warmupPlan, warmupSets } from '../data'
+import { EQUIPMENT, MUSCLES, fmtDate, isAvailable, suggestProgression, warmupPlan, warmupSets } from '../data'
 import { fromBlocks, toBlocks } from '../blocks'
-import { WEEKDAYS, programDays } from '../programs'
+import { WEEKDAYS, isoWeekday, programDays } from '../programs'
+import { muscleLoad, overlap, overlapScore, recentLoad } from '../recovery'
+import { weekKey } from '../week'
 import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
@@ -17,6 +19,7 @@ import { BagCheck } from '../components/BagList'
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
 const kg = (w) => String(w).replace('.', ',')
+const calDays = (d) => { const a = new Date(d), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5) }
 const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 
 export default function Prepare({ param }) {
@@ -33,7 +36,7 @@ export default function Prepare({ param }) {
 
 // Todo lo que hay que decidir antes de entrenar, en una pantalla: lugar, sustitutos, pesos de hoy y notas de la última vez
 function PrepareView({ tpl }) {
-  const { exMap, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
+  const { weekPlans, saveWeekPlan, exMap, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
   const [locId, setLocId] = useState(() => [lastLocation, tpl.location_id, locations[0]?.id].find((id) => id && locations.some((l) => l.id === id)) || null)
   const loc = locations.find((l) => l.id === locId) || null
   const initial = useMemo(() => toBlocks(tpl.items), [tpl])
@@ -51,6 +54,29 @@ function PrepareView({ tpl }) {
   const lastMin = last?.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 60000) : 0
 
   const minutes = aiMinutes(blocks, exMap)
+  // Recuperación: ¿hoy se repiten músculos muy cargados ayer o anteayer?
+  const [recOk, setRecOk] = useState(false)
+  const todayLoad = muscleLoad(fromBlocks(blocks), exMap)
+  const rec = recentLoad(history, exMap)
+  const over = recOk ? [] : overlap(todayLoad, rec.load).slice(0, 3)
+  const score = overlapScore(todayLoad, rec.load)
+  const recentIds = new Set(rec.sessions.map((h) => h.template_id))
+  const alts = over.length ? (program ? programDays(templates, program.id) : templates)
+    .filter((t) => t.id !== tpl.id && t.items.length && !recentIds.has(t.id))
+    .map((t) => ({ t, s: overlapScore(muscleLoad(t.items, exMap), rec.load) }))
+    .filter((x) => x.s < score * 0.5).sort((a, b) => a.s - b.s).slice(0, 2) : []
+  const wk = weekKey()
+  const moves = weekPlans.find((w) => w.week === wk)?.moves || {}
+  const effWd = (t) => (t.id in moves ? moves[t.id] : t.weekday) || 0
+  const todayWd = isoWeekday()
+  const canSwap = (t) => effWd(tpl) === todayWd && effWd(t) > 0 && effWd(t) !== todayWd
+  const swapDays = (t) => {
+    const n = { ...moves, [tpl.id]: effWd(t), [t.id]: todayWd }
+    for (const x of [tpl, t]) if (n[x.id] === (x.weekday || 0)) delete n[x.id]
+    saveWeekPlan(wk, n)
+    go('preparar', t.id)
+  }
+  const nSets = (v) => Math.round(v)
   const bag = [...new Set([...(loc?.bag || []), ...(tpl.bag || [])])]
   const fullMin = fit ? aiMinutes(fit.base, exMap) : minutes
   const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
@@ -132,6 +158,27 @@ function PrepareView({ tpl }) {
         <div><b>{used.size}</b><span>ejercicios en {blocks.length} bloque{blocks.length === 1 ? '' : 's'}</span></div>
         <div><b>{last ? daysAgo(last.started_at) : '—'}</b><span>{last ? `última vez${lastMin ? ` · ${lastMin} min` : ''}` : 'aún no la has hecho'}</span></div>
       </div>
+
+      {over.length > 0 && (
+        <div className="card col gap prep-rec">
+          <div className="lbl warn"><Icon n="warn" /> Recuperación</div>
+          <p className="small">
+            {['Hoy ya', 'Ayer', 'Anteayer'][calDays(rec.sessions[0].started_at)] || 'Hace poco'} trabajaste mucho {over.map((o, k) => `${k ? (k === over.length - 1 ? ' y ' : ', ') : ''}${(MUSCLES[o.m] || o.m).toLowerCase()} (${nSets(o.recent)} series)`).join('')}
+            {' '}y esta rutina vuelve a cargar{over.length > 1 ? 'los' : 'lo'}: {over.map((o) => nSets(o.today)).join(' y ')} series. Conviene dejar unas 48 h al mismo músculo.
+          </p>
+          {alts.length > 0 && <div className="lbl">Mejor hoy</div>}
+          {alts.map(({ t, s }) => (
+            <div key={t.id} className="row gap wrap prep-rec-alt">
+              <div className="grow"><b>{t.name}</b><div className="muted small">{s ? `solo ${nSets(s)} series en común` : 'no repite músculos'}{program && effWd(t) ? ` · le toca el ${WEEKDAYS[effWd(t)].toLowerCase()}` : ''}</div></div>
+              {canSwap(t)
+                ? <button className="btn small primary" onClick={() => swapDays(t)}><Icon n="swap" /> Cambiar de día</button>
+                : <button className="btn small primary" onClick={() => go('preparar', t.id)}>Hacer esta</button>}
+            </div>
+          ))}
+          {alts.some(({ t }) => canSwap(t)) && <p className="muted small">«Cambiar de día» trae esa rutina a hoy y pasa «{tpl.name}» a su día, solo esta semana.</p>}
+          <button className="link small" onClick={() => setRecOk(true)}>Entrenar igual</button>
+        </div>
+      )}
 
       <div className="card col gap">
         <label>¿Dónde entrenas?<LocationSelect value={locId} onChange={setLocId} /></label>
