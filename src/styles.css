@@ -691,6 +691,23 @@ details[open] > summary::after { transform: rotate(180deg); }
 .today-kicker { display: flex; align-items: center; gap: .3rem; }
 .today-title { font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
 .today-big .btn.big { margin-top: .5rem; }
+/* Cola de programas activos (Inicio y al acabar) */
+.home-done { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; margin: 0 0 .5rem; color: var(--ok); }
+.home-done .link { color: var(--acc); }
+.q-why { color: var(--fg); opacity: .85; }
+.q-links { flex-wrap: wrap; gap: .4rem 1rem; margin-top: .15rem; }
+.today-big .q-links { justify-content: center; margin-top: .3rem; }
+.q-links .link { display: inline-flex; align-items: center; gap: .3rem; }
+.q-item { cursor: default; align-items: center; }
+.q-item .grow { min-width: 0; }
+.item.q-done { opacity: .6; }
+.item.check.q-pick { background: var(--bg2); padding: .7rem .8rem; }
+.q-pick input { flex-shrink: 0; }
+.q-undo { align-items: center; padding: .6rem .8rem; margin-bottom: .6rem; }
+.q-undo .link { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.home-links { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.home-links .btn { flex: 1 1 auto; white-space: nowrap; }
+.q-chain { margin: 1rem 0; }
 .settings-page .set-account { align-items: center; }
 .set-ico { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--bg3); font-size: 1.1rem; flex-shrink: 0; }
 .settings-page .set-account .grow { min-width: 0; }

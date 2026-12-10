@@ -119,7 +119,7 @@ export default function RoutineList() {
                   <div key={p.id} className="item col prog-card">
                     <button className="link-row row gap" onClick={() => go('programa', p.id)}>
                       <span className="prog-ico"><Icon n="layers" /></span>
-                      <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} {days.length === 1 ? 'día' : 'días'}{today && !today.done && today.mode !== 'descanso' ? ` · Hoy: ${today.day.name}` : ''}</div></div>
+                      <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} {days.length === 1 ? 'día' : 'días'}{p.active ? ` · activo · vuelta ${p.rota?.round || 1}` : today && !today.done && today.mode !== 'descanso' ? ` · Hoy: ${today.day.name}` : ''}</div></div>
                       <span className="muted"><Icon n="next" /></span>
                     </button>
                     {days.length > 0 && (

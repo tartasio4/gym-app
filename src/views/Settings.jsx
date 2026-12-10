@@ -5,6 +5,8 @@ import Reminders from './Reminders'
 import { AlertToggles } from '../components/timer'
 import { useEffect, useState } from 'react'
 import { cachedCount, canCache, prefetch, routineImages } from '../offline'
+import { SHOW_WEEK, showWeekOn } from './Home'
+import { ActiveModal } from '../components/Queue'
 
 // Ajustes: cuenta (y «Salir»), recordatorios y atajos que no hace falta tener en Inicio
 export default function Settings() {
@@ -23,6 +25,9 @@ export default function Settings() {
         </div>
         <button className="btn danger small" onClick={() => confirm('¿Cerrar sesión?') && signOut()}>Salir</button>
       </div>
+
+      <h2>Inicio</h2>
+      <HomeOptions />
 
       <h2>Avisos</h2>
       <Reminders open />
@@ -93,6 +98,26 @@ function OfflineCard() {
       {busy ? <p className="small"><Icon n="refresh" /> Descargando… {busy.done} de {busy.total}</p>
         : !all && urls.length > 0 && <button className="btn small" disabled={!online} onClick={run}><Icon n="down" /> Descargar las fotos de todas mis rutinas</button>}
       {!online && !all && <p className="muted small">Ahora no hay conexión: podrás descargarlas cuando vuelva.</p>}
+    </div>
+  )
+}
+
+// Qué sale en Inicio: programas activos (la cola) y, si se quiere, el planificador «Tu semana»
+function HomeOptions() {
+  const { programs, templates } = useStore()
+  const [week, setWeek] = useState(showWeekOn)
+  const [open, setOpen] = useState(false)
+  const n = programs.filter((p) => p.active).length + templates.filter((t) => t.active && !t.program_id).length
+  const toggle = (on) => { setWeek(on); try { localStorage.setItem(SHOW_WEEK, on ? '1' : '0') } catch { /* lleno */ } }
+  return (
+    <div className="card col gap">
+      <div className="row gap set-account">
+        <span className="set-ico"><Icon n="layers" /></span>
+        <div className="grow"><b>Qué estás entrenando</b><div className="muted small">{n ? `${n} programa${n === 1 ? '' : 's'} o rutina${n === 1 ? '' : 's'} activo${n === 1 ? '' : 's'}` : 'Nada activo todavía'}</div></div>
+        <button className="btn small" onClick={() => setOpen(true)}>Cambiar</button>
+      </div>
+      <label className="check"><input type="checkbox" checked={week} onChange={(e) => toggle(e.target.checked)} /> Mostrar «Tu semana» en Inicio (planificar por días)</label>
+      {open && <ActiveModal onClose={() => setOpen(false)} />}
     </div>
   )
 }

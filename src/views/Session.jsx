@@ -6,6 +6,7 @@ import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, w
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from '../components/ui'
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
+import { QueueList, useQueue } from '../components/Queue'
 import ZoneTag from '../components/ZoneTag'
 import { byZone } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
@@ -19,6 +20,7 @@ const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-
 export default function Session() {
   const st = useStore()
   const { active, exMap, pace, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
+  const chainable = st.programs.some((p) => p.active) || st.templates.some((t) => t.active && t.id !== active?.template_id)
   const [now, setNow] = useState(Date.now())
   const [rest, setRest] = useState(null) // { end, total }
   const [modal, setModal] = useState(null) // {type, uid}
@@ -175,6 +177,7 @@ export default function Session() {
           {skippedN > 0 && <p className="small">Omitiste {skippedN}. Puedes recuperarlos desde la lista de abajo.</p>}
           <button className="btn primary block" onClick={finish}>Terminar y guardar</button>
           <button className="btn block" onClick={() => setModal({ type: 'extend' })}><Icon n="sparkles" /> Ampliar sesión con IA</button>
+          {chainable && <p className="muted small">Al guardar podrás encadenar otra rutina de lo que estás entrenando.</p>}
         </div>
       )}
 
@@ -502,7 +505,10 @@ function RestBar({ rest, now, setRest, next, loc }) {
 const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom', 'alts', 'warmup']
 
 function Summary({ s }) {
-  const { exMap, history, templates, saveTemplate } = useStore()
+  const { exMap, history, templates, saveTemplate, locations } = useStore()
+  // ¿Seguimos? Lo siguiente de los programas activos, sin repetir la rutina de hoy
+  const loc = locations.find((l) => l.id === s.location_id)
+  const chain = useQueue(loc).ranked.filter((e) => e.next.id !== s.template_id).slice(0, 3)
   const tpl = templates.find((t) => t.id === s.template_id)
   const extra = s.items.filter((i) => i.ai && i.status === 'done')
   const [kept, setKept] = useState(false)
@@ -546,6 +552,13 @@ function Summary({ s }) {
           <p className="small"><Icon n="sparkles" /> Hiciste {extra.length === 1 ? '1 ejercicio extra' : `${extra.length} ejercicios extra`} propuestos por la IA.</p>
           {kept ? <p className="ok small"><Icon n="check" /> Añadidos al final de «{tpl.name}».</p>
             : <button className="btn block" onClick={keep}><Icon n="plus" /> Guardarlos en la rutina «{tpl.name}»</button>}
+        </div>
+      )}
+      {chain.length > 0 && (
+        <div className="q-chain">
+          <h2>¿Seguimos?</h2>
+          <p className="muted small">Si te quedan fuerzas, encadena otra rutina de lo que estás entrenando.</p>
+          <QueueList list={chain} loc={loc} onPrepare={(t) => go('preparar', t.id)} showRepeats />
         </div>
       )}
       <button className="btn primary block" onClick={() => go('inicio')}>Volver al inicio</button>

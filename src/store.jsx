@@ -3,6 +3,7 @@ import { computePace } from './pace'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultTarget, uid } from './data'
 import { GUIDE_ONLY } from './blocks'
+import { advanceRota, programOfTemplate, queueDays, rotaOf } from './queue'
 
 const URL = import.meta.env.VITE_SUPABASE_URL || 'https://ksmpvpuprxylrzhnxjcm.supabase.co'
 const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NW7pmguNLto9k0SV88wDIA_-ppZqUJ7'
@@ -189,7 +190,7 @@ export function StoreProvider({ children }) {
     const row = {
       id: t.id || crypto.randomUUID(), user_id: userId, name: t.name ?? prev?.name, location_id: t.location_id !== undefined ? t.location_id || null : prev?.location_id || null,
       items: t.items ?? prev?.items ?? [], notes: t.notes !== undefined ? t.notes || null : prev?.notes || null,
-      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), variant_of: keep('variant_of'), updated_at: new Date().toISOString(),
+      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), variant_of: keep('variant_of'), active: !!keep('active'), updated_at: new Date().toISOString(),
     }
     tplRef.current = [row, ...tplRef.current.filter((x) => x.id !== row.id)]
     setTemplates(tplRef.current)
@@ -207,8 +208,8 @@ export function StoreProvider({ children }) {
   progRef.current = programs
   const saveProgram = (p) => {
     const prev = p.id ? progRef.current.find((x) => x.id === p.id) : null
-    // cycle: semanas y progresión (cycle.js); se conserva si no se pasa
-    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name ?? prev?.name, notes: p.notes !== undefined ? p.notes || null : prev?.notes || null, cycle: p.cycle !== undefined ? p.cycle : prev?.cycle ?? null, updated_at: new Date().toISOString() }
+    // cycle: vueltas y progresión (cycle.js); active/rota: programa activo y su vuelta (queue.js); se conservan si no se pasan
+    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name ?? prev?.name, notes: p.notes !== undefined ? p.notes || null : prev?.notes || null, cycle: p.cycle !== undefined ? p.cycle : prev?.cycle ?? null, active: p.active !== undefined ? !!p.active : !!prev?.active, rota: p.rota !== undefined ? p.rota : prev?.rota ?? null, updated_at: new Date().toISOString() }
     setPrograms((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...l, { ...row, created_at: row.updated_at }]))
     enqueue({ type: 'upsert', table: 'programs', row })
     return row
@@ -324,6 +325,13 @@ export function StoreProvider({ children }) {
     clearTimeout(syncTimer.current)
     // el calentamiento y el estiramiento son solo una guía: no se guardan
     const s = { ...active, finished_at: new Date().toISOString(), items: active.items.filter((i) => !GUIDE_ONLY.has(i.target?.block?.type)) }
+    // si es un día de un programa (o una variante suya), cuenta como hecho en su vuelta
+    const day = programOfTemplate(tplRef.current.find((t) => t.id === s.template_id), tplRef.current)
+    const prog = day && progRef.current.find((p) => p.id === day.program_id)
+    if (prog) {
+      const days = queueDays(tplRef.current, prog.id)
+      if (days.some((d) => d.id === day.id)) saveProgram({ id: prog.id, rota: advanceRota(rotaOf(prog, days, history), days, day.id) })
+    }
     setHistory((h) => [s, ...h])
     pushActive(s); setActive(null)
     return s

@@ -1,16 +1,18 @@
-// Programas por semanas: un ciclo de N semanas con progresión automática y, si se quiere, semana de descarga al final.
-// programs.cycle (jsonb): { weeks, start: 'YYYY-MM-DD' (lunes), mode: 'peso' | 'reps' | 'auto', step (kg/semana), repStep, deload }
-//   peso: cada semana sube el peso de los ejercicios de series (+step; la mitad en mancuernas/kettlebell)
-//   reps: cada semana una o dos repeticiones más (+5 s en los de tiempo)
+// Ciclos por vueltas: N vueltas al programa (una vuelta = hacer todos sus días, ver queue.js) con progresión
+// automática y, si se quiere, la última vuelta de descarga.
+// programs.cycle (jsonb): { weeks (= número de vueltas), startRound (vuelta del programa en la que empieza),
+//   start: 'YYYY-MM-DD' (día en que empezó, para buscar en el historial), mode: 'peso' | 'reps' | 'auto', step, repStep, deload }
+//   peso: cada vuelta sube el peso de los ejercicios de series (+step; la mitad en mancuernas/kettlebell)
+//   reps: cada vuelta una o dos repeticiones más (+5 s en los de tiempo)
 //   auto: sin cambios programados; se sigue usando la propuesta de cada día según lo que hiciste
-//   deload: la última semana es de descarga (mitad de series y 80 % del peso)
+//   deload: la última vuelta es de descarga (mitad de series y 80 % del peso)
+// Los campos se llaman week/weeks por los ciclos antiguos (por semanas); ahora cuentan vueltas.
 // Lo programado se aplica en Preparar y cada ejercicio cambiado lleva `wk` con sus valores de la rutina (base).
 import { GROUPED } from './blocks'
-import { weekStart } from './week'
 
 export const CYCLE_MODES = {
-  peso: { label: 'Más peso cada semana', short: 'más peso' },
-  reps: { label: 'Más repeticiones cada semana', short: 'más repeticiones' },
+  peso: { label: 'Más peso cada vuelta', short: 'más peso' },
+  reps: { label: 'Más repeticiones cada vuelta', short: 'más repeticiones' },
   auto: { label: 'Según lo que hagas cada día', short: 'propuesta de cada día' },
 }
 export const DEFAULT_CYCLE = { weeks: 6, mode: 'peso', step: 2.5, repStep: 1, deload: true }
@@ -18,17 +20,18 @@ export const DELOAD_SETS = 0.5
 export const DELOAD_WEIGHT = 0.8
 
 const parseYmd = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d) }
-const DAY = 864e5
 
-// En qué semana del ciclo estamos (1…weeks); ended si ya pasó, upcoming si aún no empieza
-export function cycleInfo(program, now = new Date()) {
+export const ymdToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+// Vuelta actual del programa (queue.js)
+export const programRound = (program) => +program?.rota?.round || 1
+
+// En qué vuelta del ciclo estamos (1…weeks); ended si ya se hicieron todas, upcoming si empieza en la próxima vuelta
+export function cycleInfo(program) {
   const c = program?.cycle
-  if (!c?.weeks || !c.start) return null
-  const week = Math.floor(Math.round((weekStart(now) - parseYmd(c.start)) / DAY) / 7) + 1
-  return { ...DEFAULT_CYCLE, ...c, week, ended: week > c.weeks, upcoming: week < 1, deloadNow: !!c.deload && week === +c.weeks }
+  if (!c?.weeks) return null
+  const week = programRound(program) - (+c.startRound || 1) + 1
+  return { ...DEFAULT_CYCLE, ...c, start: c.start || '1970-01-01', week, ended: week > c.weeks, upcoming: week < 1, deloadNow: !!c.deload && week === +c.weeks }
 }
-// Semana del ciclo de una fecha (para el historial)
-export const weekOf = (info, date) => Math.floor(Math.round((weekStart(new Date(date)) - parseYmd(info.start)) / DAY) / 7) + 1
 
 export const isDumbbell = (ex) => (ex?.equipment || []).some((k) => k === 'mancuernas' || k === 'kettlebell')
 export const stepFor = (ex, step) => (isDumbbell(ex) ? Math.max(1, Math.floor(step / 2)) : +step)
@@ -36,20 +39,21 @@ const roundW = (w, ex) => (isDumbbell(ex) ? Math.round(w) : Math.round(w / 2.5) 
 const kgs = (w) => String(+w).replace('.', ',')
 const topW = (sets) => Math.max(0, ...(sets || []).filter((s) => s.done !== false).map((s) => +s.w || 0))
 
-export const cycleLabel = (info) => !info ? '' : info.upcoming ? `Empieza el lunes ${parseYmd(info.start).getDate()}` : info.ended ? `Ciclo de ${info.weeks} semanas terminado` : `Semana ${info.week} de ${info.weeks}${info.deloadNow ? ' · descarga' : ''}`
+export const cycleLabel = (info) => !info ? '' : info.upcoming ? 'Empieza en la próxima vuelta' : info.ended ? `Ciclo de ${info.weeks} vueltas terminado` : `Vuelta ${info.week} de ${info.weeks}${info.deloadNow ? ' · descarga' : ''}`
 
 // Ejercicios de series (no circuitos ni bloques por tiempo)
 const isSetItem = (it) => !(it.block && GROUPED.has(it.block.type)) && !it.circuit
 
-// Aplica la semana del ciclo a los ejercicios de una rutina.
+// Aplica la vuelta del ciclo a los ejercicios de una rutina.
 // history: para la referencia de peso de los ejercicios sin peso en la rutina (su primera sesión del ciclo).
 // lastPerf(exId): última vez que se hizo (para la descarga sin peso en la rutina).
 export function applyWeek(items, info, { exMap, history = [], tplId, lastPerf } = {}) {
   if (!info || info.ended || info.upcoming) return { items, changes: [] }
   const changes = []
   const firstInCycle = [...history].reverse().find((h) => h.template_id === tplId && h.finished_at && new Date(h.started_at) >= parseYmd(info.start))
-  const refWeek = firstInCycle ? weekOf(info, firstInCycle.started_at) : 0
-  // peso programado para la semana n
+  // cada vuelta tiene un día de cada: la primera vez que se hizo en el ciclo fue la vuelta 1
+  const refWeek = firstInCycle ? 1 : 0
+  // peso programado para la vuelta n
   const plannedW = (it, ex, n) => {
     const s = stepFor(ex, info.step)
     if (+it.weight > 0) return +it.weight + s * (n - 1)

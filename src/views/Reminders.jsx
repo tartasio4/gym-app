@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { todayRoutine, weekKey, weekdayRoutines } from '../week'
 import { tplMinutes } from './Program'
+import { queueEntries } from '../queue'
 
 const DAYS = [['MO', 'L', 1], ['TU', 'M', 2], ['WE', 'X', 3], ['TH', 'J', 4], ['FR', 'V', 5], ['SA', 'S', 6], ['SU', 'D', 7]]
 const DAY_NAME = { MO: 'lunes', TU: 'martes', WE: 'miércoles', TH: 'jueves', FR: 'viernes', SA: 'sábado', SU: 'domingo' }
@@ -28,6 +29,12 @@ export function useTodayReminder() {
 
 // Qué pone el recordatorio de cada día
 function dayPlan(day, plan, exMap, pace) {
+  // con programas o rutinas activos, lo que toca depende de lo que hagas: el aviso lleva a #/hoy
+  if (plan.queue?.length) {
+    const names = plan.queue.map((e) => (e.p ? `siguiente de «${e.p.name}»` : `«${e.t.name}»`))
+    const title = names.length > 2 ? `${names.slice(0, 2).join(', ')} u otra` : names.join(' o ')
+    return { title: title[0].toUpperCase() + title.slice(1), detail: 'Abre la app para elegir entre lo que estás entrenando.', link: 'hoy' }
+  }
   const ts = plan.fixed[ISO[day]] || []
   if (ts.length) return { title: ts.map((t) => t.name).join(' + '), detail: ts.map((t) => `${t.name}: ${t.items.length} ejercicio${t.items.length === 1 ? '' : 's'}, unos ${tplMinutes(t, exMap, pace)} min`).join('\n'), link: ts.length === 1 ? `preparar/${ts[0].id}` : 'hoy' }
   if (plan.loop) return { title: `Siguiente día de «${plan.loop.name}»`, detail: `Toca el siguiente día de tu programa «${plan.loop.name}».`, link: 'hoy' }
@@ -66,11 +73,11 @@ function ics(r, plan, exMap, pace) {
 }
 
 export default function Reminders({ open = false }) {
-  const { templates, programs, exMap, pace } = useStore()
+  const { templates, programs, history, exMap, pace } = useStore()
   const [r, setR] = useState(load)
   const save = (n) => { setR(n); try { localStorage.setItem(KEY, JSON.stringify(n)) } catch { /* lleno */ } }
   const toggle = (d) => save({ ...r, days: r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d] })
-  const plan = weekdayRoutines(templates, programs)
+  const plan = { ...weekdayRoutines(templates, programs), queue: queueEntries(templates, programs, history) }
   const routineDays = DAYS.filter(([, , n]) => plan.fixed[n].length).map(([k]) => k)
   const sameDays = routineDays.length && routineDays.length === r.days.length && routineDays.every((d) => r.days.includes(d))
   const ordered = DAYS.map(([k]) => k).filter((k) => r.days.includes(k))
@@ -86,7 +93,7 @@ export default function Reminders({ open = false }) {
       <div className="chips">
         {DAYS.map(([k, l]) => <button key={k} className={'chip' + (r.days.includes(k) ? ' on' : '')} onClick={() => toggle(k)}>{l}</button>)}
       </div>
-      {routineDays.length > 0 && !sameDays && <button className="link small" onClick={() => save({ ...r, days: routineDays })}><Icon n="calendar" /> Usar los días de mis rutinas</button>}
+      {!plan.queue.length && routineDays.length > 0 && !sameDays && <button className="link small" onClick={() => save({ ...r, days: routineDays })}><Icon n="calendar" /> Usar los días de mis rutinas</button>}
       <label>Hora<input type="time" value={r.time} onChange={(e) => save({ ...r, time: e.target.value || '19:00' })} /></label>
       {ordered.length > 0 && (
         <ul className="rem-list small">
@@ -99,27 +106,38 @@ export default function Reminders({ open = false }) {
   )
 }
 
-// #/hoy: abre la preparación de lo que toca hoy (o Inicio si no hay nada)
-export function GoToday() {
-  const { templates, programs, history, weekPlans, active } = useStore()
+// Lo que puede tocar hoy: la siguiente de cada programa o rutina activos; si no hay, lo de «Tu semana» o el programa en bucle
+function todayOptions({ templates, programs, history, weekPlans }) {
+  const real = history.filter((h) => h.source !== 'rapido')
+  const q = queueEntries(templates, programs, real)
+  if (q.length) return q.map((e) => e.next)
   const moves = weekPlans.find((w) => w.week === weekKey())?.moves || {}
-  const r = todayRoutine(templates, programs, history, moves)
-  const id = r?.t.id
+  const t = todayRoutine(templates, programs, history, moves)?.t
+  return t ? [t] : []
+}
+
+// #/hoy: abre la preparación de lo que toca hoy; si hay varias opciones (cola), Inicio para elegir
+export function GoToday() {
+  const st = useStore()
+  const { active } = st
+  const opts = todayOptions(st)
+  const id = opts.length === 1 ? opts[0].id : null
   // replace: que «atrás» no vuelva a #/hoy. Con una sesión en marcha, se sigue con ella.
   useEffect(() => { location.replace(active ? '#/sesion' : id ? `#/preparar/${encodeURIComponent(id)}` : '#/inicio') }, [id, active])
   return <div className="empty-page muted">Buscando lo que toca hoy…</div>
 }
 
-// Descarga en segundo plano las fotos de la rutina de hoy, para tenerlas aunque en el gimnasio no haya cobertura
+// Descarga en segundo plano las fotos de lo que puede tocar hoy, para tenerlas aunque en el gimnasio no haya cobertura
 export function PrefetchToday() {
-  const { templates, programs, history, weekPlans, exMap, machines, online } = useStore()
-  const moves = weekPlans.find((w) => w.week === weekKey())?.moves || {}
-  const t = todayRoutine(templates, programs, history, moves)?.t
+  const st = useStore()
+  const { exMap, machines, online } = st
+  const ts = todayOptions(st)
+  const ids = ts.map((t) => t.id).join(',')
   const ready = Object.keys(exMap).length > 0
   useEffect(() => {
-    if (!t || !ready || !online) return
-    const id = setTimeout(() => prefetchRoutine(t, exMap, machines), 3000) // sin estorbar la carga
+    if (!ts.length || !ready || !online) return
+    const id = setTimeout(() => ts.forEach((t) => prefetchRoutine(t, exMap, machines)), 3000) // sin estorbar la carga
     return () => clearTimeout(id)
-  }, [t?.id, ready, online]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ids, ready, online]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }

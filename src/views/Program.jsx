@@ -6,8 +6,8 @@ import { Modal } from '../components/ui'
 import { blockMinutes, toBlocks } from '../blocks'
 import { estMinutes } from '../pace'
 import { WD_SHORT, WEEKDAYS, programDays, programToday, weekdayFromName } from '../programs'
-import { CYCLE_MODES, DEFAULT_CYCLE, cycleInfo, cycleLabel, raiseBase, stepFor } from '../cycle'
-import { weekKey } from '../week'
+import { initRota, queueDays, queueEntries, skipRota } from '../queue'
+import { CYCLE_MODES, DEFAULT_CYCLE, cycleInfo, cycleLabel, programRound, raiseBase, stepFor, ymdToday } from '../cycle'
 
 export const tplMinutes = (t, exMap, pace) => Math.round(pace ? estMinutes(toBlocks(t.items), exMap, pace) : toBlocks(t.items).reduce((a, b) => a + blockMinutes(b, exMap), 0))
 
@@ -88,6 +88,10 @@ function ProgramView({ p }) {
   const [notes, setNotes] = useState(p.notes || '')
   const [adding, setAdding] = useState(false)
   const today = programToday(days, history)
+  // programa activo: su siguiente rutina en la vuelta (queue.js); la de días fijos queda para «Tu semana»
+  const real = history.filter((h) => h.source !== 'rapido')
+  const qe = p.active ? queueEntries(templates, [p], real)[0] : null
+  const setActive = (on) => { const qd = queueDays(templates, p.id); saveProgram({ id: p.id, active: on, ...(on && !p.rota ? { rota: initRota(qd, real) } : {}) }) }
 
   // Guarda el orden 1..n tras cualquier cambio
   const renumber = (list) => list.forEach((t, i) => { if (t.program_day !== i + 1) saveTemplate({ id: t.id, program_day: i + 1 }) })
@@ -118,11 +122,22 @@ function ProgramView({ p }) {
       <div className="card">
         <label>Programa<input className="prog-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveMeta} /></label>
         <label>Notas<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveMeta} placeholder="Objetivo, cómo progresar, de dónde sale…" /></label>
+        <label className="check"><input type="checkbox" checked={!!p.active} onChange={(e) => setActive(e.target.checked)} /> Activo: Inicio te enseña su siguiente rutina</label>
       </div>
 
       <CycleCard p={p} days={days} />
 
-      {today && (
+      {qe && (
+        <div className="card today-card">
+          <div className="grow">
+            <div className="muted small"><Icon n="layers" /> Siguiente · vuelta {qe.rota.round} · día {qe.pos} de {qe.days.length}</div>
+            <b>{qe.next.name}</b>
+            {qe.canSkip && <div><button className="link small" onClick={() => saveProgram({ id: p.id, rota: skipRota(qe.rota, qe.days) })}><Icon n="redo" /> Saltar, pasa al final</button></div>}
+          </div>
+          <button className="btn primary" onClick={() => start(qe.next)}><Icon n="play" /> Preparar</button>
+        </div>
+      )}
+      {!qe && today && (
         <div className="card today-card">
           <div className="grow">
             <div className="muted small"><Icon n="calendar" /> {today.mode === 'descanso' ? `Hoy (${WEEKDAYS[new Date().getDay() || 7].toLowerCase()}) no hay nada asignado · Próximo, el ${WEEKDAYS[today.day.weekday].toLowerCase()}` : today.done ? 'Hoy ya has entrenado' : 'Hoy toca'}</div>
@@ -160,7 +175,7 @@ function ProgramView({ p }) {
         <button className="btn grow" onClick={newDay}><Icon n="plus" /> Nuevo día</button>
         {loose.length > 0 && <button className="btn grow" onClick={() => setAdding(true)}><Icon n="routines" /> Añadir rutina existente</button>}
       </div>
-      <p className="muted small">Si asignas días de la semana, Inicio te dirá qué rutina toca cada día. Si no, te propondrá la siguiente a la última que hiciste.</p>
+      <p className="muted small">Márcalo como activo y Inicio te propondrá la siguiente rutina sin hacer de esta vuelta. Los días de la semana solo cuentan en «Tu semana» (se activa en Ajustes).</p>
 
       <div className="row gap wrap prog-foot">
         <button className="btn grow" onClick={duplicate}><Icon n="copy" /> Duplicar programa</button>
@@ -183,41 +198,42 @@ function ProgramView({ p }) {
   )
 }
 
-// ---------- Semanas y progresión del programa ----------
+// ---------- Vueltas y progresión del programa ----------
 const kgTxt = (w) => String(w).replace('.', ',')
-const nextMonday = () => { const d = new Date(); d.setDate(d.getDate() + 7); return weekKey(d) }
 
 function CycleCard({ p, days }) {
-  const { saveProgram, saveTemplate, history, exMap } = useStore()
+  const { saveProgram, saveTemplate, exMap } = useStore()
   const info = cycleInfo(p)
+  const round = programRound(p)
   const [edit, setEdit] = useState(null) // borrador de la configuración
   const [raise, setRaise] = useState(true)
-  const open = () => setEdit({ ...DEFAULT_CYCLE, ...(p.cycle || {}), start: p.cycle?.start || weekKey() })
-  const save = () => { saveProgram({ ...p, cycle: { weeks: +edit.weeks, start: edit.start, mode: edit.mode, step: +edit.step, repStep: +edit.repStep, deload: !!edit.deload } }); setEdit(null) }
-  const remove = () => { if (confirm('¿Quitar las semanas? Las rutinas se quedan como están.')) { saveProgram({ ...p, cycle: null }); setEdit(null) } }
+  const open = () => setEdit({ ...DEFAULT_CYCLE, ...(p.cycle || {}), when: p.cycle?.startRound > round ? 'next' : 'now' })
+  const save = () => {
+    // un ciclo ya empezado mantiene su vuelta de inicio salvo que se cambie
+    const startRound = edit.when === 'next' ? round + 1 : p.cycle?.startRound && p.cycle.startRound <= round ? p.cycle.startRound : round
+    saveProgram({ ...p, cycle: { weeks: +edit.weeks, startRound, start: p.cycle?.start || ymdToday(), mode: edit.mode, step: +edit.step, repStep: +edit.repStep, deload: !!edit.deload } })
+    setEdit(null)
+  }
+  const remove = () => { if (confirm('¿Quitar las vueltas? Las rutinas se quedan como están.')) { saveProgram({ ...p, cycle: null }); setEdit(null) } }
   const restart = () => {
     if (raise && info.mode === 'peso') for (const t of days) saveTemplate({ id: t.id, items: raiseBase(t.items, exMap, info.step) })
-    saveProgram({ ...p, cycle: { ...p.cycle, start: weekKey() } })
+    saveProgram({ ...p, cycle: { ...p.cycle, startRound: round, start: ymdToday() } })
   }
-  // semanas con algo hecho (de las rutinas del programa)
-  const ids = new Set(days.map((d) => d.id))
-  const doneWeeks = new Set(info ? history.filter((h) => ids.has(h.template_id) && h.finished_at).map((h) => {
-    const w = Math.floor(Math.round((new Date(weekKey(new Date(h.started_at))) - new Date(info.start)) / 864e5) / 7) + 1
-    return w
-  }) : [])
 
   if (edit) return (
     <div className="card col gap cycle-form">
-      <div className="lbl"><Icon n="calendar" /> Semanas y progresión</div>
+      <div className="lbl"><Icon n="refresh" /> Vueltas y progresión</div>
+      <p className="muted small">Una vuelta es hacer todos los días del programa, sin importar en cuántos días de calendario.</p>
       <div className="row gap wrap">
-        <label className="grow">Semanas
+        <label className="grow">Vueltas
           <select value={edit.weeks} onChange={(e) => setEdit({ ...edit, weeks: +e.target.value })}>
-            {[3, 4, 5, 6, 7, 8, 10, 12].map((n) => <option key={n} value={n}>{n} semanas</option>)}
+            {[3, 4, 5, 6, 7, 8, 10, 12].map((n) => <option key={n} value={n}>{n} vueltas</option>)}
           </select>
         </label>
         <label className="grow">Empieza
-          <select value={edit.start} onChange={(e) => setEdit({ ...edit, start: e.target.value })}>
-            {[...new Set([p.cycle?.start, weekKey(), nextMonday()].filter(Boolean))].map((d) => <option key={d} value={d}>{d === weekKey() ? 'Esta semana' : d === nextMonday() ? 'La semana que viene' : `Semana del ${d.split('-').reverse().slice(0, 2).join('/')}`}</option>)}
+          <select value={edit.when} onChange={(e) => setEdit({ ...edit, when: e.target.value })}>
+            <option value="now">{p.cycle && !info?.upcoming ? 'Como estaba' : 'En esta vuelta'}</option>
+            <option value="next">En la próxima vuelta</option>
           </select>
         </label>
       </div>
@@ -227,23 +243,23 @@ function CycleCard({ p, days }) {
         </select>
       </label>
       {edit.mode === 'peso' && (
-        <label>Cuánto sube cada semana
+        <label>Cuánto sube cada vuelta
           <select value={edit.step} onChange={(e) => setEdit({ ...edit, step: +e.target.value })}>
             {[1, 2.5, 5].map((n) => <option key={n} value={n}>+{kgTxt(n)} kg (mancuernas: +{stepFor({ equipment: ['mancuernas'] }, n)} kg)</option>)}
           </select>
         </label>
       )}
       {edit.mode === 'reps' && (
-        <label>Cuánto sube cada semana
+        <label>Cuánto sube cada vuelta
           <select value={edit.repStep} onChange={(e) => setEdit({ ...edit, repStep: +e.target.value })}>
             {[1, 2].map((n) => <option key={n} value={n}>+{n} rep{n > 1 ? 's' : ''} por serie (+5 s en los de tiempo)</option>)}
           </select>
         </label>
       )}
-      <p className="muted small">{edit.mode === 'peso' ? 'La semana 1 usa el peso de cada rutina; los ejercicios sin peso toman como base lo que hagas la primera vez.' : edit.mode === 'reps' ? 'La semana 1 usa las repeticiones de cada rutina.' : 'Sin cambios programados: cada día se propone el peso según lo que hiciste.'}</p>
-      <label className="check"><input type="checkbox" checked={!!edit.deload} onChange={(e) => setEdit({ ...edit, deload: e.target.checked })} /> La última semana, de descarga (mitad de series y 80 % del peso)</label>
+      <p className="muted small">{edit.mode === 'peso' ? 'La vuelta 1 usa el peso de cada rutina; los ejercicios sin peso toman como base lo que hagas la primera vez.' : edit.mode === 'reps' ? 'La vuelta 1 usa las repeticiones de cada rutina.' : 'Sin cambios programados: cada día se propone el peso según lo que hiciste.'}</p>
+      <label className="check"><input type="checkbox" checked={!!edit.deload} onChange={(e) => setEdit({ ...edit, deload: e.target.checked })} /> La última vuelta, de descarga (mitad de series y 80 % del peso)</label>
       <div className="row gap wrap">
-        {p.cycle && <button className="btn danger" onClick={remove}>Quitar semanas</button>}
+        {p.cycle && <button className="btn danger" onClick={remove}>Quitar vueltas</button>}
         <button className="btn grow" onClick={() => setEdit(null)}>Cancelar</button>
         <button className="btn primary grow" onClick={save}>Guardar</button>
       </div>
@@ -252,8 +268,8 @@ function CycleCard({ p, days }) {
 
   if (!info) return (
     <div className="card row gap cycle-empty">
-      <div className="grow"><b>Organizar por semanas</b><div className="muted small">Un ciclo de 4 a 8 semanas con más peso o repeticiones cada semana y descarga al final.</div></div>
-      <button className="btn" onClick={open}><Icon n="calendar" /> Configurar</button>
+      <div className="grow"><b>Organizar por vueltas</b><div className="muted small">Un ciclo de 4 a 8 vueltas al programa con más peso o repeticiones en cada vuelta y descarga al final.</div></div>
+      <button className="btn" onClick={open}><Icon n="refresh" /> Configurar</button>
     </div>
   )
 
@@ -266,17 +282,17 @@ function CycleCard({ p, days }) {
       </div>
       <div className="cycle-weeks" role="list">
         {Array.from({ length: n }, (_, i) => i + 1).map((w) => (
-          <span key={w} role="listitem" className={'cw' + (w === info.week ? ' now' : '') + (w < info.week ? ' past' : '') + (doneWeeks.has(w) ? ' done' : '') + (info.deload && w === n ? ' dl' : '')}
-            title={info.deload && w === n ? 'Descarga' : `Semana ${w}`}>{info.deload && w === n ? 'D' : w}</span>
+          <span key={w} role="listitem" className={'cw' + (w === info.week ? ' now' : '') + (w < info.week ? ' past done' : '') + (info.deload && w === n ? ' dl' : '')}
+            title={info.deload && w === n ? 'Descarga' : `Vuelta ${w}`}>{info.deload && w === n ? 'D' : w}</span>
         ))}
       </div>
       <div className="muted small">
-        {CYCLE_MODES[info.mode]?.label}{info.mode === 'peso' ? ` · +${kgTxt(info.step)} kg` : info.mode === 'reps' ? ` · +${info.repStep} rep${info.repStep > 1 ? 's' : ''}` : ''}{info.deload ? ' · descarga la última semana' : ''}
+        {CYCLE_MODES[info.mode]?.label}{info.mode === 'peso' ? ` · +${kgTxt(info.step)} kg` : info.mode === 'reps' ? ` · +${info.repStep} rep${info.repStep > 1 ? 's' : ''}` : ''}{info.deload ? ' · descarga la última vuelta' : ''}
       </div>
       {info.ended && (
         <div className="col gap">
           {info.mode === 'peso' && <label className="check"><input type="checkbox" checked={raise} onChange={(e) => setRaise(e.target.checked)} /> Subir la base: +{kgTxt(info.step * 2)} kg ({stepFor({ equipment: ['mancuernas'] }, info.step) * 2} en mancuernas) en las rutinas</label>}
-          <button className="btn primary" onClick={restart}><Icon n="refresh" /> Empezar otro ciclo esta semana</button>
+          <button className="btn primary" onClick={restart}><Icon n="refresh" /> Empezar otro ciclo ahora</button>
         </div>
       )}
     </div>
