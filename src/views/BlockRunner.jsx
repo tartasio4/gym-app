@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import ZoneTag from '../components/ZoneTag'
 import { FIELD_LABEL, METRICS, fmtTime } from '../data'
 import { BLOCK_TYPES, blockLabel, blockSummary } from '../blocks'
-import { Countdown, beep, keepAwake, tick, unlockAudio } from '../components/timer'
+import { Countdown, beep, keepAwake, tick, unlockAudio, vibrate } from '../components/timer'
 import { Thumb } from '../components/ui'
 
 const isTimed = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
@@ -81,7 +81,7 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
   const timeUp = left === 0
   const beeped = useRef(false)
   useEffect(() => {
-    if (timeUp && !beeped.current) { beeped.current = true; beep(); setTimeout(beep, 700); navigator.vibrate?.([400, 150, 400]); clearRest() }
+    if (timeUp && !beeped.current) { beeped.current = true; beep(); setTimeout(beep, 700); vibrate([400, 150, 400]); clearRest() }
   }, [timeUp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const r = Math.min(...group.map((it) => { const k = it.sets.findIndex((x) => !x.done); return k < 0 ? it.sets.length : k }))
@@ -114,7 +114,7 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
         const res = ft && x.uid === head.uid ? { result: { time: Math.round(elapsed) } } : {}
         return { ...x, ...res, sets, status: 'done' }
       })
-      beep(); navigator.vibrate?.([200, 100, 200])
+      beep(); vibrate([200, 100, 200])
       return
     }
     setsOf((x) => {
@@ -232,7 +232,7 @@ function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onIn
     const changed = key.current && key.current.split(':')[0] !== k.split(':')[0]
     key.current = k
     if (finished) return
-    if (changed) { beep(); navigator.vibrate?.(300) } else if (shown >= 1 && shown <= 3) { tick(); navigator.vibrate?.(60) }
+    if (changed) { beep(); vibrate(300) } else if (shown >= 1 && shown <= 3) { tick(); vibrate(60) }
   }, [start, paused, prep, idx, phase, shown, finished])
   const recorded = useRef(false)
   useEffect(() => {

@@ -23,10 +23,41 @@ function tone(freq, at, dur, vol = 0.3) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
   o.start(t); o.stop(t + dur)
 }
+// Avisos: pitido y vibración, cada uno se puede quitar (gym:alerts)
+const ALERTS_KEY = 'gym:alerts'
+export const alertPrefs = () => { try { return { sound: true, vibrate: true, ...JSON.parse(localStorage.getItem(ALERTS_KEY)) } } catch { return { sound: true, vibrate: true } } }
+export const saveAlertPrefs = (p) => { try { localStorage.setItem(ALERTS_KEY, JSON.stringify(p)) } catch { /* lleno */ } }
+export const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
+
+// Safari de iPhone no tiene navigator.vibrate; desde iOS 18 un interruptor (<input switch>) da un toque
+// háptico al cambiar. Es un apaño: puede que no funcione si no viene de un toque.
+let hapticEl
+function iosHaptic() {
+  const a = document.activeElement
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return // no quitar el teclado mientras escribes
+  if (!hapticEl) {
+    hapticEl = document.createElement('label')
+    hapticEl.setAttribute('aria-hidden', 'true')
+    hapticEl.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1
+    hapticEl.appendChild(i); document.body.appendChild(hapticEl)
+  }
+  hapticEl.click()
+}
+export function vibrate(pattern) {
+  if (!alertPrefs().vibrate) return
+  try {
+    if (canVibrate()) { navigator.vibrate(pattern); return }
+    const n = Array.isArray(pattern) ? Math.ceil(pattern.length / 2) : 1
+    for (let k = 0; k < n; k++) setTimeout(iosHaptic, k * 220)
+  } catch { /* sin vibración */ }
+}
+
 // Pitido corto (cuenta 3-2-1)
-export function tick() { try { if (!audioCtx) unlockAudio(); tone(660, 0, 0.12) } catch { /* sin audio */ } }
+export function tick() { if (!alertPrefs().sound) return; try { if (!audioCtx) unlockAudio(); tone(660, 0, 0.12) } catch { /* sin audio */ } }
 // Pitido de final
 export function beep() {
+  if (!alertPrefs().sound) return
   try {
     if (!audioCtx) unlockAudio()
     audioCtx?.resume?.()
@@ -52,11 +83,11 @@ export function Countdown({ secs, title, sub, onFinish, onCancel }) {
     const key = (lead ? 'l' : 'w') + shown
     if (over || last.current === key) return
     last.current = key
-    if (shown >= 1 && shown <= 3) { tick(); navigator.vibrate?.(60) }
+    if (shown >= 1 && shown <= 3) { tick(); vibrate(60) }
   }, [shown, lead, over])
   useEffect(() => {
     if (!over) return
-    beep(); navigator.vibrate?.([400, 150, 400])
+    beep(); vibrate([400, 150, 400])
     const t = setTimeout(() => onFinish(total), 1200)
     return () => clearTimeout(t)
   }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -105,4 +136,17 @@ export function useWakeLock() {
       wakeLock?.release?.(); wakeLock = null
     }
   }, [])
+}
+
+// Interruptores de pitido y vibración (Ajustes y «Ajustar la sesión»)
+export function AlertToggles() {
+  const [p, setP] = useState(alertPrefs)
+  const set = (k) => { const n = { ...p, [k]: !p[k] }; setP(n); saveAlertPrefs(n); if (n[k]) { if (k === 'sound') { unlockAudio(); beep() } else vibrate([200, 100, 200]) } }
+  return (
+    <div className="alert-toggles">
+      <label className="check"><input type="checkbox" checked={p.sound} onChange={() => set('sound')} /> <Icon n="volume" /> Pitido</label>
+      <label className="check"><input type="checkbox" checked={p.vibrate} onChange={() => set('vibrate')} /> <Icon n="mobile" /> Vibración</label>
+      {!canVibrate() && p.vibrate && <p className="muted small">En iPhone, Safari no deja vibrar a las webs: con iOS 18 o posterior se intenta un toque suave, pero puede que no lo notes con el móvil bloqueado o en el bolsillo.</p>}
+    </div>
+  )
 }

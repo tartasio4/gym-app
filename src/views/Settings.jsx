@@ -2,6 +2,7 @@ import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
 import Reminders from './Reminders'
+import { AlertToggles } from '../components/timer'
 import { useEffect, useState } from 'react'
 import { cachedCount, canCache, prefetch, routineImages } from '../offline'
 
@@ -25,6 +26,10 @@ export default function Settings() {
 
       <h2>Avisos</h2>
       <Reminders open />
+      <div className="card col gap set-alerts">
+        <b>Al acabar el descanso</b>
+        <AlertToggles />
+      </div>
 
       <h2>Accesos directos</h2>
       <Shortcuts />

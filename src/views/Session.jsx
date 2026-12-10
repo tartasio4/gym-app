@@ -12,7 +12,7 @@ import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
 import { remainingMinutes } from '../pace'
-import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
+import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
 
 const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 
@@ -38,7 +38,7 @@ export default function Session() {
   useEffect(() => {
     if (rest && now >= rest.end && beeped.current !== rest.end) {
       beeped.current = rest.end
-      beep(); navigator.vibrate?.([200, 100, 200])
+      beep(); vibrate([200, 100, 200])
       setTimeout(() => setRest((r) => (r && r.end === beeped.current ? null : r)), 3000)
     }
   }, [now, rest])
@@ -101,10 +101,47 @@ export default function Session() {
     setSummary(finishSession())
   }
 
+  // Lo que viene después del descanso, para ir preparando la máquina
+  const nextUp = (() => {
+    if (!rest || !current) return null
+    const ex = exMap[current.exercise_id]
+    if (!ex) return null
+    if (current.circuit && group?.length) {
+      // mismo cálculo que BlockRunner: ronda actual y primer ejercicio sin hacer en ella
+      const b = sessionBlock(current)
+      const r = Math.min(...group.map((i) => { const k = i.sets.findIndex((x) => !x.done); return k < 0 ? i.sets.length : k }))
+      const it = group[Math.max(0, group.findIndex((i) => i.sets[r] && !i.sets[r].done))]
+      const nex = exMap[it.exercise_id] || ex
+      const timedC = nex.metric === 'tiempo' || nex.metric === 'cardio'
+      const w = +it.sets[r]?.w || +it.target.weight || 0
+      const started = group.some((i) => i.sets.some((x) => x.done))
+      return {
+        ex: nex, block: !started, w,
+        title: nex.name,
+        line: [started ? `Ronda ${r + 1} de ${group[0].sets.length}` : (b ? blockLabel(b) : 'Circuito'), `${it.target.reps}${timedC ? ' s' : ' reps'}`, w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
+      }
+    }
+    const k = current.sets.findIndex((x) => !x.done)
+    const started = current.sets.some((x) => x.done)
+    const set = current.sets[k < 0 ? 0 : k] || {}
+    const timed = ex.metric === 'tiempo' || ex.metric === 'cardio'
+    const w = +set.w || +current.target.weight || 0
+    const amount = `${set.r || set.t || current.target.reps}${timed ? ' s' : ' reps'}`
+    const vals = loc ? Object.entries(st.getSetting(ex.id, loc.id)).filter(([, v]) => String(v ?? '').trim()) : []
+    const warm = !started && warmOn.has(items.indexOf(current)) && !(current.warmDone || []).some(Boolean) && w > 0 && canWarmup(ex)
+    return {
+      ex, same: started, w,
+      title: started ? `Serie ${k + 1} de ${current.sets.length}` : ex.name,
+      line: [started ? ex.name : `${current.sets.length} × ${amount}`, started ? amount : '', w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
+      settings: vals.map(([f, v]) => `${f}: ${v}`).join(' · '),
+      warm,
+    }
+  })()
+
   const modalItem = modal && items.find((i) => i.uid === modal.uid)
   const left = Math.round(remainingMinutes(items, exMap, pace))
   return (
-    <div className={'session' + (rest ? ' resting' : '')}>
+    <div className={'session' + (rest ? ' resting' + (nextUp && !typing ? ' with-next' : '') : '')}>
       <header className="sbar">
         <button className="icon" onClick={() => go('inicio')} aria-label="Salir"><Icon n="back" /></button>
         <MiniRing done={doneN} total={totalN} />
@@ -190,7 +227,7 @@ export default function Session() {
       </div>
       </details>
 
-      {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} />}
+      {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} />}
 
       {modal?.type === 'info' && modalItem && (
         <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}><ExerciseInfo ex={exMap[modalItem.exercise_id]} /></Modal>
@@ -394,6 +431,8 @@ function AdjustModal({ items, exMap, pace, onClose, onApply }) {
         <button className="btn" onClick={() => onApply((its) => its.map((i) => (i.status === 'pending' && i.sets.filter((s) => !s.done).length > 1 && i.sets.length > 1 ? { ...i, sets: i.sets.slice(0, -1) } : i)))}>Quitar 1 serie a cada ejercicio pendiente</button>
         <button className="btn" onClick={() => onApply((its) => its.map((i) => (i.status === 'pending' ? { ...i, target: { ...i.target, rest: Math.round((i.target.rest || 0) * 0.6) } } : i)))}>Acortar descansos un 40%</button>
       </div>
+      <div className="lbl adj-alerts">Aviso al acabar el descanso</div>
+      <AlertToggles />
     </Modal>
   )
 }
@@ -433,15 +472,29 @@ function SubPicker({ item, ex, all, loc, exclude, onPick, onClose }) {
   )
 }
 
-function RestBar({ rest, now, setRest }) {
+function RestBar({ rest, now, setRest, next, loc }) {
   const left = Math.max(0, (rest.end - now) / 1000)
   return (
-    <div className={'restbar' + (left <= 0 ? ' over' : '')}>
+    <div className={'restbar' + (left <= 0 ? ' over' : '') + (next ? ' has-next' : '')}>
       <div className="restfill" style={{ width: (100 * left) / rest.total + '%' }} />
-      <span>Descanso</span>
-      <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
-      <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}>+15s</button>
-      <button className="chip" onClick={() => setRest(null)}>Saltar</button>
+      <div className="rest-row">
+        <span>Descanso</span>
+        <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
+        <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}>+15s</button>
+        <button className="chip" onClick={() => setRest(null)}>Saltar</button>
+      </div>
+      {next && (
+        <div className="rest-next">
+          <Thumb ex={next.ex} />
+          <div className="grow">
+            <div className="rest-next-h">{next.same ? 'Ahora' : 'Siguiente'}: <b>{next.title}</b></div>
+            <div className="small">{next.line}{!next.same && !next.block && <ZoneTag ex={next.ex} loc={loc} />}</div>
+            {!next.same && next.settings && <div className="small muted"><Icon n="settings" /> {next.settings}</div>}
+            {next.warm && <div className="small muted"><Icon n="fire" /> Empieza con las series de aproximación</div>}
+          </div>
+          {!next.block && next.w > 0 && usesPlates(next.ex) && <PlateButton weight={next.w} loc={loc} label="Discos" />}
+        </div>
+      )}
     </div>
   )
 }
