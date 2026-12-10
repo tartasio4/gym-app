@@ -282,7 +282,7 @@ Diseña la sesión de hoy.`
   const anthropic = new Anthropic({ apiKey })
   let msg
   try {
-    msg = await anthropic.beta.messages.create({
+    msg = await anthropic.beta.messages.stream({
       model: MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
@@ -290,7 +290,7 @@ Diseña la sesión de hoy.`
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
       system: SYSTEM,
       messages: [{ role: 'user', content: userMsg }],
-    })
+    } as any).finalMessage()
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'La IA está saturada, inténtalo en un momento.' }, 503)
     if (e instanceof Anthropic.AuthenticationError) { console.error('Clave de Anthropic no válida'); return json({ error: 'La IA no está configurada correctamente.' }, 500) }
@@ -331,7 +331,7 @@ type Ask = (kind: string, system: string, content: unknown[], schema: unknown, e
 async function callClaude(anthropic: Anthropic, admin: any, userId: string, kind: string, system: string, content: unknown[], schema: unknown, effort: string, maxTokens: number) {
   let msg
   try {
-    msg = await anthropic.beta.messages.create({
+    msg = await anthropic.beta.messages.stream({
       model: MODEL,
       max_tokens: maxTokens,
       betas: ['server-side-fallback-2026-07-01'],
@@ -339,7 +339,7 @@ async function callClaude(anthropic: Anthropic, admin: any, userId: string, kind
       output_config: { effort, format: { type: 'json_schema', schema } },
       system,
       messages: [{ role: 'user', content }],
-    } as any)
+    } as any).finalMessage()
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'La IA está saturada, inténtalo en un momento.' }, 503)
     if (e instanceof Anthropic.AuthenticationError) { console.error('Clave de Anthropic no válida'); return json({ error: 'La IA no está configurada correctamente.' }, 500) }
