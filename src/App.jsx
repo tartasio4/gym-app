@@ -1,3 +1,4 @@
+import { GoToday } from './views/Reminders'
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { go } from './nav'
@@ -55,6 +56,7 @@ export default function App() {
   else if (view === 'plano') page = <GymPlan param={param} />
   else if (view === 'preparar') page = <Prepare param={param} />
   else if (view === 'programa') page = <Program param={param} />
+  else if (view === 'hoy') page = <GoToday />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
 

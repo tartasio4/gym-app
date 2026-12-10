@@ -238,7 +238,7 @@ function PrepareView({ tpl }) {
         )}
       </div>
 
-      <BagCheck key={`${tpl.id}:${locId}`} k={`${tpl.id}:${locId}`} items={bag} title={tpl.name} onEdit={loc ? () => go('lugares', loc.id) : null} />
+      <BagCheck key={`${tpl.id}:${locId}`} k={`${tpl.id}:${locId}`} items={bag} title={tpl.name} link={`${location.origin}${location.pathname}#/preparar/${tpl.id}`} onEdit={loc ? () => go('lugares', loc.id) : null} />
 
       {limits.length > 0 && (
         <div className="card col gap prep-time">

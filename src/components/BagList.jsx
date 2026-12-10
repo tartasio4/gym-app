@@ -33,7 +33,7 @@ const KEY = 'gym:bagChecked'
 const loadChecked = (k) => { try { const v = JSON.parse(localStorage.getItem(KEY)); return v?.day === today() && v.k === k ? v.items : [] } catch { return [] } }
 
 // Calendario: aviso único con la lista, a la hora indicada de hoy (o mañana si ya ha pasado)
-function bagIcs(items, time, title) {
+function bagIcs(items, time, title, link) {
   const pad = (n) => String(n).padStart(2, '0')
   const [hh, mm] = time.split(':').map(Number)
   const d = new Date(); d.setHours(hh, mm, 0, 0)
@@ -44,13 +44,13 @@ function bagIcs(items, time, title) {
   return [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Gym App//ES', 'BEGIN:VEVENT', `UID:gym-bag-${Date.now()}@local`,
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART:${stamp(d)}`, `DTEND:${stamp(end)}`,
-    `SUMMARY:${esc('Coge la bolsa del gimnasio' + (title ? ` (${title})` : ''))}`, `DESCRIPTION:${esc(items.map((x) => '- ' + x).join('\n'))}`,
+    `SUMMARY:${esc('Coge la bolsa del gimnasio' + (title ? ` (${title})` : ''))}`, `DESCRIPTION:${esc(items.map((x) => '- ' + x).join('\n') + (link ? `\n\nPreparar la sesión: ${link}` : ''))}`, ...(link ? [`URL:${link}`] : []),
     'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Qué llevar al gimnasio', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n')
 }
 
 // Preparación: casillas, compartir y aviso
-export function BagCheck({ items, k, title, onEdit }) {
+export function BagCheck({ items, k, title, link, onEdit }) {
   const [checked, setChecked] = useState(() => loadChecked(k))
   const [time, setTime] = useState(() => { const d = new Date(Date.now() + 30 * 60000); return `${String(d.getHours()).padStart(2, '0')}:${String(Math.floor(d.getMinutes() / 5) * 5).padStart(2, '0')}` })
   const [msg, setMsg] = useState('')
@@ -70,7 +70,7 @@ export function BagCheck({ items, k, title, onEdit }) {
     } catch (e) { if (e?.name !== 'AbortError') setMsg('No se ha podido compartir.') }
   }
   const calendar = () => {
-    const url = URL.createObjectURL(new Blob([bagIcs(items, time, title)], { type: 'text/calendar' }))
+    const url = URL.createObjectURL(new Blob([bagIcs(items, time, title, link)], { type: 'text/calendar' }))
     const a = document.createElement('a'); a.href = url; a.download = 'que-llevar.ics'; document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 5000)
     setRemind(false); setMsg(`Aviso a las ${time} con la lista. Ábrelo para añadirlo a tu calendario.`)

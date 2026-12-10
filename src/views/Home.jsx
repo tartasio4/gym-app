@@ -5,7 +5,7 @@ import { go } from '../nav'
 import { LocationSelect } from '../components/ui'
 import QuickLog from './QuickLog'
 import WeekPlanner from '../components/WeekPlanner'
-import Reminders, { useTodayReminder } from './Reminders'
+import Reminders, { TodayHint, useTodayReminder } from './Reminders'
 import { fmtDate, isAvailable, sessionVolume } from '../data'
 import { WEEKDAYS, programDays, programLastUsed, programToday } from '../programs'
 import { cycleInfo } from '../cycle'
@@ -17,7 +17,7 @@ export default function Home() {
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
   const loc = locations.find((l) => l.id === locId)
   const weekAgo = Date.now() - 7 * 864e5
-  const todayTime = useTodayReminder()
+  const reminder = useTodayReminder()
   const real = history.filter((s) => s.source !== 'rapido') // los registros rápidos no cuentan como sesiones
   const week = real.filter((s) => new Date(s.started_at) > weekAgo)
 
@@ -64,7 +64,7 @@ export default function Home() {
 
       {templates.some((t) => t.items.length) && <WeekPlanner onStart={start} />}
 
-      {todayTime && <div className="card hint"><Icon n="alarm" /> Hoy toca entrenar (a las {todayTime}). ¡Elige una sesión abajo!</div>}
+      <TodayHint reminder={reminder} />
 
       {plans.length > 0 && (
         <>
