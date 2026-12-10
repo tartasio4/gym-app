@@ -1,3 +1,4 @@
+import { prefetchRoutine } from '../offline'
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
@@ -100,11 +101,25 @@ export default function Reminders({ open = false }) {
 
 // #/hoy: abre la preparación de lo que toca hoy (o Inicio si no hay nada)
 export function GoToday() {
-  const { templates, programs, history, weekPlans } = useStore()
+  const { templates, programs, history, weekPlans, active } = useStore()
   const moves = weekPlans.find((w) => w.week === weekKey())?.moves || {}
   const r = todayRoutine(templates, programs, history, moves)
   const id = r?.t.id
-  // replace: que «atrás» no vuelva a #/hoy
-  useEffect(() => { location.replace(id ? `#/preparar/${encodeURIComponent(id)}` : '#/inicio') }, [id])
+  // replace: que «atrás» no vuelva a #/hoy. Con una sesión en marcha, se sigue con ella.
+  useEffect(() => { location.replace(active ? '#/sesion' : id ? `#/preparar/${encodeURIComponent(id)}` : '#/inicio') }, [id, active])
   return <div className="empty-page muted">Buscando lo que toca hoy…</div>
+}
+
+// Descarga en segundo plano las fotos de la rutina de hoy, para tenerlas aunque en el gimnasio no haya cobertura
+export function PrefetchToday() {
+  const { templates, programs, history, weekPlans, exMap, machines, online } = useStore()
+  const moves = weekPlans.find((w) => w.week === weekKey())?.moves || {}
+  const t = todayRoutine(templates, programs, history, moves)?.t
+  const ready = Object.keys(exMap).length > 0
+  useEffect(() => {
+    if (!t || !ready || !online) return
+    const id = setTimeout(() => prefetchRoutine(t, exMap, machines), 3000) // sin estorbar la carga
+    return () => clearTimeout(id)
+  }, [t?.id, ready, online]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
 }

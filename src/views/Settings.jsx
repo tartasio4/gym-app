@@ -2,6 +2,8 @@ import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
 import Reminders from './Reminders'
+import { useEffect, useState } from 'react'
+import { cachedCount, canCache, prefetch, routineImages } from '../offline'
 
 // Ajustes: cuenta (y «Salir»), recordatorios y atajos que no hace falta tener en Inicio
 export default function Settings() {
@@ -24,6 +26,12 @@ export default function Settings() {
       <h2>Avisos</h2>
       <Reminders open />
 
+      <h2>Accesos directos</h2>
+      <Shortcuts />
+
+      <h2>Sin conexión</h2>
+      <OfflineCard />
+
       <h2>Más</h2>
       <div className="list">
         <button className="item" onClick={() => go('lugares')}><Icon n="places" /><div className="grow"><b>Lugares y material</b><div className="muted small">Gimnasios, material, plano, discos y qué llevar</div></div><Icon n="next" /></button>
@@ -31,6 +39,55 @@ export default function Settings() {
         <button className="item" onClick={() => go('biblioteca')}><Icon n="book" /><div className="grow"><b>Biblioteca de sesiones</b><div className="muted small">Programas y sesiones listas para usar</div></div><Icon n="next" /></button>
         <button className="item" onClick={() => go('historial')}><Icon n="chart" /><div className="grow"><b>Estadísticas e historial</b><div className="muted small">Sesiones, calendario, progreso y récords</div></div><Icon n="next" /></button>
       </div>
+    </div>
+  )
+}
+
+const SHORTCUTS = [['hoy', 'play', 'Empezar la de hoy', 'Prepara la rutina que te toca (o sigue la sesión en marcha)'], ['registro', 'bolt', 'Registro rápido', 'Apunta flexiones, burpees… sin abrir una sesión']]
+
+function Shortcuts() {
+  const [copied, setCopied] = useState(null)
+  const url = (h) => `${location.origin}/#/${h}`
+  const copy = async (h) => { try { await navigator.clipboard.writeText(url(h)); setCopied(h); setTimeout(() => setCopied(null), 2000) } catch { prompt('Copia el enlace:', url(h)) } }
+  return (
+    <div className="card col gap set-short">
+      <p className="small">Con la app instalada, mantén pulsado su icono (en Android) o haz clic derecho (en el ordenador) y salen estos dos atajos.</p>
+      {SHORTCUTS.map(([h, ic, name, desc]) => (
+        <div key={h} className="row gap">
+          <span className="set-ico"><Icon n={ic} /></span>
+          <div className="grow"><b>{name}</b><div className="muted small">{desc}</div></div>
+          <button className="btn small" onClick={() => copy(h)}><Icon n={copied === h ? 'check' : 'copy'} /> {copied === h ? 'Copiado' : 'Enlace'}</button>
+        </div>
+      ))}
+      <p className="muted small">En iPhone, Safari no muestra atajos en el icono. Puedes crearlos con la app Atajos (acción «Abrir URL» con el enlace copiado) y ponerlos en la pantalla de inicio o en un widget; se abren en Safari, no en la app instalada.</p>
+    </div>
+  )
+}
+
+// Fotos de los ejercicios guardadas en el móvil (las fichas ya lo están con el catálogo)
+function OfflineCard() {
+  const { templates, exMap, machines, online } = useStore()
+  const urls = [...new Set(templates.flatMap((t) => routineImages(t, exMap, machines)))]
+  const key = urls.join('|')
+  const [have, setHave] = useState(null)
+  const [busy, setBusy] = useState(null) // { done, total }
+  useEffect(() => { let off = false; cachedCount(urls).then((n) => !off && setHave(n)); return () => { off = true } }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!canCache()) return <div className="card small muted">Este navegador no permite guardar fotos para usarlas sin conexión.</div>
+  const run = async () => {
+    setBusy({ done: 0, total: urls.length })
+    await prefetch(urls, (done, total) => setBusy({ done, total }))
+    setHave(await cachedCount(urls)); setBusy(null)
+  }
+  const all = have !== null && have >= urls.length
+  return (
+    <div className="card col gap set-offline">
+      <p className="small">La app abre y guarda las sesiones sin cobertura, y lo sincroniza al volver. Las fichas de los ejercicios ya están en el móvil; las fotos de la rutina de hoy se descargan solas al abrir la app con conexión.</p>
+      {urls.length > 0 && have !== null && (
+        <p className={'small' + (all ? ' ok' : '')}><Icon n={all ? 'check' : 'info'} /> Fotos de tus rutinas guardadas: {have} de {urls.length}.</p>
+      )}
+      {busy ? <p className="small"><Icon n="refresh" /> Descargando… {busy.done} de {busy.total}</p>
+        : !all && urls.length > 0 && <button className="btn small" disabled={!online} onClick={run}><Icon n="down" /> Descargar las fotos de todas mis rutinas</button>}
+      {!online && !all && <p className="muted small">Ahora no hay conexión: podrás descargarlas cuando vuelva.</p>}
     </div>
   )
 }

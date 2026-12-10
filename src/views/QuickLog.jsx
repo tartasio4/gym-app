@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { ExercisePicker } from '../components/ui'
+import { go } from '../nav'
 
 const KEY = 'gym:quickfav'
 const DEFAULT = ['flexiones', 'burpee', 'dominadas']
@@ -15,7 +16,7 @@ const total = (sessions, exId, since) => sessions
 const totalAll = (sessions, exId, since) => sessions.filter((s) => new Date(s.started_at) >= since)
   .reduce((a, s) => a + s.items.filter((i) => i.exercise_id === exId).reduce((b, i) => b + i.sets.filter((x) => x.done).reduce((c, x) => c + (+x.r || +x.t || 0), 0), 0), 0)
 
-export default function QuickLog() {
+export default function QuickLog({ autoFocus }) {
   const { exMap, history, logQuick } = useStore()
   const [favs, setFavs] = useState(load)
   const [sel, setSel] = useState(null)
@@ -47,7 +48,7 @@ export default function QuickLog() {
         <button className="chip" onClick={() => setPick(true)}><Icon n="plus" /> otro</button>
       </div>
       <div className="row gap quick-row">
-        <input type="number" inputMode="numeric" min="1" value={n} placeholder={unit} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(n)} />
+        <input type="number" inputMode="numeric" min="1" autoFocus={autoFocus} value={n} placeholder={unit} onChange={(e) => setN(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add(n)} />
         <button className="btn primary" disabled={!+n} onClick={() => add(n)}>Sumar</button>
       </div>
       <div className="chips">{(timed ? [15, 30, 60] : [5, 10, 20]).map((v) => <button key={v} className="chip" onClick={() => add(v)}>+{v}</button>)}</div>
@@ -61,6 +62,16 @@ export default function QuickLog() {
       {list.length > 3 && favs.includes(cur) && <button className="link small" onClick={() => saveFavs(favs.filter((f) => f !== cur))}>Quitar {ex.name} de la lista</button>}
       {pick && <ExercisePicker title="Ejercicio para el registro rápido" onClose={() => setPick(false)}
         onPick={(e) => { if (!favs.includes(e.id)) saveFavs([...favs, e.id]); setSel(e.id); setPick(false) }} />}
+    </div>
+  )
+}
+
+// Pantalla solo con el registro rápido (#/registro, atajo del icono de la app)
+export function QuickPage() {
+  return (
+    <div className="page">
+      <header className="top"><button className="link" onClick={() => go('inicio')}><Icon n="back" /> Inicio</button></header>
+      <QuickLog autoFocus />
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { GoToday } from './views/Reminders'
+import { GoToday, PrefetchToday } from './views/Reminders'
+import { QuickPage } from './views/QuickLog'
 import { useEffect, useState } from 'react'
 import { useStore } from './store'
 import { go } from './nav'
@@ -58,6 +59,7 @@ export default function App() {
   else if (view === 'preparar') page = <Prepare param={param} />
   else if (view === 'programa') page = <Program param={param} />
   else if (view === 'hoy') page = <GoToday />
+  else if (view === 'registro') page = <QuickPage />
   else if (view === 'ajustes') page = <Settings />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
@@ -70,6 +72,7 @@ export default function App() {
           <span className="pulse" /> Sesión en curso: <b>{active.name}</b> · Continuar <Icon n="next" />
         </button>
       )}
+      <PrefetchToday />
       <main>{page}</main>
       {!inSession && (
         <nav className="tabs">

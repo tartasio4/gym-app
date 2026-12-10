@@ -19,6 +19,7 @@ import { usesPlates } from '../plates'
 import { BagCheck } from '../components/BagList'
 import VariantModal from '../components/VariantModal'
 import { familyOf } from '../variants'
+import OfflineStatus from '../components/OfflineStatus'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -185,6 +186,7 @@ function PrepareView({ tpl }) {
       <p className="muted small prep-pace"><Icon n="stopwatch" /> {pace
         ? <>{paceText(pace)}{Math.abs(formulaMin - minutes) >= 3 ? ` Con la cuenta fija (40 s por serie) saldrían ${formulaMin} min.` : ''}</>
         : 'Cuenta fija de 40 s por serie más los descansos. Cuando termines un par de sesiones, se ajustará a lo que tardas tú.'}</p>
+      <OfflineStatus items={fromBlocks(blocks)} locationId={locId} />
 
       {cyc && (
         <div className={'card col gap prep-cycle' + (cyc.deloadNow ? ' deload' : '')}>

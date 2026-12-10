@@ -19,5 +19,33 @@
    "sizes": "192x192",
    "type": "image/png"
   }
+ ],
+ "shortcuts": [
+  {
+   "name": "Empezar la de hoy",
+   "short_name": "La de hoy",
+   "description": "Prepara la rutina que te toca hoy (o sigue la sesión en marcha)",
+   "url": "/#/hoy",
+   "icons": [
+    {
+     "src": "/sc-today.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  },
+  {
+   "name": "Registro rápido",
+   "short_name": "Registro",
+   "description": "Apunta flexiones, burpees… sin abrir una sesión",
+   "url": "/#/registro",
+   "icons": [
+    {
+     "src": "/sc-quick.png",
+     "sizes": "192x192",
+     "type": "image/png"
+    }
+   ]
+  }
  ]
 }
