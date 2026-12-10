@@ -10,6 +10,8 @@ import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, programDays } from '../programs'
 import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
+import { PlateButton } from '../components/PlateCalc'
+import { usesPlates } from '../plates'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -100,7 +102,7 @@ function PrepareView({ tpl }) {
     return (
       <div className="prep-extra small">
         {lp && <div className="muted"><Icon n="history" /> Última vez ({daysAgo(lp.date)}): {setsText(lp.sets)}</div>}
-        {g && useSugg && g.w !== +it.weight && <div className="prep-sugg"><Icon n="trend" /> Hoy: {kg(g.w)} kg · {g.text.replace(/\d+\.\d+/g, (x) => kg(x))}</div>}
+        {g && useSugg && g.w !== +it.weight && <div className="prep-sugg"><Icon n="trend" /> Hoy: {kg(g.w)} kg{usesPlates(ex) && <PlateButton weight={g.w} loc={loc} />} · {g.text.replace(/\d+\.\d+/g, (x) => kg(x))}</div>}
         {warm && <div className="prep-warm"><Icon n="fire" /> Aproximación: {warm.map((x) => `${kg(x.w)}×${x.r}`).join(' · ')}</div>}
         {missing && (
           <div className="prep-miss">

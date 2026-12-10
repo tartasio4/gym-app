@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
+import { ALL_SIZES, BARS, kgTxt, plateCfg } from '../plates'
 import { go } from '../nav'
 import { EQUIPMENT_GROUPS, isAvailable } from '../data'
 
@@ -14,7 +15,7 @@ const PRESETS = {
 export default function Locations({ param }) {
   const { locations, exercises, machines, saveLocation, deleteLocation } = useStore()
   const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
-  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
       <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
@@ -37,7 +38,7 @@ function Editor({ loc, onSave, onDelete }) {
   const [l, setL] = useState(loc)
   const nMachines = machines.filter((m) => m.location_id === loc.id).length
   // Guarda lo que se haya cambiado aquí antes de ir al plano
-  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes }); go('plano', loc.id) }
+  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null }); go('plano', loc.id) }
   const toggle = (k) => setL({ ...l, equipment: l.equipment.includes(k) ? l.equipment.filter((x) => x !== k) : [...l.equipment, k] })
   const n = exercises.filter((e) => isAvailable(e, l)).length
   return (
@@ -71,11 +72,32 @@ function Editor({ loc, onSave, onDelete }) {
           </div>
         </div>
       ))}
+      {(l.equipment.includes('barra') || l.equipment.includes('smith')) && <PlatesConfig value={l.plates} onChange={(plates) => setL({ ...l, plates })} />}
       <p className="muted small center">Con este material puedes hacer {n} de {exercises.length} ejercicios.</p>
       <div className="row gap sticky-actions">
         {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
         <button className="btn primary grow" disabled={!l.name.trim()} onClick={() => onSave({ ...l, name: l.name.trim() })}>Guardar</button>
       </div>
+    </div>
+  )
+}
+
+// Barra y discos del lugar, para la calculadora de discos
+function PlatesConfig({ value, onChange }) {
+  const cfg = plateCfg({ plates: value })
+  const set = (patch) => onChange({ ...cfg, ...patch })
+  const toggle = (w) => set({ sizes: cfg.sizes.includes(w) ? cfg.sizes.filter((x) => x !== w) : [...cfg.sizes, w].sort((a, b) => b - a) })
+  return (
+    <div className="card plates-cfg">
+      <h3><Icon n="plates" /> Barra y discos</h3>
+      <p className="muted small">Para la calculadora de discos de la sesión.</p>
+      <label>Barra
+        <select value={cfg.bar} onChange={(e) => set({ bar: +e.target.value })}>
+          {BARS.filter((b) => b).map((b) => <option key={b} value={b}>{kgTxt(b)} kg</option>)}
+        </select>
+      </label>
+      <div className="lbl">Discos que hay (kg)</div>
+      <div className="chips">{ALL_SIZES.map((w) => <button key={w} className={'chip' + (cfg.sizes.includes(w) ? ' on' : '')} onClick={() => toggle(w)}>{kgTxt(w)}</button>)}</div>
     </div>
   )
 }

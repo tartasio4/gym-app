@@ -593,3 +593,19 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .warm-add { align-self: flex-start; margin: .2rem 0 .4rem; }
 .warm-check { padding: .35rem .5rem; align-self: flex-start; }
 .prep-warm { color: var(--acc2); }
+
+/* Calculadora de discos */
+.plate-btn { display: inline-flex; align-items: center; gap: .25em; background: none; border: 0; color: var(--acc2); font: inherit; cursor: pointer; padding: .1rem .2rem; }
+.plates-w { display: flex; align-items: center; gap: .5rem; }
+.plates-w label { display: flex; align-items: baseline; gap: .4rem; margin: 0; }
+.plates-w input { font-size: 1.6rem; font-weight: 700; text-align: center; width: 7.5rem; }
+.plates-w .icon { font-size: 1.3rem; }
+.bar-viz { display: flex; align-items: center; height: 120px; padding: 0 .5rem; background: var(--bg3); border-radius: 12px; overflow: hidden; }
+.bar-shaft { width: 40px; height: 10px; background: #8a8f98; border-radius: 3px 0 0 3px; flex: none; }
+.bar-collar { width: 10px; height: 34px; background: #9aa0a8; border-radius: 2px; flex: none; margin-right: 2px; }
+.bar-sleeve { flex: 1; height: 16px; background: #9aa0a8; border-radius: 0 4px 4px 0; min-width: 20px; }
+.plate { display: flex; align-items: center; justify-content: center; border-radius: 3px; margin-right: 2px; flex: none; color: #111; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.plate small { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .6rem; font-weight: 700; }
+.plates-txt { font-size: 1.05rem; margin: 0; }
+.plates .warn { margin: 0; }
+.plates-cfg .chips { margin-top: .3rem; }

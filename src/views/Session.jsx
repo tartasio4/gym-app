@@ -8,6 +8,8 @@ import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlock
 import ExtendSession from '../components/ExtendSession'
 import ZoneTag from '../components/ZoneTag'
 import { byZone } from '../plan'
+import { PlateButton } from '../components/PlateCalc'
+import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
 import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
 
@@ -292,7 +294,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
               {warm.map((x, i) => (
                 <tr key={i} className={warmDone[i] ? 'done' : ''}>
                   <td>A{i + 1}</td>
-                  <td className="warm-w">{String(x.w).replace('.', ',')} kg × {x.r}{x.label ? <span className="muted"> · {x.label}</span> : ''}</td>
+                  <td className="warm-w">{String(x.w).replace('.', ',')} kg × {x.r}{x.label ? <span className="muted"> · {x.label}</span> : ''}{usesPlates(ex) && !x.label && <PlateButton weight={x.w} loc={loc} />}</td>
                   <td className="tickcell"><button className={'tick' + (warmDone[i] ? ' on' : '')} onClick={() => toggleWarm(i)} aria-label="Aproximación hecha"><Icon n="check" /></button></td>
                 </tr>
               ))}
@@ -319,7 +321,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
       )}
 
       <table className="sets">
-        <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{FIELD_LABEL[f]}</th>)}<th /></tr></thead>
+        <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{f === 'w' && usesPlates(ex) ? <PlateButton weight={(item.sets.find((x) => !x.done) || item.sets[item.sets.length - 1])?.w} loc={loc} label={FIELD_LABEL[f]} /> : FIELD_LABEL[f]}</th>)}<th /></tr></thead>
         <tbody>
           {item.sets.map((s, i) => (
             <tr key={i} className={s.done ? 'done' : ''}>

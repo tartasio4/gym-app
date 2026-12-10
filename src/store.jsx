@@ -141,12 +141,13 @@ export function StoreProvider({ children }) {
   // ---- Lugares
   const locRef = useRef(locations)
   locRef.current = locations
-  // El plano se conserva si no se indica
+  // El plano y los discos se conservan si no se indican
   const saveLocation = (loc) => {
     const prev = loc.id ? locRef.current.find((x) => x.id === loc.id) : null
     const row = {
       id: loc.id || crypto.randomUUID(), user_id: userId, name: loc.name ?? prev?.name, equipment: loc.equipment ?? prev?.equipment ?? [],
       notes: loc.notes !== undefined ? loc.notes || null : prev?.notes || null, plan: loc.plan !== undefined ? loc.plan : prev?.plan ?? null,
+      plates: loc.plates !== undefined ? loc.plates : prev?.plates ?? null,
     }
     locRef.current = locRef.current.some((x) => x.id === row.id) ? locRef.current.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...locRef.current, row]
     setLocations(locRef.current)
