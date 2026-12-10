@@ -76,7 +76,8 @@ function PrepareView({ tpl }) {
     const lp = lastPerf(it.exercise_id)
     const g = sugg(it, b)
     const missing = loc && !isAvailable(ex, loc)
-    const alt = missing ? similarExercises(ex, exercises, loc, used, 1)[0] : null
+    const planB = missing ? (it.alts || []).map((id) => exMap[id]).find((e) => e && isAvailable(e, loc) && !used.has(e.id)) : null
+    const alt = missing ? planB || similarExercises(ex, exercises, loc, used, 1)[0] : null
     if (!lp && !g && !missing) return null
     return (
       <div className="prep-extra small">
@@ -86,7 +87,7 @@ function PrepareView({ tpl }) {
           <div className="prep-miss">
             <span className="warn"><Icon n="warn" /> Falta material en {loc.name}: {ex.equipment.filter((k) => !loc.equipment.includes(k)).map((k) => EQUIPMENT[k] || k).join(', ')}</span>
             <div className="row gap wrap">
-              {alt && <button className="btn small primary" onClick={() => swap(alt)}><Icon n="swap" /> Cambiar por {alt.name}</button>}
+              {alt && <button className="btn small primary" onClick={() => swap(alt)}><Icon n="swap" /> {planB ? 'Plan B: ' : 'Cambiar por '}{alt.name}</button>}
               <button className="btn small" onClick={() => setPicking({ swap })}>Elegir otro</button>
               <button className="btn small" onClick={remove}>Quitar hoy</button>
             </div>

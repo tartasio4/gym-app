@@ -567,3 +567,12 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
   .wk-row:not(.done) .grow { flex: 1 1 calc(100% - 2.5rem); }
   .wk-row .wd-select { margin-left: auto; }
 }
+
+/* Plan B por ejercicio */
+.planb { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; padding-top: .1rem; }
+.planb-chip { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .3rem .2rem .65rem; font-size: .8rem; }
+.planb-chip .icon { padding: .1rem; font-size: .8rem; color: var(--mut); background: none; border: 0; }
+.planb-list .item { border-color: var(--acc); }
+.modal-body > .lbl { margin: .8rem 0 .4rem; }
+.modal-body > .lbl:first-child { margin-top: 0; }
+.zone-tag.still { cursor: inherit; text-decoration: none; border-bottom: 0; }

@@ -8,7 +8,8 @@ import { imgSrc } from '../data'
 
 // Marca discreta con la zona del gimnasio donde se hace un ejercicio (según los aparatos fotografiados).
 // Al tocarla se ve el plano con la zona y el aparato resaltados.
-export default function ZoneTag({ ex, loc: locProp, prefix = ' · ' }) {
+// still: solo la marca, sin abrir el plano (en listas donde tocar la fila elige el ejercicio)
+export default function ZoneTag({ ex, loc: locProp, prefix = ' · ', still }) {
   const { machines, active, locations } = useStore()
   const loc = locProp !== undefined ? locProp : locations.find((l) => l.id === active?.location_id)
   const [open, setOpen] = useState(false)
@@ -17,6 +18,7 @@ export default function ZoneTag({ ex, loc: locProp, prefix = ' · ' }) {
   const first = spots[0]
   const label = first.zone?.name || first.machine.name
   const show = (e) => { e.stopPropagation(); e.preventDefault(); setOpen(true) }
+  if (still) return <>{prefix}<span className="zone-tag still"><span className="zone-dot" style={{ background: first.zone?.color || 'var(--mut)' }} />{label}</span></>
   return (
     <>
       {prefix}<span className="zone-tag" role="button" tabIndex={0} onClick={show} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Enter' && show(e)} title="Ver en el plano">

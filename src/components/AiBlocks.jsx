@@ -35,6 +35,8 @@ export function swapItem(it, from, to) {
   if (timed(from) !== timed(to)) { o.reps = timed(to) ? 30 : 10; o.scheme = undefined; o.weight = undefined }
   if (to.metric !== 'peso_reps') o.weight = undefined
   if (to.metric !== 'distancia' && to.metric !== 'cardio') o.dist = undefined
+  // el plan B pasa a ser el ejercicio de antes (y los demás sustitutos)
+  if (it.alts?.length) o.alts = [from.id, ...it.alts.filter((id) => id !== to.id && id !== from.id)].slice(0, 2)
   return o
 }
 

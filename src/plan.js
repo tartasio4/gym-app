@@ -67,3 +67,14 @@ export function exerciseSpots(ex, loc, machines) {
   return list.map((m) => ({ machine: m, zone: machineZone(loc.plan, m) }))
     .filter((s) => { const k = s.zone?.id || 'm' + s.machine.id; if (seen.has(k)) return false; seen.add(k); return true })
 }
+
+// Alternativas ordenadas por cercanía: primero las que se hacen en la misma zona del plano que el ejercicio original
+// (sin plano o sin zona conocida, se deja el orden recibido)
+export function byZone(ex, list, loc, machines) {
+  if (!loc?.plan || !ex) return list
+  const zones = (e) => exerciseSpots(e, loc, machines).map((s) => s.zone?.id).filter(Boolean)
+  const mine = new Set(zones(ex))
+  if (!mine.size) return list
+  const same = list.filter((o) => zones(o).some((z) => mine.has(z)))
+  return [...same, ...list.filter((o) => !same.includes(o))]
+}

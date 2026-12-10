@@ -7,6 +7,7 @@ import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
 import ZoneTag from '../components/ZoneTag'
+import { MAX_ALTS, PlanBPicker, PlanBRow } from '../components/PlanB'
 import { DragGhost, useDnd } from '../components/dnd'
 import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
 
@@ -85,6 +86,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
   const [picker, setPicker] = useState(null) // índice de bloque
   const [info, setInfo] = useState(null)
+  const [planB, setPlanB] = useState(null) // { b, i }
   const loc = locations.find((l) => l.id === t.location_id)
   const ti = blocks.findIndex((b) => b.id === targetId)
   const tgt = ti < 0 ? blocks.length - 1 : ti
@@ -165,7 +167,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
           <Block key={b.id} b={b} bi={bi} active={bi === tgt} count={blocks.length} exMap={exMap} loc={loc} drag={drag} start={start} clickGuard={clickGuard}
             onFocus={() => setTarget(bi)} setBlock={(p) => setBlock(bi, p)} setItem={(i, p) => setItem(bi, i, p)} removeItem={(i) => removeItem(bi, i)}
             onType={(ty) => changeType(bi, ty)} onRemove={() => removeBlock(bi)} onDuplicate={() => duplicateBlock(bi)} onMove={(d) => moveBlock(bi, d)}
-            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} />
+            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} onPlanB={(i) => setPlanB({ b: bi, i })} />
         ))}
         {drag?.payload.kind === 'block' && drag.over?.block === blocks.length && <div className="drop-line" />}
 
@@ -188,6 +190,11 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
 
       <DragGhost drag={drag} />
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
+      {planB && blocks[planB.b]?.items[planB.i] && (() => {
+        const it = blocks[planB.b].items[planB.i]
+        return <PlanBPicker ex={exMap[it.exercise_id]} alts={it.alts} loc={loc} onClose={() => setPlanB(null)}
+          onPick={(e) => { if (e.id !== it.exercise_id) setItem(planB.b, planB.i, { alts: [...(it.alts || []), e.id].filter((x, k, a) => a.indexOf(x) === k).slice(0, MAX_ALTS) }); setPlanB(null) }} />
+      })()}
       {picker !== null && (
         <ExercisePicker location={loc} title={'Añadir a ' + blockLabel(blocks[picker] || {})} onClose={() => setPicker(null)}
           onPick={(ex) => { addEx(ex, picker); setPicker(null) }} />
@@ -196,7 +203,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   )
 }
 
-function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg }) {
+function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg, onPlanB }) {
   const T = BLOCK_TYPES[b.type] || BLOCK_TYPES.normal
   const overBlock = drag?.payload.kind === 'block' && drag.over?.block === bi
   const overItem = (i) => drag && drag.payload.kind !== 'block' && drag.over?.b === bi && (drag.over.i === i || (i === b.items.length && drag.over.i >= b.items.length))
@@ -282,6 +289,7 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                         onBlur={(e) => { const s = e.target.value.split(/[-,\s]+/).map(Number).filter((x) => x > 0); setItem(i, s.length > 1 ? { scheme: s, sets: s.length, reps: s[0] } : { scheme: undefined }) }} />
                     </label>
                   )}
+                  {!GUIDE_ONLY.has(b.type) && <PlanBRow alts={it.alts} onChange={(alts) => setItem(i, { alts: alts.length ? alts : undefined })} onAdd={() => onPlanB(i)} />}
                   {g && g.w !== it.weight && <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>}
                 </div>
               </div>

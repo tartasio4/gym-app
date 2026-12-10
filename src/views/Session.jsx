@@ -7,6 +7,7 @@ import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } fro
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
 import ZoneTag from '../components/ZoneTag'
+import { byZone } from '../plan'
 import BlockRunner from './BlockRunner'
 import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
 
@@ -69,7 +70,12 @@ export default function Session() {
     rest.splice(idx < 0 ? rest.length : idx, 0, it)
     return { ...s, items: rest }
   })
-  const replace = (uid, ex) => patchItem(uid, (i) => ({ ...makeItem(ex.id, i.target), uid: i.uid, status: 'pending', replaced: i.replaced || i.exercise_id }))
+  // El peso fijado era del ejercicio original: el sustituto parte de su propio último dato
+  const replace = (uid, ex) => patchItem(uid, (i) => {
+    const orig = i.replaced || i.exercise_id
+    const back = ex.id === orig
+    return { ...makeItem(ex.id, { ...i.target, weight: back ? i.target.origWeight ?? i.target.weight : undefined, origWeight: back ? undefined : i.target.origWeight ?? i.target.weight }), uid: i.uid, status: 'pending', replaced: back ? null : orig }
+  })
   const addExercise = (ex) => updateActive((s) => {
     const it = makeItem(ex.id)
     const idx = s.items.findIndex((i) => i.status === 'pending')
@@ -183,7 +189,7 @@ export default function Session() {
         <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}><ExerciseInfo ex={exMap[modalItem.exercise_id]} /></Modal>
       )}
       {modal?.type === 'sub' && modalItem && (
-        <SubPicker ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
+        <SubPicker item={modalItem} ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
           onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />
       )}
       {modal?.type === 'adjust' && (
@@ -361,22 +367,37 @@ function AdjustModal({ items, exMap, onClose, onApply }) {
   )
 }
 
-function SubPicker({ ex, all, loc, exclude, onPick, onClose }) {
+function SubPicker({ item, ex, all, loc, exclude, onPick, onClose }) {
+  const { exMap, machines } = useStore()
   const [full, setFull] = useState(false)
-  const subs = substitutes(ex, all, loc, exclude)
-  if (full || !subs.length) return <ExercisePicker location={loc} title={'Sustituir ' + (ex?.name || '')} onPick={onPick} onClose={onClose} />
+  const orig = item?.replaced && exMap[item.replaced]
+  const alts = (item?.target?.alts || []).map((id) => exMap[id]).filter((e) => e && !exclude.includes(e.id))
+  const subs = byZone(ex, substitutes(ex, all, loc, [...exclude, ...alts.map((e) => e.id), item?.replaced]), loc, machines)
+  if (full || (!subs.length && !alts.length && !orig)) return <ExercisePicker location={loc} title={'Sustituir ' + (ex?.name || '')} onPick={onPick} onClose={onClose} />
+  const row = (e, extra) => (
+    <button key={e.id} className="item" onClick={() => onPick(e)}>
+      <Thumb ex={e} />
+      <div className="grow"><b>{e.name}</b><div className="muted small">{extra || muscles(e.primary_muscles)}<ZoneTag ex={e} loc={loc || null} still /></div></div>
+    </button>
+  )
   return (
-    <Modal title={'Alternativas a ' + ex.name} onClose={onClose}>
-      <p className="muted small">Trabajan los mismos músculos{loc ? ' y puedes hacerlas en ' + loc.name : ''}.</p>
-      <div className="list">
-        {subs.map((e) => (
-          <button key={e.id} className="item" onClick={() => onPick(e)}>
-            <Thumb ex={e} />
-            <div className="grow"><b>{e.name}</b><div className="muted small">{muscles(e.primary_muscles)}</div></div>
-          </button>
-        ))}
-      </div>
-      <button className="btn block" onClick={() => setFull(true)}>Buscar otro ejercicio…</button>
+    <Modal title={'Sustituir ' + (ex?.name || '')} onClose={onClose}>
+      {orig && <div className="list">{row(orig, 'Volver al ejercicio original')}</div>}
+      {alts.length > 0 && (
+        <>
+          <div className="lbl"><Icon n="swap" /> Tu plan B</div>
+          <div className="list planb-list">{alts.map((e) => row(e, !isAvailable(e, loc) ? <span className="warn"><Icon n="warn" /> sin material en {loc.name}</span> : null))}</div>
+        </>
+      )}
+      {subs.length > 0 && (
+        <>
+          <div className="lbl">{alts.length || orig ? 'Otros parecidos' : 'Parecidos'}</div>
+          <p className="muted small">Trabajan los mismos músculos{loc ? ' y puedes hacerlos en ' + loc.name : ''}{loc?.plan ? '; primero, los de la misma zona' : ''}.</p>
+          <div className="list">{subs.map((e) => row(e))}</div>
+        </>
+      )}
+      {!alts.length && !orig && <p className="muted small">Consejo: en el editor de la rutina puedes guardar un plan B para cada ejercicio.</p>}
+      <button className="btn block" onClick={() => setFull(true)}><Icon n="search" /> Buscar otro ejercicio…</button>
     </Modal>
   )
 }
@@ -394,7 +415,7 @@ function RestBar({ rest, now, setRest }) {
   )
 }
 
-const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom']
+const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom', 'alts']
 
 function Summary({ s }) {
   const { exMap, history, templates, saveTemplate } = useStore()
