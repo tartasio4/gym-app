@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { SERIES_LABEL, exerciseSeries, fmtDate, seriesKey, sessionVolume } from '../data'
+import { SERIES_LABEL, exerciseSeries, fmtDate, fmtTime, seriesKey, sessionVolume } from '../data'
 import { Thumb } from '../components/ui'
 import CalendarView from './CalendarView'
 
@@ -27,6 +27,7 @@ export default function History({ param }) {
               <div className="grow">
                 <b>{ex?.name || i.exercise_id}</b>
                 <div className="muted small">
+                  {i.result?.time != null ? <b className="res"> {(i.target?.block?.name || 'For time')}: {fmtTime(i.result.time)} · </b> : i.result?.rounds != null ? <b className="res"> {(i.target?.block?.name || 'AMRAP')}: {i.result.rounds} rondas{i.result.reps ? ' + ' + i.result.reps : ''} · </b> : null}
                   {i.status === 'skipped' ? 'Omitido' : i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || (x.t ? x.t + 's' : ''))).join(' · ') || 'Sin series'}
                   {i.replaced && exMap[i.replaced] ? ` · sustituyó a ${exMap[i.replaced].name}` : ''}
                 </div>

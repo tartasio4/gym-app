@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { defaultTarget, isAvailable, suggestProgression } from '../data'
+import { CATEGORIES, MUSCLES, isAvailable, suggestProgression } from '../data'
+import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
 import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles } from '../components/ui'
+import { DragGhost, useDnd } from '../components/dnd'
 
 export default function Templates({ param }) {
   const { templates, locations, saveTemplate, deleteTemplate, startSession, lastLocation, active } = useStore()
@@ -21,110 +23,283 @@ export default function Templates({ param }) {
   return (
     <div className="page">
       <header className="top"><h1>Rutinas</h1><div className="row gap"><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => go('rutinas', 'nueva')}><Icon n="plus" /> Nueva</button></div></header>
-      <p className="muted">Prepara tus sesiones con antelación: ejercicios, series, repeticiones y descanso.</p>
+      <p className="muted">Prepara tus sesiones con antelación por bloques: calentamiento, series, circuitos, EMOM, AMRAP…</p>
       <div className="list">
-        {templates.map((t) => (
-          <button key={t.id} className="item" onClick={() => go('rutinas', t.id)}>
-            <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios{locName(t.location_id) ? ' · ' + locName(t.location_id) : ''}</div></div>
-            <span className="muted"><Icon n="next" /></span>
-          </button>
-        ))}
+        {templates.map((t) => {
+          const blocks = toBlocks(t.items)
+          const types = [...new Set(blocks.map((b) => BLOCK_TYPES[b.type]?.label))].join(' · ')
+          return (
+            <button key={t.id} className="item" onClick={() => go('rutinas', t.id)}>
+              <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios · {types}{locName(t.location_id) ? ' · ' + locName(t.location_id) : ''}</div></div>
+              <span className="muted"><Icon n="next" /></span>
+            </button>
+          )
+        })}
         {!templates.length && <p className="muted center">Aún no tienes rutinas.</p>}
       </div>
     </div>
   )
 }
 
+const num = (v) => (v === '' ? '' : +v)
+
 function Editor({ tpl, onSave, onDelete, onStart }) {
   const { exMap, locations, lastPerf } = useStore()
-  const [t, setT] = useState(tpl)
-  const [picker, setPicker] = useState(false)
+  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id }))
+  const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
+  const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
+  const [picker, setPicker] = useState(null) // índice de bloque
   const [info, setInfo] = useState(null)
   const loc = locations.find((l) => l.id === t.location_id)
-  const setItem = (i, patch) => setT({ ...t, items: t.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
-  const move = (i, d) => {
-    const items = [...t.items]; const j = i + d
-    if (j < 0 || j >= items.length) return
-    ;[items[i], items[j]] = [items[j], items[i]]
-    setT({ ...t, items })
+  const ti = blocks.findIndex((b) => b.id === targetId)
+  const tgt = ti < 0 ? blocks.length - 1 : ti
+  const setTarget = (i) => setTargetId(blocks[i]?.id ?? null)
+
+  const setBlock = (b, patch) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, ...patch } : x)))
+  const setItem = (b, i, patch) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: x.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) } : x)))
+  const removeItem = (b, i) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: x.items.filter((_, k) => k !== i) } : x)))
+  const addEx = (ex, b = tgt) => setBlocks((bs) => bs.map((x, j) => (j === b ? { ...x, items: [...x.items, newItem(ex, x)] } : x)))
+  const addBlock = (type) => { const nb = newBlock(type); setBlocks((bs) => [...bs, nb]); setTargetId(nb.id) }
+  const removeBlock = (b) => {
+    if (blocks[b].items.length && !confirm(`¿Quitar el bloque «${blockLabel(blocks[b])}» y sus ${blocks[b].items.length} ejercicios?`)) return
+    setBlocks((bs) => bs.filter((_, j) => j !== b))
   }
-  const join = (i) => {
-    const cid = t.items[i - 1].circuit || 'c' + Math.random().toString(36).slice(2, 6)
-    setT({ ...t, items: t.items.map((x, j) => (j === i || j === i - 1 ? { ...x, circuit: cid } : x)) })
-  }
-  const separate = (i) => setT({ ...t, items: t.items.map((x, j) => {
-    if (j !== i) return x
-    const { circuit, ...rest } = x; return rest
-  }) })
-  const setScheme = (i, text) => {
-    const scheme = text.split(/[-,\s]+/).map(Number).filter((n) => n > 0)
-    setItem(i, scheme.length > 1 ? { scheme, sets: scheme.length, reps: scheme[0] } : { scheme: undefined })
-  }
+  const duplicateBlock = (b) => setBlocks((bs) => {
+    const c = { ...bs[b], id: newBlock().id, items: bs[b].items.map((it) => ({ ...it, _k: Math.random().toString(36).slice(2) })) }
+    return [...bs.slice(0, b + 1), c, ...bs.slice(b + 1)]
+  })
+  const changeType = (b, type) => setBlocks((bs) => bs.map((x, j) => {
+    if (j !== b) return x
+    const fresh = newBlock(type)
+    // conserva los ejercicios; adapta series/descansos a lo típico del nuevo tipo
+    const items = x.items.map((it) => { const n = newItem(exMap[it.exercise_id] || { id: it.exercise_id }, fresh); return { ...it, sets: n.sets, rest: n.rest, restCustom: undefined } })
+    return { ...fresh, id: x.id, name: x.name, items }
+  }))
+  const moveBlock = (b, d) => setBlocks((bs) => { const j = b + d; if (j < 0 || j >= bs.length) return bs; const n = [...bs]; [n[b], n[j]] = [n[j], n[b]]; return n })
+
+  const onDrop = (p, over) => setBlocks((bs) => {
+    const n = bs.map((b) => ({ ...b, items: [...b.items] }))
+    if (p.kind === 'block') {
+      const to = Math.min(over.block, n.length)
+      const [blk] = n.splice(p.b, 1)
+      n.splice(to > p.b ? to - 1 : to, 0, blk)
+      return n
+    }
+    let it
+    if (p.kind === 'item') [it] = n[p.b].items.splice(p.i, 1)
+    else { const ex = exMap[p.exId]; if (!ex) return bs }
+    if (over.newBlock) {
+      const nb = newBlock('normal')
+      nb.items.push(it || newItem(exMap[p.exId], nb))
+      n.push(nb)
+      return n
+    }
+    const dest = n[over.b]
+    let i = Math.min(over.i, dest.items.length)
+    if (p.kind === 'item' && p.b === over.b && p.i < i) i -= 1
+    dest.items.splice(i, 0, it || newItem(exMap[p.exId], dest))
+    return n
+  })
+  const { drag, start, clickGuard } = useDnd(onDrop)
+
   const sugg = (it) => suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id])
-  const applySuggestions = () => setT({ ...t, items: t.items.map((it) => { const g = sugg(it); return g ? { ...it, weight: g.w } : it }) })
-  const anySugg = t.items.some((it) => { const g = sugg(it); return g && g.w !== it.weight })
-  const valid = t.name.trim() && t.items.length
-  const totalMin = Math.round(t.items.reduce((a, i) => a + (+i.sets || 0) * (40 + (+i.rest || 0)), 0) / 60)
+  const allItems = blocks.flatMap((b) => b.items)
+  const anySugg = blocks.some((b) => b.type === 'normal' && b.items.some((it) => { const g = sugg(it); return g && g.w !== it.weight }))
+  const applySuggestions = () => setBlocks((bs) => bs.map((b) => (b.type !== 'normal' ? b : { ...b, items: b.items.map((it) => { const g = sugg(it); return g ? { ...it, weight: g.w } : it }) })))
+  const valid = t.name.trim() && allItems.length
+  const totalMin = blocks.reduce((a, b) => a + blockMinutes(b), 0)
+  const result = () => ({ ...t, name: t.name.trim(), items: fromBlocks(blocks.filter((b) => b.items.length)) })
+
   return (
-    <div className="page">
-      <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
-      <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
-      <div className="card">
-        <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
-        <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
+    <div className="page editor-page">
+      <div className="ed-main">
+        <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+        <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
+        <div className="card ed-head">
+          <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
+          <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
+        </div>
+        <h2>Bloques <span className="muted small">· {allItems.length} ejercicios · ≈ {totalMin} min</span></h2>
+
+        {blocks.map((b, bi) => (
+          <Block key={b.id} b={b} bi={bi} active={bi === tgt} count={blocks.length} exMap={exMap} loc={loc} drag={drag} start={start} clickGuard={clickGuard}
+            onFocus={() => setTarget(bi)} setBlock={(p) => setBlock(bi, p)} setItem={(i, p) => setItem(bi, i, p)} removeItem={(i) => removeItem(bi, i)}
+            onType={(ty) => changeType(bi, ty)} onRemove={() => removeBlock(bi)} onDuplicate={() => duplicateBlock(bi)} onMove={(d) => moveBlock(bi, d)}
+            onAdd={() => { setTarget(bi); setPicker(bi) }} onInfo={setInfo} sugg={sugg} />
+        ))}
+        {drag?.payload.kind === 'block' && drag.over?.block === blocks.length && <div className="drop-line" />}
+
+        <div className={'add-block' + (drag?.over?.newBlock ? ' over' : '')} data-drop-newblock="">
+          <div className="muted small">Añadir bloque</div>
+          <div className="row gap wrap">
+            {BLOCK_ORDER.map((k) => <button key={k} className="chip" onClick={() => addBlock(k)}><Icon n={BLOCK_TYPES[k].icon} /> {BLOCK_TYPES[k].label}</button>)}
+          </div>
+        </div>
+
+        {anySugg && <button className="btn block" onClick={applySuggestions}><Icon n="trend" /> Aplicar pesos sugeridos según tu historial</button>}
+        <div className="row gap sticky-actions">
+          {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
+          <button className="btn grow" disabled={!valid} onClick={() => onSave(result())}>Guardar</button>
+          <button className="btn primary grow" disabled={!valid} onClick={() => onStart(result())}>Guardar y empezar</button>
+        </div>
       </div>
-      <h2>Ejercicios <span className="muted small">· ≈ {totalMin} min</span></h2>
-      <div className="list">
-        {t.items.map((it, i) => {
-          const ex = exMap[it.exercise_id]
-          const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
-          return (
-            <div key={i} className="item col">
-              <div className="row gap">
-                <button className="link-row row gap grow" onClick={() => ex && setInfo(ex)} aria-label="Ver ficha del ejercicio">
-                <Thumb ex={ex} />
-                <div className="grow">
-                  <b>{i + 1}. {ex?.name || it.exercise_id} <span className="muted small">ⓘ</span></b>
-                  <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : ''}</div>
-                </div>
-                </button>
-                <div className="col tight">
-                  <button className="icon" onClick={() => move(i, -1)} aria-label="Subir"><Icon n="up" /></button>
-                  <button className="icon" onClick={() => move(i, 1)} aria-label="Bajar"><Icon n="down" /></button>
-                </div>
-              </div>
-              <div className="nums">
-                <label>{it.circuit ? 'Rondas' : 'Series'}<input type="number" inputMode="numeric" min="1" value={it.sets} onChange={(e) => setItem(i, { sets: +e.target.value })} /></label>
-                <label>{timed ? 'Segundos' : 'Reps'}<input type="number" inputMode="numeric" min="1" value={it.reps} onChange={(e) => setItem(i, { reps: +e.target.value })} /></label>
-                {!timed && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
-                <label>Descanso (s)<input type="number" inputMode="numeric" step="15" value={it.rest} onChange={(e) => setItem(i, { rest: +e.target.value })} /></label>
-                <button className="icon danger" onClick={() => setT({ ...t, items: t.items.filter((_, j) => j !== i) })} aria-label="Quitar"><Icon n="trash" /></button>
-              </div>
-              <div className="row gap wrap small">
-                <label>Esquema de reps (ej. 21-15-9)<input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional" onBlur={(e) => setScheme(i, e.target.value)} /></label>
-                {i > 0 && (it.circuit && it.circuit === t.items[i - 1].circuit
-                  ? <button className="chip" onClick={() => separate(i)}><Icon n="link" /> En circuito con el anterior · separar</button>
-                  : <button className="chip" onClick={() => join(i)}><Icon n="link" /> Unir en circuito con el anterior</button>)}
-              </div>
-              {(() => { const g = sugg(it); return g && g.w !== it.weight ? (
-                <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>) : null })()}
-              {it.circuit && <div className="muted small">Circuito: se hacen seguidos, ronda a ronda. El descanso del último ejercicio es el descanso entre rondas.</div>}
-            </div>
-          )
-        })}
-      </div>
-      {anySugg && <button className="btn block" onClick={applySuggestions}><Icon n="trend" /> Aplicar pesos sugeridos según tu historial</button>}
-      <button className="btn block" onClick={() => setPicker(true)}><Icon n="plus" /> Añadir ejercicio</button>
+
+      <LibraryPanel loc={loc} target={blocks[tgt]} start={start} clickGuard={clickGuard} onAdd={(ex) => addEx(ex)} onInfo={setInfo} />
+
+      <DragGhost drag={drag} />
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
-      {picker && (
-        <ExercisePicker location={loc} onClose={() => setPicker(false)}
-          onPick={(ex) => { setT({ ...t, items: [...t.items, { exercise_id: ex.id, ...defaultTarget(ex) }] }); setPicker(false) }} />
+      {picker !== null && (
+        <ExercisePicker location={loc} title={'Añadir a ' + blockLabel(blocks[picker] || {})} onClose={() => setPicker(null)}
+          onPick={(ex) => { addEx(ex, picker); setPicker(null) }} />
       )}
-      <div className="row gap sticky-actions">
-        {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
-        <button className="btn grow" disabled={!valid} onClick={() => onSave({ ...t, name: t.name.trim() })}>Guardar</button>
-        <button className="btn primary grow" disabled={!valid} onClick={() => onStart({ ...t, name: t.name.trim() })}>Guardar y empezar</button>
-      </div>
     </div>
+  )
+}
+
+function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFocus, setBlock, setItem, removeItem, onType, onRemove, onDuplicate, onMove, onAdd, onInfo, sugg }) {
+  const T = BLOCK_TYPES[b.type] || BLOCK_TYPES.normal
+  const overBlock = drag?.payload.kind === 'block' && drag.over?.block === bi
+  const overItem = (i) => drag && drag.payload.kind !== 'block' && drag.over?.b === bi && (drag.over.i === i || (i === b.items.length && drag.over.i >= b.items.length))
+  const n = b.items.length
+  const ivs = intervalCount(b)
+  return (
+    <>
+      {overBlock && <div className="drop-line" />}
+      <section className={'card blk blk-' + b.type + (active ? ' on' : '') + (drag?.over?.b === bi ? ' over' : '')} data-block-card={bi} onPointerDown={onFocus}>
+        <div className="blk-head">
+          <button className="icon grip" data-grip="" aria-label="Arrastrar bloque" onPointerDown={(e) => start(e, { kind: 'block', b: bi }, blockLabel(b))}><Icon n="grip" /></button>
+          <span className={'blk-ico t-' + b.type}><Icon n={T.icon} /></span>
+          <select className="blk-type" value={b.type} onChange={(e) => onType(e.target.value)} aria-label="Tipo de bloque">
+            {BLOCK_ORDER.map((k) => <option key={k} value={k}>{BLOCK_TYPES[k].label}</option>)}
+          </select>
+          <input className="blk-name" value={b.name || ''} placeholder="Nombre (opcional)" onChange={(e) => setBlock({ name: e.target.value })} />
+          <span className="muted small nowrap">≈ {blockMinutes(b)} min</span>
+          <div className="blk-tools">
+            <button className="icon" onClick={() => onMove(-1)} disabled={bi === 0} aria-label="Subir bloque"><Icon n="up" /></button>
+            <button className="icon" onClick={() => onMove(1)} disabled={bi === count - 1} aria-label="Bajar bloque"><Icon n="down" /></button>
+            <button className="icon" onClick={onDuplicate} aria-label="Duplicar bloque" title="Duplicar"><Icon n="copy" /></button>
+            <button className="icon danger" onClick={onRemove} aria-label="Quitar bloque"><Icon n="trash" /></button>
+          </div>
+        </div>
+        <div className="muted small blk-help">{T.help}</div>
+
+        {b.type !== 'normal' && !GUIDE_ONLY.has(b.type) && (
+          <div className="blk-cfg">
+            {(b.type === 'circuito' || b.type === 'fortime') && <Num label="Rondas" v={b.rounds} on={(v) => setBlock({ rounds: v })} />}
+            {b.type === 'circuito' && <Num label="Pausa entre ejercicios (s)" v={b.rest} step={5} on={(v) => setBlock({ rest: v })} />}
+            {b.type === 'circuito' && <Num label="Pausa entre rondas (s)" v={b.restRound} step={15} on={(v) => setBlock({ restRound: v })} />}
+            {(b.type === 'emom' || b.type === 'amrap') && <Num label="Minutos" v={b.minutes} on={(v) => setBlock({ minutes: v })} />}
+            {b.type === 'emom' && <Num label="Cada (s)" v={b.every} step={15} on={(v) => setBlock({ every: v })} />}
+            {b.type === 'fortime' && <Num label="Tiempo límite (min, opc.)" v={b.cap || ''} on={(v) => setBlock({ cap: v })} />}
+            {b.type === 'tabata' && <Num label="Intervalos" v={b.rounds} on={(v) => setBlock({ rounds: v })} />}
+            {b.type === 'tabata' && <Num label="Trabajo (s)" v={b.work} step={5} on={(v) => setBlock({ work: v })} />}
+            {b.type === 'tabata' && <Num label="Descanso (s)" v={b.rest} step={5} on={(v) => setBlock({ rest: v })} />}
+          </div>
+        )}
+        {blockSummary(b) && <div className="small blk-sum">{blockSummary(b)}</div>}
+
+        <div className="list blk-items">
+          {b.items.map((it, i) => {
+            const ex = exMap[it.exercise_id]
+            const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+            const g = b.type === 'normal' ? sugg(it) : null
+            return (
+              <div key={it._k}>
+                {overItem(i) && <div className="drop-line" />}
+                <div className="item col exrow" data-drop-item={`${bi}:${i}`}>
+                  <div className="row gap" onPointerDown={(e) => e.pointerType === 'mouse' && start(e, { kind: 'item', b: bi, i }, ex?.name || it.exercise_id)}>
+                    <button className="icon grip" data-grip="" aria-label="Arrastrar ejercicio" onPointerDown={(e) => { e.stopPropagation(); start(e, { kind: 'item', b: bi, i }, ex?.name || it.exercise_id) }}><Icon n="grip" /></button>
+                    <button className="link-row row gap grow" onClick={clickGuard(() => ex && onInfo(ex))} aria-label="Ver ficha del ejercicio">
+                      <Thumb ex={ex} />
+                      <div className="grow">
+                        <b>{GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? String.fromCharCode(65 + i) + '. ' : i + 1 + '. '}{ex?.name || it.exercise_id}</b>
+                        <div className="muted small">{ex && muscles(ex.primary_muscles)}{loc && ex && !isAvailable(ex, loc) ? <span className="warn"> · <Icon n="warn" /> no disponible en {loc.name}</span> : ''}
+                          {b.type === 'emom' && ivs ? ` · ${b.every && b.every !== 60 ? 'intervalos' : 'minutos'} ${Array.from({ length: Math.min(4, Math.ceil((ivs - i) / n)) }, (_, k) => i + 1 + k * n).join(', ')}${Math.ceil((ivs - i) / n) > 4 ? '…' : ''}` : ''}
+                        </div>
+                      </div>
+                    </button>
+                    <button className="icon danger" onClick={() => removeItem(i)} aria-label="Quitar"><Icon n="trash" /></button>
+                  </div>
+                  <div className="nums">
+                    {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && <Num label="Series" v={it.sets} on={(v) => setItem(i, { sets: v })} />}
+                    {b.type !== 'tabata' && <Num label={timed ? 'Segundos' : 'Reps'} v={it.reps} on={(v) => setItem(i, { reps: v })} />}
+                    {!timed && !GUIDE_ONLY.has(b.type) && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
+                    {b.type === 'normal' && <Num label="Descanso (s)" v={it.rest} step={15} on={(v) => setItem(i, { rest: v })} />}
+                    {b.type === 'circuito' && (
+                      <label className={it.restCustom ? 'custom' : ''}>Pausa después (s)
+                        <input type="number" inputMode="numeric" step="5" value={it.restCustom ? it.rest : ''} placeholder={`${b.rest || 0} (general)`}
+                          onChange={(e) => setItem(i, e.target.value === '' ? { restCustom: undefined, rest: b.rest } : { restCustom: true, rest: +e.target.value })} />
+                      </label>
+                    )}
+                    {b.type === 'tabata' && <div className="muted small tab-note">{b.work} s de trabajo en cada intervalo</div>}
+                  </div>
+                  {b.type === 'circuito' && it.restCustom && <div className="small custom-note">Pausa personalizada ({it.rest} s). <button className="link small" onClick={() => setItem(i, { restCustom: undefined, rest: b.rest })}>Volver a la general</button></div>}
+                  {b.type === 'normal' && (
+                    <label className="small scheme">Esquema de reps (ej. 21-15-9)
+                      <input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional"
+                        onBlur={(e) => { const s = e.target.value.split(/[-,\s]+/).map(Number).filter((x) => x > 0); setItem(i, s.length > 1 ? { scheme: s, sets: s.length, reps: s[0] } : { scheme: undefined }) }} />
+                    </label>
+                  )}
+                  {g && g.w !== it.weight && <div className="small ai-note"><Icon n="trend" /> {g.text} <button className="link" onClick={() => setItem(i, { weight: g.w })}>Usar {g.w} kg</button></div>}
+                </div>
+              </div>
+            )
+          })}
+          {overItem(b.items.length) && <div className="drop-line" />}
+          {!b.items.length && <div className="blk-empty muted small">Arrastra ejercicios aquí o pulsa «Añadir ejercicio».</div>}
+        </div>
+        <button className="btn block" onClick={onAdd}><Icon n="plus" /> Añadir ejercicio</button>
+      </section>
+    </>
+  )
+}
+
+function Num({ label, v, on, step = 1 }) {
+  return <label>{label}<input type="number" inputMode="numeric" min="0" step={step} value={v ?? ''} onChange={(e) => on(num(e.target.value))} /></label>
+}
+
+// Biblioteca lateral (pantallas grandes): buscar y arrastrar ejercicios a la rutina
+function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
+  const { exercises } = useStore()
+  const [q, setQ] = useState('')
+  const [muscle, setMuscle] = useState('')
+  const [cat, setCat] = useState('')
+  const [onlyAvail, setOnlyAvail] = useState(false)
+  const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const list = useMemo(() => exercises.filter((e) =>
+    (!q || norm(e.name).includes(norm(q))) && (!muscle || e.primary_muscles.includes(muscle) || e.secondary_muscles?.includes(muscle)) &&
+    (!cat || e.category === cat) && (!onlyAvail || isAvailable(e, loc))), [exercises, q, muscle, cat, onlyAvail, loc])
+  return (
+    <aside className="ed-lib">
+      <div className="ed-lib-in">
+        <h3><Icon n="exercises" /> Biblioteca</h3>
+        <div className="search"><Icon n="search" /><input placeholder="Buscar ejercicio…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="row gap">
+          <select value={muscle} onChange={(e) => setMuscle(e.target.value)}>
+            <option value="">Músculo</option>
+            {Object.entries(MUSCLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">Categoría</option>
+            {Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        {loc && <label className="check small"><input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} /> Solo disponibles en {loc.name}</label>}
+        <div className="muted small">Arrastra un ejercicio a un bloque, o pulsa <Icon n="plus" /> para añadirlo a <b>{target ? blockLabel(target) : '—'}</b>. {list.length} ejercicios.</div>
+        <div className="lib-list">
+          {list.map((e) => (
+            <div key={e.id} className="lib-row" onPointerDown={(ev) => start(ev, { kind: 'new', exId: e.id }, e.name)}>
+              <Thumb ex={e} />
+              <button className="link-row grow" onClick={clickGuard(() => onInfo(e))}>
+                <b>{e.name}</b>
+                <div className="muted small">{muscles(e.primary_muscles)}{loc && !isAvailable(e, loc) ? <span className="warn"> · no disponible</span> : ''}</div>
+              </button>
+              <button className="icon add" onClick={clickGuard(() => onAdd(e))} aria-label={'Añadir ' + e.name}><Icon n="plus" /></button>
+            </div>
+          ))}
+          {!list.length && <p className="muted center">No hay ejercicios con esos filtros.</p>}
+        </div>
+      </div>
+    </aside>
   )
 }

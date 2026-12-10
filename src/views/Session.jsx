@@ -4,6 +4,9 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import { EQUIPMENT, FIELD_LABEL, METRICS, fmtTime, bestOfItem, exerciseSeries, warmupSets, isAvailable, itemMinutes, seriesKey, sessionVolume, substitutes, suggestProgression } from '../data'
 import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from '../components/ui'
+import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, sessionBlock } from '../blocks'
+import BlockRunner from './BlockRunner'
+import { Countdown, beep, keepAwake, unlockAudio, useWakeLock } from '../components/timer'
 
 export default function Session() {
   const st = useStore()
@@ -48,6 +51,8 @@ export default function Session() {
   const totalN = items.length - skippedN
   const setsDone = items.reduce((a, i) => a + i.sets.filter((s) => s.done).length, 0)
   const vol = sessionVolume(items)
+  const blk = current && current.circuit ? sessionBlock(current) : null
+  const group = blk ? items.filter((i) => i.status === 'pending' && i.circuit === current.circuit) : null
   const upcoming = items.filter((i) => i.status === 'pending' && i !== current && !(current?.circuit && i.circuit === current.circuit))
 
   const patchItem = (uid, fn) => updateActive((s) => ({ ...s, items: s.items.map((i) => (i.uid === uid ? (typeof fn === 'function' ? fn(i) : { ...i, ...fn }) : i)) }))
@@ -90,31 +95,9 @@ export default function Session() {
         <button className="btn small primary" onClick={finish}>Terminar</button>
       </header>
 
-      {current && current.circuit ? (
-        <Circuit key={current.circuit} group={items.filter((i) => i.circuit === current.circuit && i.status === 'pending')} exMap={exMap}
-          setField={(uid, k, patchSet) => patchItem(uid, (it) => ({ ...it, sets: it.sets.map((x, j) => (j === k ? { ...x, ...patchSet } : x)) }))}
-          now={now}
-          onStartClock={(group) => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.uid === group[0].uid ? { ...i, amrapStart: Date.now() } : i)) }))}
-          onFinishAmrap={(group) => {
-            const ids = new Set(group.map((g) => g.uid))
-            updateActive((st) => ({ ...st, items: st.items.map((i) => {
-              if (!ids.has(i.uid)) return i
-              const sets = i.sets.filter((x) => x.done)
-              return { ...i, sets: sets.length ? sets : i.sets, status: sets.length ? 'done' : 'skipped' }
-            }) }))
-          }}
-          onRound={(r, group) => {
-            const ids = new Set(group.map((g) => g.uid))
-            const amrap = !!group[0].target?.amrap
-            updateActive((st) => ({ ...st, items: st.items.map((i) => {
-              if (!ids.has(i.uid)) return i
-              let sets = i.sets.map((x, j) => (j === r ? { ...x, done: true } : x))
-              if (amrap && r === sets.length - 1) sets = [...sets, { ...sets[r], done: false }] // AMRAP: otra ronda más
-              return { ...i, sets, status: sets.every((x) => x.done) ? 'done' : i.status }
-            }) }))
-            const sec = +group[group.length - 1].target?.rest || 0
-            if (sec > 0) setRest({ end: Date.now() + sec * 1000, total: sec })
-          }}
+      {group ? (
+        <BlockRunner key={current.circuit} blk={blk} group={group} all={items.filter((i) => i.circuit === current.circuit)} exMap={exMap} now={now}
+          update={updateActive} onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} clearRest={() => setRest(null)}
           onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
           onInfo={(uid) => setModal({ type: 'info', uid })} />
       ) : current ? (
@@ -139,14 +122,19 @@ export default function Session() {
       {upcoming.length > 0 && (
         <div className="upnext pad">
           <div className="upnext-h">Después</div>
-          {upcoming.map((i) => {
+          {upcoming.map((i, k) => {
             const ex = exMap[i.exercise_id]
+            const b = sessionBlock(i), pb = k ? sessionBlock(upcoming[k - 1]) : sessionBlock(current)
+            const head = b && b.type !== 'normal' && b.id !== pb?.id
             return (
-              <button key={i.uid} className="upnext-i" onClick={() => setModal({ type: 'item', uid: i.uid })}>
+              <div key={i.uid}>
+              {head && <div className="upnext-b"><Icon n={BLOCK_TYPES[b.type]?.icon || 'layers'} /> {blockLabel(b)}{blockSummary(b) ? ' · ' + blockSummary(b) : ''}</div>}
+              <button className="upnext-i" onClick={() => setModal({ type: 'item', uid: i.uid })}>
                 <span className="qn">{items.indexOf(i) + 1}</span>
                 <span className="grow ellip">{ex?.name || i.exercise_id}</span>
-                <span className="muted">{i.target.sets}×{i.target.reps}{ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? 's' : ''}</span>
+                <span className="muted">{b && GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type) ? '' : i.target.sets + '×'}{i.target.reps}{ex?.metric === 'tiempo' || ex?.metric === 'cardio' ? 's' : ''}</span>
               </button>
+              </div>
             )
           })}
         </div>
@@ -207,61 +195,6 @@ export default function Session() {
           </div>
         </Modal>
       )}
-    </div>
-  )
-}
-
-// Circuito: varios ejercicios que se hacen seguidos, ronda a ronda
-function Circuit({ group, exMap, now, setField, onRound, onSkip, onInfo, onStartClock, onFinishAmrap }) {
-  const r = group[0].sets.findIndex((x) => !x.done)
-  const amrap = +group[0].target?.amrap || 0
-  const start = group[0].amrapStart
-  const left = amrap && start ? Math.max(0, amrap * 60 - (now - start) / 1000) : null
-  const beeped = useRef(false)
-  useEffect(() => {
-    if (left === 0 && !beeped.current) { beeped.current = true; beep(); setTimeout(beep, 700); navigator.vibrate?.([400, 150, 400, 150, 400]) }
-  }, [left])
-  if (r < 0) return null
-  const rounds = group[0].sets.length
-  const lastRest = +group[group.length - 1].target?.rest || 0
-  return (
-    <div className="card current">
-      <span className="muted small">{amrap ? `AMRAP ${amrap} min` : 'CIRCUITO'} · {group.length} ejercicios</span>
-      <h2 className="exname">{amrap ? `Ronda ${r + 1}` : `Ronda ${r + 1} de ${rounds}`}</h2>
-      {amrap > 0 && (
-        <div className={'amrap' + (left === 0 ? ' over' : '')}>
-          {start ? <b>{left > 0 ? fmtTime(left) : '¡Tiempo!'}</b> : <button className="btn primary" onClick={() => onStartClock(group)}><Icon n="play" /> Empezar reloj ({amrap} min)</button>}
-          {start && <span className="muted small"> · {r} ronda{r === 1 ? '' : 's'} completada{r === 1 ? '' : 's'}</span>}
-        </div>
-      )}
-      {group[0].target.note && <div className="small ai-note"><Icon n="note" /> {group[0].target.note}</div>}
-      <div className="list">
-        {group.map((it) => {
-          const ex = exMap[it.exercise_id]
-          const st = it.sets[r] || {}
-          const fields = (METRICS[ex?.metric] || METRICS.peso_reps).fields
-          return (
-            <div key={it.uid} className="item circ-row">
-              <Thumb ex={ex} />
-              <div className="grow">
-                <b>{ex?.name || it.exercise_id}</b>
-                {it.target.note && it.target.note !== group[0].target.note && <div className="muted small">{it.target.note}</div>}
-              </div>
-              {fields.map((f) => (
-                <label key={f} className="circ-f">{FIELD_LABEL[f]}
-                  <input type="number" inputMode="decimal" step={f === 'w' ? 0.5 : 1} value={st[f] ?? ''} onChange={(e) => setField(it.uid, r, { [f]: e.target.value })} />
-                </label>
-              ))}
-              <button className="icon" onClick={() => onInfo(it.uid)} aria-label="Técnica"><Icon n="info" /></button>
-            </div>
-          )
-        })}
-      </div>
-      <div className="actions">
-        <button className="btn primary big" onClick={() => onRound(r, group)}><Icon n="check" /> Ronda {r + 1} hecha{!amrap && r < rounds - 1 && lastRest ? ` · descanso ${lastRest}s` : ''}</button>
-        {amrap > 0 && <button className="btn" onClick={() => onFinishAmrap(group)}><Icon n="flag" /> Terminar AMRAP</button>}
-        <button className="btn" onClick={onSkip}><Icon n="close" /> Omitir circuito</button>
-      </div>
     </div>
   )
 }
@@ -478,95 +411,10 @@ function Summary({ s }) {
       <div className="list">
         {done.map((i) => (
           <div key={i.uid} className="item"><div className="grow"><b>{exMap[i.exercise_id]?.name}</b>
-            <div className="muted small">{i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || x.t + 's')).join(' · ')}</div></div></div>
+            <div className="muted small">{i.result?.time != null ? <b className="res"> {(i.target?.block?.name || 'For time')}: {fmtTime(i.result.time)} · </b> : i.result?.rounds != null ? <b className="res"> {(i.target?.block?.name || 'AMRAP')}: {i.result.rounds} rondas{i.result.reps ? ' + ' + i.result.reps : ''} · </b> : null}{i.sets.filter((x) => x.done).map((x) => (x.w ? `${x.w}kg×${x.r}` : x.r || x.t + 's')).join(' · ')}</div></div></div>
         ))}
       </div>
       <button className="btn primary block" onClick={() => go('inicio')}>Volver al inicio</button>
-    </div>
-  )
-}
-
-// Audio compartido: iOS exige que se active con un toque, así que se crea una sola vez y se reanuda al tocar
-let audioCtx
-function unlockAudio() {
-  try {
-    const C = window.AudioContext || window.webkitAudioContext
-    if (!C) return
-    if (!audioCtx) audioCtx = new C()
-    if (audioCtx.state !== 'running') audioCtx.resume?.()
-    const b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource()
-    src.buffer = b; src.connect(audioCtx.destination); src.start(0)
-  } catch { /* sin audio */ }
-}
-function tone(freq, at, dur, vol = 0.3) {
-  const ctx = audioCtx
-  if (!ctx) return
-  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + at
-  o.frequency.value = freq; o.connect(g); g.connect(ctx.destination)
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-  o.start(t); o.stop(t + dur)
-}
-// Pitido corto (cuenta 3-2-1)
-function tick() { try { if (!audioCtx) unlockAudio(); tone(660, 0, 0.12) } catch { /* sin audio */ } }
-// Pitido de final
-function beep() {
-  try {
-    if (!audioCtx) unlockAudio()
-    audioCtx?.resume?.()
-    ;[0, 0.25, 0.5].forEach((t, k) => tone(k === 2 ? 1175 : 880, t, k === 2 ? 0.45 : 0.2))
-  } catch { /* sin audio */ }
-}
-
-// Cuenta atrás a pantalla completa para series de tiempo: 3 s para colocarse, cuenta en grande y pitido al final
-const LEAD = 3
-function Countdown({ secs, title, sub, onFinish, onCancel }) {
-  const [start, setStart] = useState(() => Date.now())
-  const [total, setTotal] = useState(secs)
-  const [now, setNow] = useState(Date.now())
-  const last = useRef(null)
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 100); return () => clearInterval(t) }, [])
-  useEffect(() => { document.activeElement?.blur?.(); keepAwake() }, [])
-  const el = (now - start) / 1000
-  const lead = el < LEAD
-  const left = lead ? LEAD - el : Math.max(0, total - (el - LEAD))
-  const shown = Math.ceil(left)
-  const over = !lead && left <= 0
-  useEffect(() => {
-    const key = (lead ? 'l' : 'w') + shown
-    if (over || last.current === key) return
-    last.current = key
-    if (shown >= 1 && shown <= 3) { tick(); navigator.vibrate?.(60) }
-  }, [shown, lead, over])
-  useEffect(() => {
-    if (!over) return
-    beep(); navigator.vibrate?.([400, 150, 400])
-    const t = setTimeout(() => onFinish(total), 1200)
-    return () => clearTimeout(t)
-  }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
-  const big = lead ? shown : over ? '¡Hecho!' : left >= 60 ? fmtTime(shown) : shown
-  const p = lead ? 1 : total ? left / total : 0
-  const R = 140, C = 2 * Math.PI * R
-  return (
-    <div className={'countdown' + (lead ? ' lead' : '') + (over ? ' over' : '')}>
-      <div className="cd-top"><b>{title}</b><span className="muted">{sub}</span></div>
-      <div className="cd-ring">
-        <svg viewBox="0 0 300 300">
-          <circle cx="150" cy="150" r={R} className="cd-bg" />
-          <circle cx="150" cy="150" r={R} className="cd-fg" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 150 150)" />
-        </svg>
-        <div className="cd-num">
-          {lead && <span className="cd-lbl">Prepárate</span>}
-          <b className={typeof big === 'string' && big.length > 3 ? 'long' : ''}>{big}</b>
-          {!lead && !over && <span className="cd-lbl">de {fmtTime(total)}</span>}
-        </div>
-      </div>
-      <div className="cd-actions">
-        {lead
-          ? <button className="btn big" onClick={() => setStart(Date.now() - LEAD * 1000)}><Icon n="play" /> Empezar ya</button>
-          : !over && <button className="btn big" onClick={() => setTotal((t) => t + 10)}><Icon n="plus" /> 10 s</button>}
-        {!lead && !over && <button className="btn big" onClick={() => onFinish(Math.round(el - LEAD))}><Icon n="check" /> Terminar ya</button>}
-        <button className="btn big" onClick={onCancel}><Icon n="close" /> Cancelar</button>
-      </div>
     </div>
   )
 }
@@ -594,23 +442,4 @@ function useTyping() {
     return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off) }
   }, [])
   return typing
-}
-
-// Mantiene la pantalla encendida durante la sesión
-let wakeLock = null
-async function keepAwake() {
-  if (wakeLock && !wakeLock.released) return
-  try { wakeLock = await navigator.wakeLock?.request('screen') } catch { /* no soportado */ }
-}
-function useWakeLock() {
-  useEffect(() => {
-    const vis = () => document.visibilityState === 'visible' && keepAwake()
-    keepAwake(); document.addEventListener('visibilitychange', vis)
-    // Safari puede negar el bloqueo si no viene de un toque: se reintenta al tocar
-    document.addEventListener('touchend', keepAwake)
-    return () => {
-      document.removeEventListener('visibilitychange', vis); document.removeEventListener('touchend', keepAwake)
-      wakeLock?.release?.(); wakeLock = null
-    }
-  }, [])
 }

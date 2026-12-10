@@ -1,6 +1,6 @@
 # Gym App
 
-PWA de entrenamiento: Vite + React 19, Supabase (auth y datos), despliegue en Vercel. Rama de trabajo: `claude/jolly-knuth-ilbfmy`.
+PWA de entrenamiento: Vite + React 19, Supabase (auth y datos), despliegue en Vercel. Producción (Vercel) se despliega desde la rama `claude/jolly-knuth-ilbfmy`.
 
 ## Iconos (norma obligatoria)
 
@@ -11,8 +11,8 @@ PWA de entrenamiento: Vite + React 19, Supabase (auth y datos), despliegue en Ve
   <Icon n="check" />
   ```
   Heredan el color y el tamaño del texto (`currentColor`, 1.15em).
-- Nombres disponibles ahora: home, routines, exercises, places, history, plus, check, close, back, next, up, down, right, play, swap, redo, trash, bulb, warn, bolt, calendar, trophy, book, link, trend, note, fire, sparkles, flag, party, muscle, minus, alarm, bell, info, chart, refresh.
-- Para añadir uno nuevo: copia el SVG del pack (`svg/fi-rr-<nombre>.svg`) a `src/icons/` con un nombre corto en inglés. Se carga solo (`import.meta.glob`); no hay que registrarlo. Si el pack no está a mano, pide al usuario que lo suba de nuevo; si no hay un icono que encaje, elige el más parecido del pack y dilo.
+- Nombres disponibles ahora: home, routines, exercises, places, history, plus, check, close, back, next, up, down, right, play, swap, redo, trash, bulb, warn, bolt, calendar, trophy, book, link, trend, note, fire, sparkles, flag, party, muscle, minus, alarm, bell, info, chart, refresh, grip, pause, stopwatch, layers, copy, search.
+- Para añadir uno nuevo: copia el SVG del pack (`svg/fi-rr-<nombre>.svg`) a `src/icons/` con un nombre corto en inglés. Si no tienes los SVG, se pueden extraer de la fuente `uicons-regular-rounded` del paquete npm `@flaticon/flaticon-uicons` (código del glifo en `css/all/all.css`, `.fi-rr-<nombre>:before`). Se carga solo (`import.meta.glob`); no hay que registrarlo. Si el pack no está a mano, pide al usuario que lo suba de nuevo; si no hay un icono que encaje, elige el más parecido del pack y dilo.
 - Excepción: texto que sale de la app, como el título del evento de calendario en `Reminders.jsx`, donde un emoji es texto plano.
 - El pack suele pedir atribución a Flaticon en su licencia gratuita: consulta las condiciones antes de publicar.
 
@@ -20,5 +20,8 @@ PWA de entrenamiento: Vite + React 19, Supabase (auth y datos), despliegue en Ve
 
 - Interfaz en español. Navegación por hash (`#/vista/param`) en `src/App.jsx`.
 - Las rutinas guardan ejercicios como `{ exercise_id, sets, reps, rest, weight?, note?, circuit?, scheme?, amrap?, dist? }`. En ejercicios de tiempo/cardio, `reps` son segundos.
+- Rutinas por bloques (`src/blocks.js`): cada ejercicio lleva `block: { id, type, name, rounds?, rest?, restRound?, minutes?, every?, cap?, work? }` con la configuración de su bloque, y `circuit = block.id` si el bloque se hace en grupo. Tipos: calentamiento, normal, circuito, emom, amrap, fortime, tabata, estiramiento. `restCustom: true` marca una pausa cambiada a mano en un circuito. `toBlocks`/`fromBlocks` convierten entre la lista plana y los bloques (también las rutinas antiguas sin `block`). Calentamiento y estiramiento no se guardan en el historial.
+- La sesión en marcha está en `src/views/Session.jsx` (ejercicios sueltos) y `src/views/BlockRunner.jsx` (bloques). Audio, cuenta atrás y pantalla encendida: `src/components/timer.jsx`. Arrastrar y soltar con puntero: `src/components/dnd.jsx`.
+- En pantallas de 1000 px o más, las pestañas pasan a un menú lateral y el editor de rutinas muestra la biblioteca de ejercicios a la derecha.
 - La biblioteca de sesiones prediseñadas está en `src/library.js` y solo debe usar ids de ejercicio que existan en el catálogo de Supabase.
 - Verifica con `npx vite build` antes de subir.

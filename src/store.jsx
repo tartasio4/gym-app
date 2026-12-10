@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultTarget, uid } from './data'
+import { GUIDE_ONLY } from './blocks'
 
 const URL = import.meta.env.VITE_SUPABASE_URL || 'https://ksmpvpuprxylrzhnxjcm.supabase.co'
 const KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NW7pmguNLto9k0SV88wDIA_-ppZqUJ7'
@@ -204,7 +205,8 @@ export function StoreProvider({ children }) {
   const finishSession = () => {
     if (!active) return
     clearTimeout(syncTimer.current)
-    const s = { ...active, finished_at: new Date().toISOString() }
+    // el calentamiento y el estiramiento son solo una guía: no se guardan
+    const s = { ...active, finished_at: new Date().toISOString(), items: active.items.filter((i) => !GUIDE_ONLY.has(i.target?.block?.type)) }
     setHistory((h) => [s, ...h])
     pushActive(s); setActive(null)
     return s
