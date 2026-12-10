@@ -145,7 +145,7 @@ export function blockMinutes(b, exMap = {}) {
 export function sessionBlock(item) {
   const b = item?.target?.block
   if (b) return b
-  if (item?.circuit) return item.target?.amrap ? { id: item.circuit, type: 'amrap', minutes: +item.target.amrap, legacy: true } : { id: item.circuit, type: 'circuito', legacy: true }
+  if (item?.circuit) return item.target?.amrap ? { id: item.circuit, type: 'amrap', minutes: +item.target.amrap, legacy: true } : { id: item.circuit, type: 'circuito', rounds: +item.target?.sets || item.sets?.length || 1, rest: 0, restRound: 0, legacy: true }
   return null
 }
 

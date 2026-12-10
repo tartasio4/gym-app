@@ -78,7 +78,7 @@ function NewProgram() {
 
 // ---------- Ver y organizar un programa ----------
 function ProgramView({ p }) {
-  const { templates, history, exMap, saveProgram, deleteProgram, saveTemplate, startSession, lastLocation, active } = useStore()
+  const { templates, history, exMap, saveProgram, deleteProgram, saveTemplate } = useStore()
   const days = programDays(templates, p.id)
   const loose = templates.filter((t) => !t.program_id)
   const [name, setName] = useState(p.name)
@@ -95,8 +95,7 @@ function ProgramView({ p }) {
   const addExisting = (t) => { saveTemplate({ id: t.id, program_id: p.id, program_day: days.length + 1, weekday: t.weekday || weekdayFromName(t.name) }); setAdding(false) }
   const start = (t) => {
     if (!t.items.length) { go('rutinas', t.id); return }
-    if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
-    startSession({ template: t, locationId: t.location_id || lastLocation }); go('sesion')
+    go('preparar', t.id)
   }
   const saveMeta = () => { if (name.trim() && (name.trim() !== p.name || (notes || null) !== (p.notes || null))) saveProgram({ ...p, name: name.trim(), notes }) }
   const duplicate = () => {

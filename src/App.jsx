@@ -14,6 +14,7 @@ import AiBuilder from './views/AiBuilder'
 import Import from './views/Import'
 import Program from './views/Program'
 import GymPlan from './views/GymPlan'
+import Prepare from './views/Prepare'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -52,6 +53,7 @@ export default function App() {
   else if (view === 'historial') page = <History param={param} />
   else if (view === 'ia') page = <AiBuilder />
   else if (view === 'plano') page = <GymPlan param={param} />
+  else if (view === 'preparar') page = <Prepare param={param} />
   else if (view === 'programa') page = <Program param={param} />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />

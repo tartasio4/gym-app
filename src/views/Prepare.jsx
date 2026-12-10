@@ -1,0 +1,142 @@
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useStore } from '../store'
+import Icon from '../components/Icon'
+import { go } from '../nav'
+import { ExercisePicker, LocationSelect } from '../components/ui'
+import AiBlocks, { aiMinutes, similarExercises } from '../components/AiBlocks'
+import { EQUIPMENT, fmtDate, isAvailable, suggestProgression } from '../data'
+import { fromBlocks, toBlocks } from '../blocks'
+import { WEEKDAYS, programDays } from '../programs'
+
+const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
+const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
+const kg = (w) => String(w).replace('.', ',')
+const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+
+export default function Prepare({ param }) {
+  const { templates } = useStore()
+  const tpl = templates.find((t) => t.id === param)
+  if (!tpl) return (
+    <div className="page">
+      <header className="top"><button className="link" onClick={() => go('inicio')}><Icon n="back" /> Inicio</button></header>
+      <p className="muted center">Esta rutina ya no existe.</p>
+    </div>
+  )
+  return <PrepareView key={tpl.id} tpl={tpl} />
+}
+
+// Todo lo que hay que decidir antes de entrenar, en una pantalla: lugar, sustitutos, pesos de hoy y notas de la última vez
+function PrepareView({ tpl }) {
+  const { exMap, exercises, locations, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
+  const [locId, setLocId] = useState(() => [lastLocation, tpl.location_id, locations[0]?.id].find((id) => id && locations.some((l) => l.id === id)) || null)
+  const loc = locations.find((l) => l.id === locId) || null
+  const initial = useMemo(() => toBlocks(tpl.items), [tpl])
+  const [blocks, setBlocks] = useState(initial)
+  const [useSugg, setUseSugg] = useState(true)
+  const [keep, setKeep] = useState(false)
+  const [picking, setPicking] = useState(null) // { it, swap }
+  const changed = JSON.stringify(fromBlocks(blocks)) !== JSON.stringify(fromBlocks(initial))
+
+  const program = programs.find((p) => p.id === tpl.program_id)
+  const day = program ? programDays(templates, program.id).findIndex((t) => t.id === tpl.id) + 1 : 0
+  const last = history.find((s) => s.template_id === tpl.id && s.finished_at)
+  const lastNotes = last ? [last.notes, ...last.items.filter((i) => i.note?.trim()).map((i) => `${exMap[i.exercise_id]?.name || i.exercise_id}: ${i.note.trim()}`)].filter(Boolean) : []
+  const lastMin = last?.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 60000) : 0
+
+  const minutes = aiMinutes(blocks, exMap)
+  const used = new Set(blocks.flatMap((b) => b.items.map((i) => i.exercise_id)))
+  const equipment = [...new Set([...used].flatMap((id) => exMap[id]?.equipment || []))]
+  const missingEq = loc ? equipment.filter((k) => !loc.equipment.includes(k)) : []
+  const unavailable = loc ? [...used].filter((id) => exMap[id] && !isAvailable(exMap[id], loc)).length : 0
+  const sugg = (it, b) => (b.type === 'normal' ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
+  const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
+
+  const start = () => {
+    if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
+    if (keep && changed) saveTemplate({ id: tpl.id, items: fromBlocks(blocks) })
+    const today = useSugg ? blocks.map((b) => ({ ...b, items: b.items.map((it) => { const g = sugg(it, b); return g ? { ...it, weight: g.w } : it }) })) : blocks
+    startSession({ template: { ...tpl, items: fromBlocks(today) }, locationId: locId })
+    go('sesion')
+  }
+
+  const extra = (it, b, { swap, remove }) => {
+    const ex = exMap[it.exercise_id]
+    const lp = lastPerf(it.exercise_id)
+    const g = sugg(it, b)
+    const missing = loc && !isAvailable(ex, loc)
+    const alt = missing ? similarExercises(ex, exercises, loc, used, 1)[0] : null
+    if (!lp && !g && !missing) return null
+    return (
+      <div className="prep-extra small">
+        {lp && <div className="muted"><Icon n="history" /> Última vez ({daysAgo(lp.date)}): {setsText(lp.sets)}</div>}
+        {g && useSugg && g.w !== +it.weight && <div className="prep-sugg"><Icon n="trend" /> Hoy: {kg(g.w)} kg · {g.text.replace(/\d+\.\d+/g, (x) => kg(x))}</div>}
+        {missing && (
+          <div className="prep-miss">
+            <span className="warn"><Icon n="warn" /> Falta material en {loc.name}: {ex.equipment.filter((k) => !loc.equipment.includes(k)).map((k) => EQUIPMENT[k] || k).join(', ')}</span>
+            <div className="row gap wrap">
+              {alt && <button className="btn small primary" onClick={() => swap(alt)}><Icon n="swap" /> Cambiar por {alt.name}</button>}
+              <button className="btn small" onClick={() => setPicking({ swap })}>Elegir otro</button>
+              <button className="btn small" onClick={remove}>Quitar hoy</button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="page prep-page">
+      <header className="top"><button className="link" onClick={() => (program ? go('programa', program.id) : go('inicio'))}><Icon n="back" /> {program ? program.name : 'Inicio'}</button>
+        <button className="link small" onClick={() => go('rutinas', tpl.id)}><Icon n="edit" /> Editar rutina</button></header>
+      <p className="muted small prep-kicker">Preparar sesión{program ? ` · Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
+      <h1>{tpl.name}</h1>
+
+      <div className="prep-sum">
+        <div><b>≈ {minutes} min</b><span>acabas hacia las {hhmm(new Date(Date.now() + minutes * 60000))}</span></div>
+        <div><b>{used.size}</b><span>ejercicios en {blocks.length} bloque{blocks.length === 1 ? '' : 's'}</span></div>
+        <div><b>{last ? daysAgo(last.started_at) : '—'}</b><span>{last ? `última vez${lastMin ? ` · ${lastMin} min` : ''}` : 'aún no la has hecho'}</span></div>
+      </div>
+
+      <div className="card col gap">
+        <label>¿Dónde entrenas?<LocationSelect value={locId} onChange={setLocId} /></label>
+        {equipment.length > 0 && (
+          <div>
+            <div className="lbl">Material que vas a usar</div>
+            <div className="chips">{equipment.map((k) => <span key={k} className={'chip static' + (missingEq.includes(k) ? ' miss' : '')}>{missingEq.includes(k) && <Icon n="warn" />} {EQUIPMENT[k] || k}</span>)}</div>
+          </div>
+        )}
+        {unavailable > 0 && <div className="alert small"><Icon n="warn" /> {unavailable} ejercicio{unavailable === 1 ? '' : 's'} no se puede{unavailable === 1 ? '' : 'n'} hacer en {loc.name}. Abajo puedes cambiarlo{unavailable === 1 ? '' : 's'} o quitarlo{unavailable === 1 ? '' : 's'} solo para hoy.</div>}
+        {tpl.notes && <div className="small"><Icon n="note" /> {tpl.notes}</div>}
+        {lastNotes.length > 0 && (
+          <div className="prep-notes small">
+            <div className="lbl">Notas de la última vez ({fmtDate(last.started_at)})</div>
+            {lastNotes.map((n, k) => <div key={k}>{n}</div>)}
+          </div>
+        )}
+        {proposals.length > 0 && (
+          <label className="check"><input type="checkbox" checked={useSugg} onChange={(e) => setUseSugg(e.target.checked)} /> Usar los pesos propuestos para hoy ({proposals.length} ejercicio{proposals.length === 1 ? '' : 's'})</label>
+        )}
+      </div>
+
+      <h2>Plan de hoy</h2>
+      <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo o quitarlo. Los cambios son solo para hoy.</p>
+      <AiBlocks blocks={blocks} loc={loc} onChange={setBlocks} extra={extra} />
+
+      <div className="prep-foot">
+        {changed && (
+          <div className="row gap wrap">
+            <label className="check grow"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar también los cambios en la rutina</label>
+            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false) }}><Icon n="undo" /> Deshacer cambios</button>
+          </div>
+        )}
+        <button className="btn primary block big" disabled={!blocks.length} onClick={start}><Icon n="play" /> Empezar</button>
+      </div>
+
+      {picking && createPortal(
+        <ExercisePicker title="Elegir otro ejercicio" location={loc || undefined} onClose={() => setPicking(null)} onPick={(e) => { picking.swap(e); setPicking(null) }} />,
+        document.body,
+      )}
+    </div>
+  )
+}

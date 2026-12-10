@@ -11,7 +11,7 @@ import { DragGhost, useDnd } from '../components/dnd'
 import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
 
 export default function Templates({ param }) {
-  const { templates, programs, history, locations, saveTemplate, deleteTemplate, startSession, lastLocation, active } = useStore()
+  const { templates, programs, history, locations, saveTemplate, deleteTemplate, lastLocation } = useStore()
   const editing = param === 'nueva' ? { name: '', location_id: lastLocation || locations[0]?.id || null, items: [] } : templates.find((t) => t.id === param)
   if (editing) {
     const prog = programs.find((p) => p.id === editing.program_id)
@@ -20,8 +20,7 @@ export default function Templates({ param }) {
     <Editor key={param} tpl={editing} program={prog} onBack={back}
       onSave={(t) => { saveTemplate(t); back() }}
       onStart={(t) => {
-        if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
-        const saved = saveTemplate(t); startSession({ template: saved, locationId: t.location_id || lastLocation }); go('sesion')
+        const saved = saveTemplate(t); go('preparar', saved.id)
       }}
       onDelete={editing.id ? () => { if (confirm('¿Borrar esta rutina?')) { deleteTemplate(editing.id); back() } } : null} />
     )

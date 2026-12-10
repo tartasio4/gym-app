@@ -20,6 +20,7 @@ export default function Home() {
   const week = real.filter((s) => new Date(s.started_at) > weekAgo)
 
   const start = (template) => {
+    if (template) { if (locId) setLastLocation(locId); go('preparar', template.id); return }
     if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
     startSession({ template, locationId: locId })
     go('sesion')

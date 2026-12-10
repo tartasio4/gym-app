@@ -55,7 +55,7 @@ function Browse() {
 }
 
 function Program({ p }) {
-  const { exMap, locations, templates, programs, saveProgram, saveTemplate, startSession, lastLocation, active } = useStore()
+  const { exMap, locations, templates, programs, saveProgram, saveTemplate, lastLocation, setLastLocation } = useStore()
   const [locId, setLocId] = useState(lastLocation || locations[0]?.id || null)
   const [open, setOpen] = useState(null)
   const [msg, setMsg] = useState('')
@@ -82,9 +82,9 @@ function Program({ p }) {
     go('programa', prog.id)
   }
   const start = (s) => {
-    if (active && !confirm('Ya tienes una sesión en curso. ¿Descartarla y empezar esta?')) return
     const t = saveTemplate({ name: tplName(p, s), location_id: locId, items: s.items.map((i) => ({ ...i })) })
-    startSession({ template: t, locationId: locId }); go('sesion')
+    if (locId) setLastLocation(locId)
+    go('preparar', t.id)
   }
   return (
     <div className="page">

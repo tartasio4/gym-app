@@ -45,7 +45,8 @@ const amount = (it, b, ex) => {
 }
 
 // Propuesta de la IA por bloques: tocar un ejercicio abre su ficha, con «Cambiar» y «Quitar»
-export default function AiBlocks({ blocks, onChange, loc }) {
+// extra(it, b, { swap, remove }): contenido opcional bajo cada ejercicio (p. ej. en la preparación de la sesión)
+export default function AiBlocks({ blocks, onChange, loc, extra }) {
   const { exMap, exercises } = useStore()
   const [sel, setSel] = useState(null) // { b, j }
   const [mode, setMode] = useState('info') // info | swap | search
@@ -76,7 +77,8 @@ export default function AiBlocks({ blocks, onChange, loc }) {
             {b.items.map((it, j) => {
               const e = exMap[it.exercise_id]
               return (
-                <button key={j} className="item ai-item" onClick={() => { setSel({ b: k, j }); setMode('info') }}>
+                <div key={it._k || j} className="ai-row">
+                <button className="item ai-item" onClick={() => { setSel({ b: k, j }); setMode('info') }}>
                   <Thumb ex={e} />
                   <div className="grow">
                     <b>{e?.name || it.exercise_id}</b>
@@ -85,6 +87,11 @@ export default function AiBlocks({ blocks, onChange, loc }) {
                   </div>
                   <Icon n="info" />
                 </button>
+                {extra && e && extra(it, b, {
+                  swap: (to) => onChange(blocks.map((bb, kk) => (kk === k ? { ...bb, items: bb.items.map((x, jj) => (jj === j ? swapItem(x, e, to) : x)) } : bb))),
+                  remove: () => onChange(blocks.map((bb, kk) => (kk === k ? { ...bb, items: bb.items.filter((_, jj) => jj !== j) } : bb)).filter((bb) => bb.items.length)),
+                })}
+                </div>
               )
             })}
           </div>
