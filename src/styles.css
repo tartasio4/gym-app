@@ -28,6 +28,8 @@ a { color: var(--acc2); }
 
 input, select, textarea { width: 100%; background: var(--bg3); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: .65rem .75rem; font: inherit; }
 input:focus, select:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
+/* iPhone hace zoom al tocar un campo con letra de menos de 16px: la pantalla salta y las barras fijas se descolocan */
+input, select, textarea { font-size: max(16px, 1em); }
 label { display: block; font-size: .85rem; color: var(--mut); margin-bottom: .7rem; }
 label > input, label > select { margin-top: .3rem; }
 input[type=checkbox] { width: auto; accent-color: var(--acc); }
@@ -164,7 +166,8 @@ input[type=checkbox] { width: auto; accent-color: var(--acc); }
 .tick.on { background: var(--ok); color: #04200f; border-color: var(--ok); }
 .small-actions { margin: .2rem 0 .5rem; }
 .note { margin-top: .4rem; }
-.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .9rem; }
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem; }
+.actions .btn { white-space: normal; padding-left: .4rem; padding-right: .4rem; }
 .actions .big { grid-column: 1 / -1; }
 .done-card { margin: 1rem; }
 .restbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 736px; display: flex; align-items: center; gap: .7rem; padding: .8rem 1rem; background: var(--bg3); border: 1px solid var(--acc); border-radius: 16px; overflow: hidden; z-index: 30; box-shadow: 0 8px 30px #0009; }
@@ -172,6 +175,45 @@ input[type=checkbox] { width: auto; accent-color: var(--acc); }
 .restfill { position: absolute !important; left: 0; top: 0; bottom: 0; background: #ff7a1a33; transition: width .5s linear; }
 .restbar b { font-size: 1.5rem; flex: 1; font-variant-numeric: tabular-nums; }
 .restbar.over { border-color: var(--ok); background: #12301f; }
+
+/* Sesión en modo foco: el ejercicio actual en grande y lo que viene, en pequeño */
+.session.resting { padding-bottom: 6rem; }
+.sbar .miniring { flex: none; }
+.mini-num { fill: var(--fg); font-size: 11px; font-weight: 800; }
+.stime { font-size: 1.35rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbar-rest { flex: none; display: inline-flex; align-items: center; gap: .25rem; padding: .3rem .55rem; border-radius: 10px; background: #ff7a1a33; color: var(--acc2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.session .current { display: flex; flex-direction: column; min-height: calc(100svh - 150px - env(safe-area-inset-top)); }
+.session .current .actions { margin-top: auto; padding-top: .9rem; }
+.session .exname { font-size: 1.75rem; line-height: 1.15; }
+.session .sets input { font-size: 1.3rem; padding: .7rem .3rem; }
+.session .tick { height: 50px; }
+.tickcell { white-space: nowrap; }
+.tickcell .tick + .tick { margin-left: 4px; }
+.tick.go { background: var(--acc); color: #1a0d00; border-color: var(--acc); }
+.upnext { margin-top: .2rem; }
+.upnext-h { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin-bottom: .15rem; }
+.upnext-i { display: flex; align-items: center; gap: .5rem; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); font: inherit; font-size: .78rem; padding: .3rem 0; text-align: left; cursor: pointer; }
+.upnext-i .qn { width: 1.3rem; color: var(--mut); font-weight: 700; font-size: .72rem; }
+.fullorder { margin-top: 1rem; }
+.fullorder > summary { color: var(--mut); font-size: .85rem; padding: .5rem 0; cursor: pointer; }
+
+/* Cuenta atrás a pantalla completa */
+.countdown { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.cd-top { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; font-size: 1.2rem; }
+.cd-ring { position: relative; width: min(88vw, 60vh); aspect-ratio: 1; }
+.cd-ring svg { width: 100%; height: 100%; }
+.cd-bg { fill: none; stroke: var(--bg3); stroke-width: 14; }
+.cd-fg { fill: none; stroke: var(--acc); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset .1s linear; }
+.countdown.lead .cd-fg { stroke: var(--warn); }
+.countdown.over .cd-fg { stroke: var(--ok); }
+.cd-num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cd-num b { font-size: min(34vw, 22vh); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cd-num b.long { font-size: min(20vw, 13vh); }
+.countdown.over .cd-num b { color: var(--ok); }
+.cd-lbl { color: var(--mut); font-size: 1rem; }
+.cd-actions { display: flex; flex-wrap: wrap; gap: .6rem; width: 100%; max-width: 520px; }
+.cd-actions .btn { flex: 1 1 30%; min-width: 0; padding: 1rem .3rem; font-size: 1rem; }
 
 .link-row { background: none; border: 0; color: inherit; text-align: left; width: 100%; padding: 0; font: inherit; cursor: pointer; }
 /* IA */

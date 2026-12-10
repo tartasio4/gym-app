@@ -2,7 +2,7 @@
 const raw = import.meta.glob('../icons/*.svg', { query: '?raw', import: 'default', eager: true })
 const ICONS = Object.fromEntries(Object.entries(raw).map(([p, s]) => [
   p.split('/').pop().replace('.svg', ''),
-  s.replace(/<\?xml[^>]*\?>/, '').replace(/\s(id|width|height)="[^"]*"/g, ''),
+  s.replace(/<\?xml[^>]*\?>/, '').replace(/<svg[^>]*>/, (tag) => tag.replace(/\s(id|width|height)="[^"]*"/g, '')),
 ]))
 
 export default function Icon({ n, className = '' }) {
