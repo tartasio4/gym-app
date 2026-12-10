@@ -7,6 +7,7 @@ import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
 import ZoneTag from '../components/ZoneTag'
+import { BagEditor } from '../components/BagList'
 import { MAX_ALTS, PlanBPicker, PlanBRow } from '../components/PlanB'
 import { DragGhost, useDnd } from '../components/dnd'
 import { WD_SHORT, WEEKDAYS, programDays, programToday } from '../programs'
@@ -81,7 +82,7 @@ const URL_IN = /https?:\/\/[^\s<>"']+/
 
 function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const { exMap, locations, lastPerf, templates } = useStore()
-  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '' }))
+  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null }))
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
   const [picker, setPicker] = useState(null) // índice de bloque
@@ -164,6 +165,10 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
             <textarea rows="2" value={t.notes} onChange={(e) => setT({ ...t, notes: e.target.value })} placeholder="Fuente, objetivo, cómo escalarla…" />
           </label>
           {URL_IN.test(t.notes) && <a className="small src-link" href={t.notes.match(URL_IN)[0]} target="_blank" rel="noreferrer"><Icon n="link" /> Abrir la fuente</a>}
+          <details className="ed-bag" open={!!t.bag?.length}>
+            <summary className="small"><Icon n="bag" /> Qué llevar para esta rutina{t.bag?.length ? ` (${t.bag.length})` : ''} <span className="muted">· se suma a la lista del lugar</span></summary>
+            <BagEditor value={t.bag} onChange={(bag) => setT({ ...t, bag: bag.length ? bag : null })} title="" />
+          </details>
         </div>
         <h2>Bloques <span className="muted small">· {allItems.length} ejercicios · ≈ {totalMin} min</span></h2>
 

@@ -12,6 +12,7 @@ import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
+import { BagCheck } from '../components/BagList'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -50,6 +51,7 @@ function PrepareView({ tpl }) {
   const lastMin = last?.finished_at ? Math.round((new Date(last.finished_at) - new Date(last.started_at)) / 60000) : 0
 
   const minutes = aiMinutes(blocks, exMap)
+  const bag = [...new Set([...(loc?.bag || []), ...(tpl.bag || [])])]
   const fullMin = fit ? aiMinutes(fit.base, exMap) : minutes
   const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
   // Recorrido por zonas del plano y versión ordenada para moverse menos
@@ -133,6 +135,7 @@ function PrepareView({ tpl }) {
 
       <div className="card col gap">
         <label>¿Dónde entrenas?<LocationSelect value={locId} onChange={setLocId} /></label>
+        {loc && !bag.length && <button className="link small bag-hint" onClick={() => go('lugares', loc.id)}><Icon n="bag" /> Añadir una lista de qué llevar a {loc.name}</button>}
         {equipment.length > 0 && (
           <div>
             <div className="lbl">Material que vas a usar</div>
@@ -151,6 +154,8 @@ function PrepareView({ tpl }) {
           <label className="check"><input type="checkbox" checked={useSugg} onChange={(e) => setUseSugg(e.target.checked)} /> Usar los pesos propuestos para hoy ({proposals.length} ejercicio{proposals.length === 1 ? '' : 's'})</label>
         )}
       </div>
+
+      <BagCheck key={`${tpl.id}:${locId}`} k={`${tpl.id}:${locId}`} items={bag} title={tpl.name} onEdit={loc ? () => go('lugares', loc.id) : null} />
 
       {limits.length > 0 && (
         <div className="card col gap prep-time">

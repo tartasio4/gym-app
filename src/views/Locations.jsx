@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { ALL_SIZES, BARS, kgTxt, plateCfg } from '../plates'
+import { BagEditor } from '../components/BagList'
 import { go } from '../nav'
 import { EQUIPMENT_GROUPS, isAvailable } from '../data'
 
@@ -15,7 +16,7 @@ const PRESETS = {
 export default function Locations({ param }) {
   const { locations, exercises, machines, saveLocation, deleteLocation } = useStore()
   const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
-  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
       <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
@@ -38,7 +39,7 @@ function Editor({ loc, onSave, onDelete }) {
   const [l, setL] = useState(loc)
   const nMachines = machines.filter((m) => m.location_id === loc.id).length
   // Guarda lo que se haya cambiado aquí antes de ir al plano
-  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null }); go('plano', loc.id) }
+  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); go('plano', loc.id) }
   const toggle = (k) => setL({ ...l, equipment: l.equipment.includes(k) ? l.equipment.filter((x) => x !== k) : [...l.equipment, k] })
   const n = exercises.filter((e) => isAvailable(e, l)).length
   return (
@@ -73,6 +74,7 @@ function Editor({ loc, onSave, onDelete }) {
         </div>
       ))}
       {(l.equipment.includes('barra') || l.equipment.includes('smith')) && <PlatesConfig value={l.plates} onChange={(plates) => setL({ ...l, plates })} />}
+      <div className="card"><BagEditor value={l.bag} onChange={(bag) => setL({ ...l, bag })} hint="Lo verás al preparar cada sesión aquí, con casillas para marcar." /></div>
       <p className="muted small center">Con este material puedes hacer {n} de {exercises.length} ejercicios.</p>
       <div className="row gap sticky-actions">
         {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}

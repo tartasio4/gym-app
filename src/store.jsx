@@ -141,13 +141,14 @@ export function StoreProvider({ children }) {
   // ---- Lugares
   const locRef = useRef(locations)
   locRef.current = locations
-  // El plano y los discos se conservan si no se indican
+  // El plano, los discos y la lista de qué llevar se conservan si no se indican
   const saveLocation = (loc) => {
     const prev = loc.id ? locRef.current.find((x) => x.id === loc.id) : null
     const row = {
       id: loc.id || crypto.randomUUID(), user_id: userId, name: loc.name ?? prev?.name, equipment: loc.equipment ?? prev?.equipment ?? [],
       notes: loc.notes !== undefined ? loc.notes || null : prev?.notes || null, plan: loc.plan !== undefined ? loc.plan : prev?.plan ?? null,
       plates: loc.plates !== undefined ? loc.plates : prev?.plates ?? null,
+      bag: loc.bag !== undefined ? loc.bag : prev?.bag ?? null,
     }
     locRef.current = locRef.current.some((x) => x.id === row.id) ? locRef.current.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...locRef.current, row]
     setLocations(locRef.current)
@@ -187,7 +188,7 @@ export function StoreProvider({ children }) {
     const row = {
       id: t.id || crypto.randomUUID(), user_id: userId, name: t.name ?? prev?.name, location_id: t.location_id !== undefined ? t.location_id || null : prev?.location_id || null,
       items: t.items ?? prev?.items ?? [], notes: t.notes !== undefined ? t.notes || null : prev?.notes || null,
-      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), updated_at: new Date().toISOString(),
+      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), updated_at: new Date().toISOString(),
     }
     tplRef.current = [row, ...tplRef.current.filter((x) => x.id !== row.id)]
     setTemplates(tplRef.current)

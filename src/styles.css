@@ -609,3 +609,17 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .plates-txt { font-size: 1.05rem; margin: 0; }
 .plates .warn { margin: 0; }
 .plates-cfg .chips { margin-top: .3rem; }
+
+/* Qué llevar */
+.bag-ed h3 { margin-top: 0; }
+.bag-ed .chips { margin: .4rem 0; }
+.bag-add input { flex: 1; }
+.bag-check .lbl { margin: 0; }
+.bag-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .35rem; }
+.bag-items .check { font-size: .88rem; padding: .45rem .55rem; }
+.bag-items .check.on { color: var(--mut); text-decoration: line-through; }
+.bag-remind { align-items: flex-end; }
+.bag-remind label { margin: 0; }
+.bag-hint { align-self: flex-start; }
+.ed-bag { margin-top: .6rem; }
+.ed-bag summary { cursor: pointer; padding: .3rem 0; }
