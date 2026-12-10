@@ -78,3 +78,43 @@ export function byZone(ex, list, loc, machines) {
   const same = list.filter((o) => zones(o).some((z) => mine.has(z)))
   return [...same, ...list.filter((o) => !same.includes(o))]
 }
+
+// ---- Recorrido de una sesión por las zonas del gimnasio
+const zoneIds = (ex, loc, machines) => [...new Set(exerciseSpots(ex, loc, machines).map((s) => s.zone?.id).filter(Boolean))]
+
+// Zonas por las que pasa la sesión, en orden (sin repetir seguidas). Si un ejercicio se puede hacer
+// en varias zonas, se elige la de antes si coincide. Los ejercicios sin zona conocida no cuentan.
+export function zoneRoute(blocks, exMap, loc, machines) {
+  if (!loc?.plan) return []
+  const steps = []
+  for (const b of blocks) {
+    for (const it of b.items) {
+      const c = zoneIds(exMap[it.exercise_id], loc, machines)
+      if (!c.length) continue
+      const prev = steps[steps.length - 1]
+      if (prev && c.includes(prev.zone.id)) { prev.n++; continue }
+      steps.push({ zone: zoneById(loc.plan, c[0]), n: 1 })
+    }
+  }
+  return steps
+}
+
+// «Ordenar para moverme menos»: dentro de cada bloque de series, agrupa los ejercicios de la misma zona.
+// Las zonas van en el orden en que aparecen (así el primer ejercicio, el básico, sigue el primero) y,
+// dentro de cada zona, se respeta el orden original. Los ejercicios sin zona siguen al de antes.
+// Circuitos, EMOM, calentamiento, etc. no se tocan.
+export function orderByZone(blocks, exMap, loc, machines) {
+  if (!loc?.plan) return blocks
+  return blocks.map((b) => {
+    if (b.type !== 'normal' || b.items.length < 3) return b
+    const groups = []
+    for (const it of b.items) {
+      const c = zoneIds(exMap[it.exercise_id], loc, machines)
+      const g = c.length ? groups.find((x) => x.zone && c.includes(x.zone)) : groups[groups.length - 1]
+      if (g) g.items.push(it)
+      else groups.push({ zone: c[0] || null, items: [it] })
+    }
+    const items = groups.flatMap((g) => g.items)
+    return items.every((it, i) => it === b.items[i]) ? b : { ...b, items }
+  })
+}

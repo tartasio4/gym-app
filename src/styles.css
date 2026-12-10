@@ -576,3 +576,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .modal-body > .lbl { margin: .8rem 0 .4rem; }
 .modal-body > .lbl:first-child { margin-top: 0; }
 .zone-tag.still { cursor: inherit; text-decoration: none; border-bottom: 0; }
+
+/* Recorrido por zonas (Preparar sesión) */
+.prep-route .lbl { margin: 0; }
+.route { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.route-step { display: inline-flex; align-items: center; gap: .3rem; color: var(--mut); }
+.route-step .chip { color: var(--fg); gap: .35rem; }
+.prep-route .btn { align-self: flex-start; }

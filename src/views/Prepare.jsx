@@ -9,6 +9,7 @@ import { EQUIPMENT, fmtDate, isAvailable, suggestProgression } from '../data'
 import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, programDays } from '../programs'
 import { trimToMinutes } from '../trim'
+import { orderByZone, zoneRoute } from '../plan'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -29,7 +30,7 @@ export default function Prepare({ param }) {
 
 // Todo lo que hay que decidir antes de entrenar, en una pantalla: lugar, sustitutos, pesos de hoy y notas de la última vez
 function PrepareView({ tpl }) {
-  const { exMap, exercises, locations, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
+  const { exMap, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active } = useStore()
   const [locId, setLocId] = useState(() => [lastLocation, tpl.location_id, locations[0]?.id].find((id) => id && locations.some((l) => l.id === id)) || null)
   const loc = locations.find((l) => l.id === locId) || null
   const initial = useMemo(() => toBlocks(tpl.items), [tpl])
@@ -49,6 +50,16 @@ function PrepareView({ tpl }) {
   const minutes = aiMinutes(blocks, exMap)
   const fullMin = fit ? aiMinutes(fit.base, exMap) : minutes
   const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
+  // Recorrido por zonas del plano y versión ordenada para moverse menos
+  const route = zoneRoute(blocks, exMap, loc, machines)
+  const ordered = orderByZone(blocks, exMap, loc, machines)
+  const orderedRoute = ordered === blocks || ordered.every((b, i) => b === blocks[i]) ? route : zoneRoute(ordered, exMap, loc, machines)
+  const [sorted, setSorted] = useState(null) // cambios de zona antes de ordenar
+  const sortByZone = () => {
+    setSorted(route.length - 1)
+    setBlocks(ordered)
+    if (fit) setFit({ ...fit, base: orderByZone(fit.base, exMap, loc, machines) })
+  }
   const pickTime = (min) => {
     const base = fit ? fit.base : blocks
     if (!min) { setBlocks(base); setFit(null); return }
@@ -149,6 +160,21 @@ function PrepareView({ tpl }) {
         </div>
       )}
 
+      {route.length > 1 && (
+        <div className="card col gap prep-route">
+          <div className="lbl"><Icon n="map" /> Recorrido por {loc.name}</div>
+          <div className="route">
+            {route.map((st, k) => (
+              <span key={k} className="route-step">{k > 0 && <Icon n="right" />}<span className="chip static"><span className="zone-dot" style={{ background: st.zone?.color || 'var(--mut)' }} />{st.zone?.name || 'Zona'}{st.n > 1 ? ` · ${st.n}` : ''}</span></span>
+            ))}
+          </div>
+          <div className="muted small">{route.length - 1} cambio{route.length === 2 ? '' : 's'} de zona{sorted != null && sorted > route.length - 1 ? ` (antes ${sorted}).` : '.'}</div>
+          {orderedRoute.length < route.length && (
+            <button className="btn small" onClick={sortByZone}><Icon n="map" /> Ordenar para moverme menos ({route.length - 1} → {orderedRoute.length - 1} cambios)</button>
+          )}
+        </div>
+      )}
+
       <h2>Plan de hoy</h2>
       <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo o quitarlo. Los cambios son solo para hoy.</p>
       <AiBlocks blocks={blocks} loc={loc} onChange={setBlocks} extra={extra} />
@@ -157,7 +183,7 @@ function PrepareView({ tpl }) {
         {changed && (
           <div className="row gap wrap">
             <label className="check grow"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar también los cambios en la rutina</label>
-            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false); setFit(null) }}><Icon n="undo" /> Deshacer cambios</button>
+            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false); setFit(null); setSorted(null) }}><Icon n="undo" /> Deshacer cambios</button>
           </div>
         )}
         <button className="btn primary block big" disabled={!blocks.length} onClick={start}><Icon n="play" /> Empezar</button>
