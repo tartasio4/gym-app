@@ -195,7 +195,7 @@ export function StoreProvider({ children }) {
     const row = {
       id: t.id || crypto.randomUUID(), user_id: userId, name: t.name ?? prev?.name, location_id: t.location_id !== undefined ? t.location_id || null : prev?.location_id || null,
       items: t.items ?? prev?.items ?? [], notes: t.notes !== undefined ? t.notes || null : prev?.notes || null,
-      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), variant_of: keep('variant_of'), active: !!keep('active'), updated_at: new Date().toISOString(),
+      program_id: keep('program_id'), program_day: keep('program_day'), weekday: keep('weekday'), bag: keep('bag'), fav: !!keep('fav'), tags: keep('tags'), variant_of: keep('variant_of'), active: !!keep('active'), image: keep('image'), archived: !!keep('archived'), updated_at: new Date().toISOString(),
     }
     tplRef.current = [row, ...tplRef.current.filter((x) => x.id !== row.id)]
     setTemplates(tplRef.current)
@@ -213,8 +213,8 @@ export function StoreProvider({ children }) {
   progRef.current = programs
   const saveProgram = (p) => {
     const prev = p.id ? progRef.current.find((x) => x.id === p.id) : null
-    // cycle: vueltas y progresión (cycle.js); active/rota: programa activo y su vuelta (queue.js); se conservan si no se pasan
-    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name ?? prev?.name, notes: p.notes !== undefined ? p.notes || null : prev?.notes || null, cycle: p.cycle !== undefined ? p.cycle : prev?.cycle ?? null, active: p.active !== undefined ? !!p.active : !!prev?.active, rota: p.rota !== undefined ? p.rota : prev?.rota ?? null, updated_at: new Date().toISOString() }
+    // cycle: vueltas y progresión (cycle.js); active/rota: programa activo y su vuelta (queue.js); image/archived: portada y archivado; se conservan si no se pasan
+    const row = { id: p.id || crypto.randomUUID(), user_id: userId, name: p.name ?? prev?.name, notes: p.notes !== undefined ? p.notes || null : prev?.notes || null, cycle: p.cycle !== undefined ? p.cycle : prev?.cycle ?? null, active: p.active !== undefined ? !!p.active : !!prev?.active, rota: p.rota !== undefined ? p.rota : prev?.rota ?? null, image: p.image !== undefined ? p.image : prev?.image ?? null, archived: p.archived !== undefined ? !!p.archived : !!prev?.archived, updated_at: new Date().toISOString() }
     setPrograms((l) => (l.some((x) => x.id === row.id) ? l.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...l, { ...row, created_at: row.updated_at }]))
     enqueue({ type: 'upsert', table: 'programs', row })
     return row

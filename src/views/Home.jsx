@@ -10,6 +10,7 @@ import { todayRoutine, weekKey } from '../week'
 import { aiMinutes } from '../components/AiBlocks'
 import { toBlocks } from '../blocks'
 import { movePart, partOf, removePart, reviewPlan } from '../planned'
+import Cover, { tplCover } from '../components/Cover'
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString()
 // «Tu semana» (planificar por días) es opcional: se activa en Ajustes
@@ -92,6 +93,7 @@ export default function Home() {
             <p className="small home-done"><Icon n="check" /> Hoy ya hiciste {doneToday.map((s) => `«${s.name}»`).join(' y ')}. <button className="link" onClick={() => go('historial', doneToday[0].id)}>Ver</button></p>
           )}
           <div className="card today-big">
+            <Cover c={tplCover(top.next, exMap)} size="hero" className="today-cover" />
             <div className="muted small today-kicker"><Icon n="sparkles" /> {ranked.length > 1 ? 'Te sugiero' : 'Te toca'}{reminder?.time ? ` · a las ${reminder.time}` : ''}</div>
             <div className="muted small ellip">{top.p ? <><Icon n="layers" /> {top.p.name}</> : <><Icon n="routines" /> Rutina suelta</>}</div>
             <div className="today-title">{top.next.name}</div>
@@ -147,7 +149,7 @@ const savedAgo = (d) => { const a = new Date(d), b = new Date(); a.setHours(0, 0
 
 // Sesión guardada en Preparar con «Guardar para luego» (solo una; se borra al empezarla)
 function PlannedCard() {
-  const { plan, savePlan, deletePlan, startSession, active, exMap, pace, locations } = useStore()
+  const { plan, savePlan, deletePlan, startSession, active, exMap, pace, locations, templates } = useStore()
   const min = Math.round(aiMinutes(toBlocks(plan.items), exMap, pace))
   const ploc = locations.find((l) => l.id === plan.location_id)
   const nOf = (id) => plan.items.filter((it) => partOf(plan, it) === id).length
@@ -164,6 +166,7 @@ function PlannedCard() {
   }
   return (
     <div className="card today-big planned">
+      <Cover c={tplCover(templates.find((t) => t.id === plan.parts[0]?.tpl_id) || { items: plan.items }, exMap)} size="hero" className="today-cover" />
       <div className="muted small today-kicker"><Icon n="bookmark" /> Tu sesión preparada{plan.saved_at ? ` · guardada ${savedAgo(plan.saved_at)}` : ''}</div>
       <div className="today-title">{plan.name}</div>
       <div className="muted small">≈ {min} min · {plan.items.length} ejercicio{plan.items.length === 1 ? '' : 's'}{ploc ? ` · ${ploc.name}` : ''}</div>

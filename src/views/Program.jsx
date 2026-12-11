@@ -7,8 +7,12 @@ import { blockMinutes, toBlocks } from '../blocks'
 import { estMinutes } from '../pace'
 import { WD_SHORT, WEEKDAYS, programDays, programToday, weekdayFromName } from '../programs'
 import { initRota, queueDays, queueEntries, skipRota } from '../queue'
+import Cover, { CoverPicker, progCover, tplCover } from '../components/Cover'
+import { DragGhost, useDnd } from '../components/dnd'
+import { useWide } from '../components/useWide'
 import { CYCLE_MODES, DEFAULT_CYCLE, cycleInfo, cycleLabel, programRound, raiseBase, stepFor, ymdToday } from '../cycle'
 
+export const nEj = (n) => `${n} ejercicio${n === 1 ? '' : 's'}`
 export const tplMinutes = (t, exMap, pace) => Math.round(pace ? estMinutes(toBlocks(t.items), exMap, pace) : toBlocks(t.items).reduce((a, b) => a + blockMinutes(b, exMap), 0))
 
 export default function Program({ param }) {
@@ -27,7 +31,7 @@ export default function Program({ param }) {
 // ---------- Crear: nombre y, si quieres, rutinas sueltas que ya tengas ----------
 function NewProgram() {
   const { templates, saveProgram, saveTemplate } = useStore()
-  const loose = templates.filter((t) => !t.program_id)
+  const loose = templates.filter((t) => !t.program_id && !t.archived)
   const [name, setName] = useState('')
   const [sel, setSel] = useState([])
   const [empty, setEmpty] = useState(0)
@@ -64,7 +68,7 @@ function NewProgram() {
               return (
                 <button key={t.id} className={'item' + (n >= 0 ? ' sel' : '')} onClick={() => toggle(t.id)}>
                   <span className={'day-num' + (n >= 0 ? ' on' : '')}>{n >= 0 ? n + 1 : <Icon n="plus" />}</span>
-                  <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios</div></div>
+                  <div className="grow"><b>{t.name}</b><div className="muted small">{nEj(t.items.length)}</div></div>
                 </button>
               )
             })}
@@ -83,7 +87,9 @@ function NewProgram() {
 function ProgramView({ p }) {
   const { templates, history, exMap, pace, saveProgram, deleteProgram, saveTemplate } = useStore()
   const days = programDays(templates, p.id)
-  const loose = templates.filter((t) => !t.program_id)
+  const loose = templates.filter((t) => !t.program_id && !t.archived)
+  const wide = useWide()
+  const [picking, setPicking] = useState(false)
   const [name, setName] = useState(p.name)
   const [notes, setNotes] = useState(p.notes || '')
   const [adding, setAdding] = useState(false)
@@ -99,14 +105,28 @@ function ProgramView({ p }) {
   const setWeekday = (t, wd) => saveTemplate({ id: t.id, weekday: wd || null })
   const release = (t) => { if (!confirm(`¿Sacar «${t.name}» del programa? Seguirá en tus rutinas como rutina suelta.`)) return; saveTemplate({ id: t.id, program_id: null, program_day: null, weekday: null }); renumber(days.filter((x) => x.id !== t.id)) }
   const newDay = () => { const t = saveTemplate({ name: `Día ${days.length + 1}`, items: [], program_id: p.id, program_day: days.length + 1 }); go('rutinas', t.id) }
-  const addExisting = (t) => { saveTemplate({ id: t.id, program_id: p.id, program_day: days.length + 1, weekday: t.weekday || weekdayFromName(t.name) }); setAdding(false) }
+  const addExisting = (t, at = days.length) => {
+    const n = [...days]; n.splice(Math.min(at, n.length), 0, t)
+    n.forEach((x, i) => { if (x.id === t.id) saveTemplate({ id: t.id, program_id: p.id, program_day: i + 1, weekday: t.weekday || weekdayFromName(t.name) }); else if (x.program_day !== i + 1) saveTemplate({ id: x.id, program_day: i + 1 }) })
+    setAdding(false)
+  }
+  // Arrastrar: reordenar días o soltar una rutina del panel lateral (ordenador)
+  const onDrop = (pl, over) => {
+    if (pl.kind === 'pday') {
+      const n = [...days]; const [d] = n.splice(pl.i, 1)
+      const to = Math.min(over.i, days.length)
+      n.splice(to > pl.i ? to - 1 : to, 0, d); renumber(n)
+    } else if (pl.kind === 'ptpl') { const t = templates.find((x) => x.id === pl.id); if (t) addExisting(t, over.i) }
+  }
+  const { drag, start: dragStart, clickGuard } = useDnd(onDrop)
+  const dropAt = drag?.over ? drag.over.i : null
   const start = (t) => {
     if (!t.items.length) { go('rutinas', t.id); return }
     go('preparar', t.id)
   }
   const saveMeta = () => { if (name.trim() && (name.trim() !== p.name || (notes || null) !== (p.notes || null))) saveProgram({ ...p, name: name.trim(), notes }) }
   const duplicate = () => {
-    const copy = saveProgram({ name: `${p.name} (copia)`, notes: p.notes })
+    const copy = saveProgram({ name: `${p.name} (copia)`, notes: p.notes, image: p.image || null })
     days.forEach((t, i) => saveTemplate({ name: t.name, location_id: t.location_id, items: t.items.map((it) => ({ ...it })), notes: t.notes, program_id: copy.id, program_day: i + 1, weekday: t.weekday }))
     go('programa', copy.id)
   }
@@ -116,9 +136,18 @@ function ProgramView({ p }) {
     deleteProgram(p.id, withDays); go('rutinas')
   }
 
+  const archive = () => { saveProgram({ id: p.id, archived: !p.archived, ...(!p.archived ? { active: false } : {}) }); if (!p.archived) go('rutinas') }
+  const c = progCover(p, days, exMap)
+
   return (
-    <div className="page">
+    <div className={'page program-page' + (wide ? ' prog-wide' : '')}>
+      <div className="prog-main">
       <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+      <Cover c={c} size="hero" className="prog-hero">
+        <button className="cover-btn" onClick={() => setPicking(true)}><Icon n="camera" /> Imagen</button>
+        <div className="cover-over"><div className="grow"><b className="prog-title">{p.name}</b><div className="small muted">{days.length} {days.length === 1 ? 'día' : 'días'}{p.active ? ` · activo · vuelta ${p.rota?.round || 1}` : ''}{p.archived ? ' · archivado' : ''}</div></div></div>
+      </Cover>
+      {picking && <CoverPicker title={`Imagen de «${p.name}»`} c={c} onPick={(v) => saveProgram({ id: p.id, image: v })} onClose={() => setPicking(false)} />}
       <div className="card">
         <label>Programa<input className="prog-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={saveMeta} /></label>
         <label>Notas<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveMeta} placeholder="Objetivo, cómo progresar, de dónde sale…" /></label>
@@ -149,13 +178,16 @@ function ProgramView({ p }) {
       )}
 
       <h2>Días</h2>
+      {wide && <p className="muted small">Arrastra los días por el asa para cambiar el orden, o una rutina del panel de la derecha para añadirla.</p>}
       <div className="list">
         {days.map((t, i) => (
-          <div key={t.id} className="item prog-day">
+          <div key={t.id} className={'item prog-day' + (dropAt === i ? ' drop-before' : '') + (dropAt === i + 1 && i === days.length - 1 ? ' drop-after' : '')} data-drop-pday={i}>
+            {wide && <span className="grip" onPointerDown={(e) => dragStart(e, { kind: 'pday', i }, t.name)} aria-hidden="true"><Icon n="grip" /></span>}
+            <Cover c={tplCover(t, exMap)} size="thumb" />
             <span className="day-num on">{i + 1}</span>
-            <button className="link-row grow" onClick={() => go('rutinas', t.id)}>
+            <button className="link-row grow" onClick={clickGuard(() => go('rutinas', t.id))}>
               <b>{t.name}</b>
-              <div className="muted small">{t.items.length ? `${t.items.length} ejercicios · ≈ ${tplMinutes(t, exMap, pace)} min` : 'Vacía: toca para añadir ejercicios'}</div>
+              <div className="muted small">{t.items.length ? `${nEj(t.items.length)} · ≈ ${tplMinutes(t, exMap, pace)} min` : 'Vacía: toca para añadir ejercicios'}</div>
             </button>
             <select className="wd-select" value={t.weekday || ''} onChange={(e) => setWeekday(t, +e.target.value)} aria-label="Día de la semana">
               <option value="">Sin día</option>
@@ -170,6 +202,7 @@ function ProgramView({ p }) {
           </div>
         ))}
         {!days.length && <p className="muted center">Aún no hay días. Añade uno nuevo o una rutina que ya tengas.</p>}
+        {wide && <div className={'prog-drop-end' + (dropAt === Infinity || (dropAt === days.length && drag?.payload.kind === 'ptpl') ? ' over' : '')} data-drop-pend="">{drag ? 'Suelta aquí para ponerla al final' : 'Suelta aquí una rutina para añadirla como día nuevo'}</div>}
       </div>
       <div className="row gap wrap prog-add">
         <button className="btn grow" onClick={newDay}><Icon n="plus" /> Nuevo día</button>
@@ -179,15 +212,20 @@ function ProgramView({ p }) {
 
       <div className="row gap wrap prog-foot">
         <button className="btn grow" onClick={duplicate}><Icon n="copy" /> Duplicar programa</button>
+        <button className="btn grow" onClick={archive}><Icon n={p.archived ? 'undo' : 'bookmark'} /> {p.archived ? 'Recuperar programa' : 'Archivar programa'}</button>
         <button className="btn danger grow" onClick={remove}><Icon n="trash" /> Borrar programa</button>
       </div>
+      </div>
+
+      {wide && <ProgSide loose={loose} start={dragStart} clickGuard={clickGuard} onAdd={(t) => addExisting(t)} onNew={newDay} />}
+      <DragGhost drag={drag} />
 
       {adding && (
         <Modal title="Añadir rutina al programa" onClose={() => setAdding(false)}>
           <div className="list">
             {loose.map((t) => (
               <button key={t.id} className="item" onClick={() => addExisting(t)}>
-                <div className="grow"><b>{t.name}</b><div className="muted small">{t.items.length} ejercicios</div></div>
+                <div className="grow"><b>{t.name}</b><div className="muted small">{nEj(t.items.length)}</div></div>
                 <Icon n="plus" />
               </button>
             ))}
@@ -195,6 +233,37 @@ function ProgramView({ p }) {
         </Modal>
       )}
     </div>
+  )
+}
+
+// ---------- Panel lateral (ordenador): tus rutinas sueltas para añadir al programa ----------
+function ProgSide({ loose, start, clickGuard, onAdd, onNew }) {
+  const { exMap, pace } = useStore()
+  const [q, setQ] = useState('')
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const list = loose.filter((t) => !q || norm(t.name + ' ' + (t.tags || []).join(' ')).includes(norm(q)))
+  return (
+    <aside className="prog-side">
+      <div className="ed-lib-in">
+        <h3><Icon n="routines" /> Tus rutinas</h3>
+        <div className="search"><Icon n="search" /><input placeholder="Buscar rutina…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="muted small">Arrastra una rutina a los días, o pulsa <Icon n="plus" /> para ponerla al final. Solo salen las sueltas (las de otros programas siguen en el suyo).</div>
+        <div className="lib-list">
+          {list.map((t) => (
+            <div key={t.id} className="lib-row" onPointerDown={(ev) => start(ev, { kind: 'ptpl', id: t.id }, t.name)}>
+              <Cover c={tplCover(t, exMap)} size="thumb" />
+              <button className="link-row grow" onClick={clickGuard(() => go('rutinas', t.id))}>
+                <b>{t.name}</b>
+                <div className="muted small">{t.items.length ? `${nEj(t.items.length)} · ≈ ${tplMinutes(t, exMap, pace)} min` : 'Vacía'}</div>
+              </button>
+              <button className="icon add" onClick={clickGuard(() => onAdd(t))} aria-label={'Añadir ' + t.name}><Icon n="plus" /></button>
+            </div>
+          ))}
+          {!list.length && <p className="muted center small">{loose.length ? 'Ninguna coincide.' : 'No tienes rutinas sueltas.'}</p>}
+        </div>
+        <button className="btn block" onClick={onNew}><Icon n="plus" /> Nueva rutina para este programa</button>
+      </div>
+    </aside>
   )
 }
 

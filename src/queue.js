@@ -65,7 +65,7 @@ export function programOfTemplate(t, templates) {
 export function queueEntries(templates, programs, history, { justDone } = {}) {
   const out = []
   for (const p of programs) {
-    if (!p.active) continue
+    if (!p.active || p.archived) continue
     const days = queueDays(templates, p.id)
     if (!days.length) continue
     let rota = rotaOf(p, days, history)
@@ -76,7 +76,7 @@ export function queueEntries(templates, programs, history, { justDone } = {}) {
     out.push({ key: 'p:' + p.id, p, days, rota, pend, next, pos: days.indexOf(next) + 1, canSkip: pend.length > 1 })
   }
   for (const t of templates) {
-    if (!t.active || t.program_id || !t.items.length || programOfTemplate(t, templates)) continue
+    if (!t.active || t.archived || t.program_id || !t.items.length || programOfTemplate(t, templates)) continue
     out.push({ key: 't:' + t.id, t, next: t, days: [t], pend: [t], canSkip: false })
   }
   return out

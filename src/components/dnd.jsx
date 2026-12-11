@@ -4,6 +4,7 @@
 //   data-drop-item={b}:{i}       ejercicio i del bloque b (soltar antes o después según la mitad)
 //   data-drop-newblock           zona para crear un bloque nuevo con lo que se suelta
 //   data-drop-day={1-7}          día del planificador semanal (payload.kind = 'day')
+//   data-drop-pday={i}           día i de un programa; data-drop-pend: al final (payload.kind = 'pday' o 'ptpl')
 import { useEffect, useRef, useState } from 'react'
 
 export function useDnd(onDrop) {
@@ -20,6 +21,11 @@ export function useDnd(onDrop) {
       const el = document.elementFromPoint(x, y)
       if (!el) return null
       if (payload.kind === 'day') { const d = el.closest('[data-drop-day]'); return d ? { wd: +d.dataset.dropDay } : null }
+      if (payload.kind === 'pday' || payload.kind === 'ptpl') { // días de un programa (reordenar o soltar una rutina)
+        const row = el.closest('[data-drop-pday]')
+        if (row) { const i = +row.dataset.dropPday, r = row.getBoundingClientRect(); return { i: y < r.top + r.height / 2 ? i : i + 1 } }
+        return el.closest('[data-drop-pend]') ? { i: Infinity } : null
+      }
       if (payload.kind === 'block') {
         const card = el.closest('[data-block-card]')
         if (!card) return el.closest('[data-drop-newblock]') ? { block: Infinity } : null

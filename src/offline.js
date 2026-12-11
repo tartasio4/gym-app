@@ -18,6 +18,7 @@ export function routineImages(t, exMap, machines = []) {
   const urls = exs.flatMap((e) => (e.images || []).map(imgSrc))
   const ids = new Set(exs.map((e) => e.id))
   for (const m of machines) if (m.image && (!t.location_id || m.location_id === t.location_id) && (m.exercise_ids || []).some((id) => ids.has(id))) urls.push(imgSrc(m.image))
+  if (t.image && !t.image.startsWith('cover:')) urls.push(imgSrc(t.image)) // portada
   return [...new Set(urls.filter((u) => /^https?:/.test(u)))]
 }
 

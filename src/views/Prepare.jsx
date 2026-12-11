@@ -25,6 +25,7 @@ import { musclesText } from '../components/Queue'
 import { queueEntries, rankEntries } from '../queue'
 import { tplMinutes } from './Program'
 import { clearReview, takeReview } from '../planned'
+import Cover, { tplCover } from '../components/Cover'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
@@ -224,6 +225,7 @@ function PrepareView({ tpl }) {
     <div className="page prep-page">
       <header className="top"><button className="link" onClick={() => (program ? go('programa', program.id) : go('inicio'))}><Icon n="back" /> {program ? program.name : 'Inicio'}</button>
         <button className="link small" onClick={() => go('rutinas', tpl.id)}><Icon n="edit" /> Editar rutina</button></header>
+      <Cover c={tplCover(tpl, exMap)} size="hero" className="prep-cover" />
       <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week} de ${cyc.weeks} · ` : ''}Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
       {fromPlan && <p className="small prep-fromplan"><Icon n="bookmark" /> Tu sesión preparada, tal como la guardaste.</p>}
       <h1>{segs.length ? segs.map((x, i) => (i ? <span key={x.t.id} className="prep-plus"> + {x.t.name}</span> : <span key={x.t.id}>{x.t.name}</span>)) : tpl.name}</h1>
@@ -428,7 +430,7 @@ function AddRoutineModal({ tpl, added, blocks, loc, onPick, onClose }) {
   const queue = rankEntries(queueEntries(templates, programs, real), real, exMap, loc, { extraLoad: muscleLoad(fromBlocks(blocks), exMap) })
     .filter((e) => !skip.has(e.next.id))
   const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const all = templates.filter((t) => t.items.length && !skip.has(t.id) && fold(t.name).includes(fold(q.trim())))
+  const all = templates.filter((t) => t.items.length && !t.archived && !skip.has(t.id) && fold(t.name).includes(fold(q.trim())))
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'))
   const progName = (t) => programs.find((p) => p.id === t.program_id)?.name
   const row = (t, sub, warn) => (

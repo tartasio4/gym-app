@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { MUSCLES, canWarmup, isAvailable, suggestProgression, warmupPlan } from '../data'
+import { EQUIPMENT, MUSCLES, canWarmup, isAvailable, suggestProgression, warmupPlan } from '../data'
 import { BLOCK_ORDER, BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockMinutes, blockSummary, fromBlocks, intervalCount, newBlock, newItem, toBlocks } from '../blocks'
 import { estMinutes } from '../pace'
 import { CategoryOptions, CreateExerciseButton, ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, catMatch, muscles, normName } from '../components/ui'
@@ -16,6 +16,8 @@ import RoutineList from './RoutineList'
 import { allTags, cleanTag } from '../tplmeta'
 import VariantModal from '../components/VariantModal'
 import { copyOf, familyOf } from '../variants'
+import Cover, { CoverPicker, tplCover } from '../components/Cover'
+import { muscleLoad } from '../recovery'
 import { DEFAULT_LADDER, LADDER_DIRS, isLadder, ladderFields, ladderRestText, ladderText, ladderTotal, unLadder } from '../ladder'
 
 export default function Templates({ param }) {
@@ -42,7 +44,8 @@ const URL_IN = /https?:\/\/[^\s<>"']+/
 function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   const { exMap, pace, locations, lastPerf, templates, saveTemplate } = useStore()
   const [variant, setVariant] = useState(false)
-  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null, tags: tpl.tags || null, fav: !!tpl.fav }))
+  const [t, setT] = useState(() => ({ name: tpl.name, location_id: tpl.location_id, id: tpl.id, notes: tpl.notes || '', bag: tpl.bag || null, tags: tpl.tags || null, fav: !!tpl.fav, image: tpl.image ?? null }))
+  const [coverOpen, setCoverOpen] = useState(false)
   const [blocks, setBlocks] = useState(() => { const b = toBlocks(tpl.items); return b.length ? b : [newBlock('normal')] })
   const [targetId, setTargetId] = useState(null) // bloque al que se añaden ejercicios desde la biblioteca
   const [picker, setPicker] = useState(null) // índice de bloque
@@ -123,6 +126,14 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
   // Duplicar / variantes: guarda antes lo que hayas cambiado aquí para no perderlo
   const family = tpl.id ? familyOf(tpl, templates) : []
   const duplicate = () => { const cur = saveTemplate(result()); const c = saveTemplate(copyOf(cur)); go('rutinas', c.id) }
+  // Archivar: deja de salir en la lista y en la cola (no se borra); se recupera desde «Archivadas»
+  const archive = () => {
+    if (valid) saveTemplate(result())
+    saveTemplate({ id: tpl.id, archived: !tpl.archived, ...(!tpl.archived ? { active: false } : {}) })
+    go('rutinas')
+  }
+  const cover = tplCover({ ...tpl, items: fromBlocks(blocks), image: t.image }, exMap)
+  const pickCover = (v) => { setT((x) => ({ ...x, image: v })); if (tpl.id) saveTemplate({ id: tpl.id, image: v }) }
 
   return (
     <div className="page editor-page">
@@ -132,6 +143,12 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
         <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
         {program && <p className="muted small prog-crumb"><Icon n="layers" /> Día {programDays(templates, program.id).findIndex((x) => x.id === tpl.id) + 1} de «{program.name}»{tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}</p>}
         <div className="card ed-head">
+          <div className="ed-cover">
+            <button className="rut-cover-btn" onClick={() => setCoverOpen(true)} aria-label="Cambiar la imagen"><Cover c={cover} size="thumb" /></button>
+            <div className="grow muted small">Imagen: sale en la lista, en Inicio y al preparar.{!t.image ? ' Ahora es automática.' : ''}</div>
+            <button className="btn small" onClick={() => setCoverOpen(true)}><Icon n="camera" /> Cambiar</button>
+          </div>
+          {tpl.archived && <p className="warn small ed-arch"><Icon n="bookmark" /> Archivada: no sale en la lista ni en la cola.</p>}
           <label>Nombre<input value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} placeholder="Ej.: Torso A, Pierna, WOD…" /></label>
           <label>Lugar habitual<LocationSelect allowNone value={t.location_id} onChange={(v) => setT({ ...t, location_id: v })} /></label>
           <TagsEditor value={t.tags || []} all={allTags(templates)} onChange={(tags) => setT({ ...t, tags: tags.length ? tags : null })} />
@@ -168,6 +185,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
             <div className="row gap wrap">
               <button className="btn small" disabled={!valid} onClick={duplicate}><Icon n="copy" /> Duplicar</button>
               <button className="btn small" disabled={!valid} onClick={() => setVariant(true)}><Icon n="swap" /> Crear variante</button>
+              {!program && <button className="btn small" onClick={archive}><Icon n={tpl.archived ? 'undo' : 'bookmark'} /> {tpl.archived ? 'Recuperar' : 'Archivar'}</button>}
             </div>
             {family.length > 1 && (
               <div className="ed-family small">
@@ -186,7 +204,9 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
         </div>
       </div>
 
-      <LibraryPanel loc={loc} target={blocks[tgt]} start={start} clickGuard={clickGuard} onAdd={(ex) => addEx(ex)} onInfo={setInfo} />
+      <LibraryPanel loc={loc} target={blocks[tgt]} start={start} clickGuard={clickGuard} onAdd={(ex) => addEx(ex)} onInfo={setInfo}
+        summary={<EditorSummary blocks={blocks} loc={loc} min={totalMin} />} />
+      {coverOpen && <CoverPicker title={`Imagen de «${t.name || 'la rutina'}»`} c={cover} onPick={pickCover} onClose={() => setCoverOpen(false)} />}
 
       <DragGhost drag={drag} />
       {variant && <VariantModal tpl={{ ...tpl, ...result() }} onClose={() => setVariant(false)} onCreated={(row) => { saveTemplate(result()); setVariant(false); go('rutinas', row.id) }} />}
@@ -445,8 +465,9 @@ function Num({ label, v, on, step = 1 }) {
 }
 
 // Biblioteca lateral (pantallas grandes): buscar y arrastrar ejercicios a la rutina
-function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
+function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo, summary }) {
   const { exercises } = useStore()
+  const [tab, setTab] = useState('ej')
   const [q, setQ] = useState('')
   const [muscle, setMuscle] = useState('')
   const [cat, setCat] = useState('')
@@ -458,7 +479,11 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
   return (
     <aside className="ed-lib">
       <div className="ed-lib-in">
-        <h3><Icon n="exercises" /> Biblioteca</h3>
+        <div className="rut-tabs ed-lib-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'ej'} className={tab === 'ej' ? 'on' : ''} onClick={() => setTab('ej')}><Icon n="exercises" /> Ejercicios</button>
+          <button role="tab" aria-selected={tab === 'res'} className={tab === 'res' ? 'on' : ''} onClick={() => setTab('res')}><Icon n="chart" /> Resumen</button>
+        </div>
+        {tab === 'res' ? summary : <>
         <div className="search"><Icon n="search" /><input placeholder="Buscar ejercicio…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="row gap">
           <select value={muscle} onChange={(e) => setMuscle(e.target.value)}>
@@ -483,9 +508,46 @@ function LibraryPanel({ loc, target, start, clickGuard, onAdd, onInfo }) {
           {!list.length && <p className="muted center">No hay ejercicios con esos filtros.</p>}
           <CreateExerciseButton q={q} onClick={() => setCreating({ name: q.trim() })} />
         </div>
+        </>}
       </div>
       {creating && <ExerciseForm initial={creating} onClose={() => setCreating(null)} onSaved={(ex) => { setCreating(null); setQ(''); onAdd(ex) }} />}
     </aside>
+  )
+}
+
+// Resumen de la rutina mientras se edita (panel derecho en el ordenador): duración, series por músculo y material
+function EditorSummary({ blocks, loc, min }) {
+  const { exMap } = useStore()
+  const items = fromBlocks(blocks)
+  const work = blocks.filter((b) => !GUIDE_ONLY.has(b.type))
+  const nSets = work.reduce((a, b) => a + b.items.reduce((s, it) => s + (GROUPED.has(b.type) ? (+b.rounds || 1) : +it.sets || 0), 0), 0)
+  const load = Object.entries(muscleLoad(items, exMap)).sort((a, b) => b[1] - a[1])
+  const max = load[0]?.[1] || 1
+  const eq = [...new Set(items.flatMap((i) => exMap[i.exercise_id]?.equipment || []))]
+  const fmt = (n) => String(Math.round(n * 2) / 2).replace('.', ',')
+  return (
+    <div className="ed-sum">
+      <div className="ed-sum-kpis">
+        <div><b>≈ {min}</b><span className="muted small">min</span></div>
+        <div><b>{items.length}</b><span className="muted small">ejercicios</span></div>
+        <div><b>{nSets}</b><span className="muted small">series</span></div>
+      </div>
+      <h4>Series por músculo</h4>
+      {load.length ? (
+        <div className="ed-bars">
+          {load.map(([m, v]) => (
+            <div key={m} className="ed-bar"><span className="ed-bar-l">{MUSCLES[m] || m}</span><span className="ed-bar-t"><span style={{ width: `${(v / max) * 100}%` }} /></span><span className="ed-bar-v">{fmt(v)}</span></div>
+          ))}
+        </div>
+      ) : <p className="muted small">Añade ejercicios para ver qué músculos trabaja.</p>}
+      <p className="muted small">Principal = 1 serie, secundario = media. Sin calentamiento ni estiramiento.</p>
+      <h4>Material</h4>
+      {eq.length ? (
+        <ul className="ed-eq">
+          {eq.map((k) => { const ok = !loc || loc.equipment.includes(k); return <li key={k} className={ok ? '' : 'warn'}><Icon n={ok ? 'check' : 'warn'} /> {EQUIPMENT[k] || k}{!ok ? ` · no hay en ${loc.name}` : ''}</li> })}
+        </ul>
+      ) : <p className="muted small">{items.length ? 'Sin material: se puede hacer en cualquier sitio.' : '—'}</p>}
+    </div>
   )
 }
 

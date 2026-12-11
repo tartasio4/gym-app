@@ -9,6 +9,7 @@ import { initRota, pendingOf, programOfTemplate, queueDays, queueEntries, rankEn
 import { recentLoad } from '../recovery'
 import { cycleInfo, cycleLabel } from '../cycle'
 import { tplMinutes } from '../views/Program'
+import Cover, { tplCover } from './Cover'
 
 const real = (history) => history.filter((s) => s.source !== 'rapido')
 
@@ -93,8 +94,8 @@ export function DaysModal({ e, onClose, onPick }) {
 export function ActiveModal({ onClose }) {
   const { templates, programs, history, saveProgram, saveTemplate } = useStore()
   const [all, setAll] = useState(false)
-  const progs = programs.map((p) => ({ p, days: queueDays(templates, p.id) })).filter((x) => x.days.length)
-  const loose = templates.filter((t) => !t.program_id && t.items.length && !programOfTemplate(t, templates)).sort((a, b) => (!!b.active - !!a.active) || (!!b.fav - !!a.fav) || a.name.localeCompare(b.name))
+  const progs = programs.filter((p) => !p.archived).map((p) => ({ p, days: queueDays(templates, p.id) })).filter((x) => x.days.length)
+  const loose = templates.filter((t) => !t.program_id && !t.archived && t.items.length && !programOfTemplate(t, templates)).sort((a, b) => (!!b.active - !!a.active) || (!!b.fav - !!a.fav) || a.name.localeCompare(b.name))
   const shown = all ? loose : loose.slice(0, 8)
   const toggleProg = (p, days, on) => saveProgram({ id: p.id, active: on, ...(on && !p.rota ? { rota: initRota(days, real(history)) } : {}) })
   return (
@@ -135,6 +136,7 @@ export function QueueList({ list, loc, onPrepare, onSkip, onDays, showRepeats })
     <div className="list">
       {list.map((e) => (
         <div key={e.key} className="item q-item">
+          <Cover c={tplCover(e.next, exMap)} size="thumb" />
           <div className="grow">
             <div className="muted small ellip"><Icon n={e.p ? 'layers' : 'routines'} /> {e.p ? e.p.name : 'Rutina suelta'}</div>
             <b>{e.next.name}</b>
