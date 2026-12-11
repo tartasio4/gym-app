@@ -31,6 +31,7 @@ export function StoreProvider({ children }) {
   const [machines, setMachines] = useState(() => ls.get('gym:machines', []))
   const [history, setHistory] = useState(() => ls.get('gym:history', []))
   const [weekPlans, setWeekPlans] = useState(() => ls.get('gym:weekPlans', []))
+  const [plan, setPlan] = useState(() => ls.get('gym:plannedSession', null))
   const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
   const [active, setActive] = useState(() => ls.get('gym:active', null))
   const [pending, setPending] = useState(() => ls.get('gym:pending', []))
@@ -54,6 +55,7 @@ export function StoreProvider({ children }) {
   useEffect(() => ls.set('gym:machines', machines), [machines])
   useEffect(() => ls.set('gym:history', history), [history])
   useEffect(() => ls.set('gym:weekPlans', weekPlans), [weekPlans])
+  useEffect(() => ls.set('gym:plannedSession', plan), [plan])
   useEffect(() => ls.set('gym:settings', settings), [settings])
   useEffect(() => ls.set('gym:active', active), [active])
   useEffect(() => ls.set('gym:pending', pending), [pending])
@@ -64,7 +66,7 @@ export function StoreProvider({ children }) {
     if (!userId) return
     dirtyRef.current = new Map()
     const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10)
-    const [ex, lo, te, hi, se, pr, ma, wp] = await Promise.all([
+    const [ex, lo, te, hi, se, pr, ma, wp, ps] = await Promise.all([
       supabase.from('exercises').select('*').order('name'),
       supabase.from('locations').select('*').order('created_at'),
       supabase.from('templates').select('*').order('updated_at', { ascending: false }),
@@ -73,6 +75,7 @@ export function StoreProvider({ children }) {
       supabase.from('programs').select('*').order('created_at'),
       supabase.from('machines').select('*').order('created_at'),
       supabase.from('week_plans').select('*').gte('week', since),
+      supabase.from('planned_sessions').select('*'),
     ])
     const touched = new Map(dirtyRef.current)
     for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
@@ -90,13 +93,14 @@ export function StoreProvider({ children }) {
     if (pr.data) setPrograms((l) => merge('programs', pr.data, l))
     if (ma.data) setMachines((l) => merge('machines', ma.data, l))
     if (wp.data) setWeekPlans((l) => merge('week_plans', wp.data, l, (r) => r.week))
+    if (ps.data && !touched.has('planned_sessions:plan')) setPlan(ps.data[0]?.plan?.parts?.length ? ps.data[0].plan : null)
   }, [userId])
 
   useEffect(() => {
     if (!userId) return
     const prev = ls.get('gym:user', null)
     if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
-      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setHistory([]); setSettings([]); setActive(null); setPending([])
+      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setPlan(null); setHistory([]); setSettings([]); setActive(null); setPending([])
     }
     ls.set('gym:user', userId)
     reload()
@@ -232,6 +236,17 @@ export function StoreProvider({ children }) {
     enqueue({ type: 'upsert', table: 'week_plans', row, onConflict: 'user_id,week', key: week })
   }
 
+  // ---- Sesión preparada para luego (solo una): { name, location_id, parts: [{ tpl_id, name }], items, saved_at }
+  const savePlan = (p) => {
+    const row = { user_id: userId, plan: { ...p, saved_at: new Date().toISOString() }, updated_at: new Date().toISOString() }
+    setPlan(row.plan)
+    enqueue({ type: 'upsert', table: 'planned_sessions', row, onConflict: 'user_id', key: 'plan' })
+  }
+  const deletePlan = () => {
+    setPlan(null)
+    enqueue({ type: 'delete', table: 'planned_sessions', match: { user_id: userId }, key: 'plan' })
+  }
+
   // ---- Ejercicios propios (los comunes no se pueden cambiar)
   const saveExercise = (ex) => {
     const row = {
@@ -321,7 +336,8 @@ export function StoreProvider({ children }) {
       return ns
     })
   }
-  const finishSession = () => {
+  // count: false = no cuenta como hecho en el programa (p. ej. una prueba de pocos segundos)
+  const finishSession = ({ count = true } = {}) => {
     if (!active) return
     clearTimeout(syncTimer.current)
     // el calentamiento y el estiramiento son solo una guía: no se guardan
@@ -329,7 +345,7 @@ export function StoreProvider({ children }) {
     // si es un día de un programa (o una variante suya), cuenta como hecho en su vuelta
     // y lo mismo con las rutinas añadidas en Preparar (`target.src`)
     const rotas = {}
-    for (const id of sessionTplIds(s)) {
+    for (const id of count ? sessionTplIds(s) : []) {
       const day = programOfTemplate(tplRef.current.find((t) => t.id === id), tplRef.current)
       const prog = day && progRef.current.find((p) => p.id === day.program_id)
       if (!prog) continue
@@ -369,7 +385,18 @@ export function StoreProvider({ children }) {
     enqueue({ type: 'upsert', table: 'sessions', row: { ...row, updated_at: new Date().toISOString() } })
     return row
   }
+  // Borrar una sesión deshace su marca en la vuelta de su programa
   const deleteSession = (id) => {
+    const s = history.find((x) => x.id === id)
+    if (s && s.source !== 'rapido') {
+      for (const tid of sessionTplIds(s)) {
+        const day = programOfTemplate(tplRef.current.find((t) => t.id === tid), tplRef.current)
+        const prog = day && progRef.current.find((p) => p.id === day.program_id)
+        // solo si es la última vez que se hizo ese día (si no, la marca es de una sesión más reciente)
+        const newer = history.some((h) => h.id !== id && h.finished_at && h.started_at > s.started_at && sessionTplIds(h).some((x) => programOfTemplate(tplRef.current.find((t) => t.id === x), tplRef.current)?.id === day.id))
+        if (!newer && prog?.rota?.done?.includes(day.id)) saveProgram({ id: prog.id, rota: { ...prog.rota, done: prog.rota.done.filter((x) => x !== day.id) } })
+      }
+    }
     setHistory((h) => h.filter((s) => s.id !== id))
     enqueue({ type: 'delete', table: 'sessions', match: { id } })
   }
@@ -378,7 +405,7 @@ export function StoreProvider({ children }) {
   const pace = useMemo(() => computePace(history, templates, exMap), [history, templates, exMap])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, history, active, lastLocation,
+    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },

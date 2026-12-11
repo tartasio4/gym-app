@@ -8,6 +8,7 @@ import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlock
 import ExtendSession from '../components/ExtendSession'
 import { QueueList, useQueue } from '../components/Queue'
 import { sessionTplIds } from '../programs'
+import { programOfTemplate, queueDays } from '../queue'
 import { isLadder, ladderProgression, ladderRest, ladderRestText, ladderText } from '../ladder'
 import ZoneTag from '../components/ZoneTag'
 import { byZone } from '../plan'
@@ -16,6 +17,14 @@ import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
 import { remainingMinutes } from '../pace'
 import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
+
+// Días de programa que hay en la sesión: [{ n, name }]
+const sessionDays = (s, templates) => sessionTplIds(s).map((id) => {
+  const day = programOfTemplate(templates.find((t) => t.id === id), templates)
+  if (!day) return null
+  const n = queueDays(templates, day.program_id).findIndex((d) => d.id === day.id) + 1
+  return n ? { n, name: day.name } : null
+}).filter(Boolean)
 
 const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
 
@@ -99,11 +108,19 @@ export default function Session() {
     setModal(null)
   }
 
+  // Al terminar: sin ninguna serie hecha se ofrece descartarla; con menos de la mitad, si cuenta en el programa
   const finish = () => {
+    const work = items.filter((i) => !GUIDE_ONLY.has(i.target?.block?.type))
+    const total = work.reduce((a, i) => a + i.sets.length, 0)
+    const done = work.reduce((a, i) => a + i.sets.filter((x) => x.done).length, 0)
+    const days = sessionDays(active, st.templates)
+    if (!done) return setModal({ type: 'end', empty: true, days })
+    if (days.length && done < total / 2) return setModal({ type: 'end', days, done, total })
     const pend = items.filter((i) => i.status === 'pending').length
     if (pend && !confirm(`Quedan ${pend} ejercicios sin hacer. ¿Terminar igualmente?`)) return
     setSummary(finishSession())
   }
+  const endAs = (count) => { setModal(null); setSummary(finishSession({ count })) }
 
   // Lo que viene después del descanso, para ir preparando la máquina
   const nextUp = (() => {
@@ -240,6 +257,30 @@ export default function Session() {
       {modal?.type === 'sub' && modalItem && (
         <SubPicker item={modalItem} ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
           onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />
+      )}
+      {modal?.type === 'end' && (
+        <Modal title={modal.empty ? 'No has hecho ninguna serie' : 'Has hecho poco de la sesión'} onClose={() => setModal(null)}>
+          {modal.empty ? (
+            <>
+              <p>¿Era una prueba? Si la descartas no queda en el historial{modal.days.length ? ' ni cuenta en tu programa' : ''}.</p>
+              <div className="col-btns">
+                <button className="btn primary block" onClick={() => { setModal(null); discardSession(); go('inicio') }}><Icon n="trash" /> Descartar</button>
+                <button className="btn block" onClick={() => endAs(false)}>Guardar sin contar{modal.days.length ? ' en el programa' : ''}</button>
+                <button className="btn block" onClick={() => setModal(null)}><Icon n="play" /> Seguir entrenando</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Llevas {modal.done} de {modal.total} series. ¿Cuenta como hecho {modal.days.map((d) => `el día ${d.n} («${d.name}»)`).join(' y ')} en tu programa?</p>
+              <p className="muted small">Si dices que no, se guarda en el historial pero te lo volverá a sugerir.</p>
+              <div className="col-btns">
+                <button className="btn primary block" onClick={() => endAs(true)}><Icon n="check" /> Sí, cuenta como hecho</button>
+                <button className="btn block" onClick={() => endAs(false)}>No, guardar sin contar</button>
+                <button className="btn block" onClick={() => setModal(null)}><Icon n="play" /> Seguir entrenando</button>
+              </div>
+            </>
+          )}
+        </Modal>
       )}
       {modal?.type === 'adjust' && (
         <AdjustModal items={items} exMap={exMap} pace={pace} onClose={() => setModal(null)}

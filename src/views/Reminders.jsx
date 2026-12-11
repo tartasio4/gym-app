@@ -107,7 +107,12 @@ export default function Reminders({ open = false }) {
 }
 
 // Lo que puede tocar hoy: la siguiente de cada programa o rutina activos; si no hay, lo de «Tu semana» o el programa en bucle
-function todayOptions({ templates, programs, history, weekPlans }) {
+function todayOptions({ templates, programs, history, weekPlans, plan }) {
+  // la sesión preparada para luego va primero (como rutina para descargar sus fotos)
+  const pl = plan ? [{ id: 'plan:' + (plan.saved_at || ''), name: plan.name, items: plan.items, location_id: plan.location_id, plan: true }] : []
+  return [...pl, ...queueOptions({ templates, programs, history, weekPlans })]
+}
+function queueOptions({ templates, programs, history, weekPlans }) {
   const real = history.filter((h) => h.source !== 'rapido')
   const q = queueEntries(templates, programs, real)
   if (q.length) return q.map((e) => e.next)
@@ -116,12 +121,12 @@ function todayOptions({ templates, programs, history, weekPlans }) {
   return t ? [t] : []
 }
 
-// #/hoy: abre la preparación de lo que toca hoy; si hay varias opciones (cola), Inicio para elegir
+// #/hoy: abre la preparación de lo que toca hoy; si hay varias opciones (cola) o una sesión preparada, Inicio
 export function GoToday() {
   const st = useStore()
   const { active } = st
   const opts = todayOptions(st)
-  const id = opts.length === 1 ? opts[0].id : null
+  const id = opts.length === 1 && !opts[0].plan ? opts[0].id : null // con sesión preparada: Inicio, donde sale arriba
   // replace: que «atrás» no vuelva a #/hoy. Con una sesión en marcha, se sigue con ella.
   useEffect(() => { location.replace(active ? '#/sesion' : id ? `#/preparar/${encodeURIComponent(id)}` : '#/inicio') }, [id, active])
   return <div className="empty-page muted">Buscando lo que toca hoy…</div>

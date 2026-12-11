@@ -5,7 +5,7 @@ import Icon from './Icon'
 import { Modal } from './ui'
 import { go } from '../nav'
 import { MUSCLES } from '../data'
-import { initRota, programOfTemplate, queueDays, queueEntries, rankEntries, skipRota } from '../queue'
+import { initRota, pendingOf, programOfTemplate, queueDays, queueEntries, rankEntries, skipRota } from '../queue'
 import { recentLoad } from '../recovery'
 import { cycleInfo, cycleLabel } from '../cycle'
 import { tplMinutes } from '../views/Program'
@@ -55,21 +55,32 @@ export function useSkip() {
 
 // Días del programa con cómo van en esta vuelta; se puede preparar cualquiera
 export function DaysModal({ e, onClose, onPick }) {
-  const { exMap, pace } = useStore()
+  const { exMap, pace, saveProgram } = useStore()
+  const [rota, setRota] = useState(e.rota) // copia local: el modal sigue abierto al desmarcar
+  const nextId = pendingOf(e.days, rota)[0]?.id
+  const unmark = (d) => {
+    const r = { ...rota, done: rota.done.filter((x) => x !== d.id) }
+    setRota(r); saveProgram({ id: e.p.id, rota: r })
+  }
   return (
-    <Modal title={`«${e.p.name}» · vuelta ${e.rota.round}`} onClose={onClose}>
-      <p className="muted small">Puedes hacer cualquier día. Cuenta como hecho en esta vuelta y el resto sigue en su orden.</p>
+    <Modal title={`«${e.p.name}» · vuelta ${rota.round}`} onClose={onClose}>
+      <p className="muted small">Puedes hacer cualquier día. Cuenta como hecho en esta vuelta y el resto sigue en su orden. Un día hecho se puede repetir o desmarcar (vuelve a quedar pendiente).</p>
       <div className="list">
         {e.days.map((d, i) => {
-          const done = e.rota.done.includes(d.id), skipped = e.rota.skipped.includes(d.id), next = d.id === e.next.id
+          const done = rota.done.includes(d.id), skipped = rota.skipped.includes(d.id), next = d.id === nextId
           return (
-            <div key={d.id} className={'item' + (done ? ' q-done' : '')}>
+            <div key={d.id} className={'item q-day' + (done ? ' q-done' : '')}>
               <div className="grow">
                 <div className="muted small">Día {i + 1}{next ? ' · siguiente' : done ? ' · hecho' : skipped ? ' · saltado' : ''}</div>
-                <b>{d.name}</b>
+                <b>{done && <span className="ok"><Icon n="check" /> </span>}{d.name}</b>
                 <div className="muted small">{nEx(d.items.length)} · ≈ {tplMinutes(d, exMap, pace)} min</div>
               </div>
-              {done ? <span className="ok"><Icon n="check" /></span> : <button className={'btn' + (next ? ' primary' : '')} onClick={() => onPick(d)}>Preparar</button>}
+              {done ? (
+                <div className="q-day-acts">
+                  <button className="btn small" onClick={() => onPick(d)}><Icon n="redo" /> Repetir</button>
+                  <button className="btn small" onClick={() => unmark(d)}><Icon n="undo" /> Desmarcar</button>
+                </div>
+              ) : <button className={'btn' + (next ? ' primary' : '')} onClick={() => onPick(d)}>Preparar</button>}
             </div>
           )
         })}

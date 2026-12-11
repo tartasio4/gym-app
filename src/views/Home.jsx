@@ -7,6 +7,9 @@ import { ActiveModal, DaysModal, QueueList, entryMeta, musclesText, useQueue, us
 import { useTodayReminder } from './Reminders'
 import { whyText } from '../queue'
 import { todayRoutine, weekKey } from '../week'
+import { aiMinutes } from '../components/AiBlocks'
+import { toBlocks } from '../blocks'
+import { movePart, partOf, removePart, reviewPlan } from '../planned'
 
 const sameDay = (a, b) => a.toDateString() === b.toDateString()
 // «Tu semana» (planificar por días) es opcional: se activa en Ajustes
@@ -14,7 +17,7 @@ export const SHOW_WEEK = 'gym:showWeek'
 export const showWeekOn = () => { try { return localStorage.getItem(SHOW_WEEK) === '1' } catch { return false } }
 
 export default function Home() {
-  const { locations, templates, programs, history, weekPlans, lastLocation, startSession, active, exMap, pace, setLastLocation } = useStore()
+  const { locations, templates, programs, history, weekPlans, lastLocation, startSession, active, exMap, pace, setLastLocation, plan } = useStore()
   const [picked, setLocId] = useState(null)
   const [modal, setModal] = useState(null) // 'active' | { days: entry }
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
@@ -36,6 +39,8 @@ export default function Home() {
   const old = !ranked.length && !active ? todayRoutine(templates, programs, history, weekPlans.find((w) => w.week === weekKey())?.moves || {}) : null
   const [top, ...rest] = ranked
   const why = top && ranked.length > 1 ? whyText(top, hadRecent) : ''
+  // con una sesión preparada para luego, ella va arriba y lo demás de la cola debajo
+  const others = plan ? ranked.filter((e) => !plan.parts.some((x) => x.tpl_id === e.next.id)) : []
 
   return (
     <div className="page home">
@@ -69,6 +74,18 @@ export default function Home() {
           <div className="muted small">{active.items.filter((i) => i.status === 'done').length} de {active.items.length} ejercicios hechos</div>
           <button className="btn primary big" onClick={() => go('sesion')}><Icon n="play" /> Seguir</button>
         </div>
+      ) : null}
+      {plan && <PlannedCard />}
+      {active ? null : plan ? (
+        <>
+          {note}
+          {others.length > 0 && (
+            <>
+              <h2>También puedes hacer</h2>
+              <QueueList list={others} loc={loc} onPrepare={prepare} onSkip={skip} onDays={(e) => setModal({ days: e })} />
+            </>
+          )}
+        </>
       ) : top ? (
         <>
           {doneToday.length > 0 && (
@@ -122,6 +139,52 @@ export default function Home() {
 
       {modal === 'active' && <ActiveModal onClose={() => setModal(null)} />}
       {modal?.days && <DaysModal e={modal.days} onClose={() => setModal(null)} onPick={prepare} />}
+    </div>
+  )
+}
+
+const savedAgo = (d) => { const a = new Date(d), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); const n = Math.round((b - a) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
+
+// Sesión guardada en Preparar con «Guardar para luego» (solo una; se borra al empezarla)
+function PlannedCard() {
+  const { plan, savePlan, deletePlan, startSession, active, exMap, pace, locations } = useStore()
+  const min = Math.round(aiMinutes(toBlocks(plan.items), exMap, pace))
+  const ploc = locations.find((l) => l.id === plan.location_id)
+  const nOf = (id) => plan.items.filter((it) => partOf(plan, it) === id).length
+  const update = (np) => (np ? savePlan(np) : deletePlan())
+  const start = () => {
+    if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
+    startSession({ template: { id: plan.template_id, name: plan.name, items: plan.items }, locationId: plan.location_id })
+    deletePlan()
+    go('sesion')
+  }
+  const remove = (x) => {
+    if (plan.parts.length === 1) { if (confirm('¿Borrar la sesión preparada?')) deletePlan(); return }
+    update(removePart(plan, x.tpl_id))
+  }
+  return (
+    <div className="card today-big planned">
+      <div className="muted small today-kicker"><Icon n="bookmark" /> Tu sesión preparada{plan.saved_at ? ` · guardada ${savedAgo(plan.saved_at)}` : ''}</div>
+      <div className="today-title">{plan.name}</div>
+      <div className="muted small">≈ {min} min · {plan.items.length} ejercicio{plan.items.length === 1 ? '' : 's'}{ploc ? ` · ${ploc.name}` : ''}</div>
+      {plan.parts.length > 1 && (
+        <div className="plan-parts">
+          {plan.parts.map((x, i) => (
+            <div key={x.tpl_id} className="plan-part">
+              <span className="prep-n">{i + 1}</span>
+              <div className="grow"><b>{x.name}</b><div className="muted small">{nOf(x.tpl_id)} ejercicio{nOf(x.tpl_id) === 1 ? '' : 's'}</div></div>
+              <button className="icon small" disabled={!i} onClick={() => update(movePart(plan, i, -1))} aria-label={`Subir «${x.name}»`}><Icon n="up" /></button>
+              <button className="icon small" disabled={i === plan.parts.length - 1} onClick={() => update(movePart(plan, i, 1))} aria-label={`Bajar «${x.name}»`}><Icon n="down" /></button>
+              <button className="icon small" onClick={() => remove(x)} aria-label={`Quitar «${x.name}»`}><Icon n="trash" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="btn primary big" onClick={start}><Icon n="play" /> Empezar</button>
+      <div className="row gap q-links">
+        <button className="link small" onClick={() => reviewPlan(plan)}><Icon n="edit" /> Revisar</button>
+        <button className="link small danger" onClick={() => { if (confirm('¿Borrar la sesión preparada?')) deletePlan() }}><Icon n="trash" /> Borrar</button>
+      </div>
     </div>
   )
 }
