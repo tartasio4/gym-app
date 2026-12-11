@@ -4,7 +4,7 @@
 //   round: vuelta actual (una vuelta = hacer todos los días del programa; la usan los ciclos, ver cycle.js)
 //   done: días hechos en esta vuelta; skipped: días saltados, que pasan al final de la vuelta (en orden)
 // templates.active (bool): rutina suelta activa; se repite siempre.
-import { programDays } from './programs'
+import { programDays, sessionTplIds } from './programs'
 import { isAvailable } from './data'
 import { muscleLoad, overlap, overlapScore, recentLoad } from './recovery'
 
@@ -17,8 +17,8 @@ export const queueDays = (templates, programId) => programDays(templates, progra
 // Estado de la vuelta a partir del historial (programas sin `rota` todavía): sigue tras el último día hecho
 export function initRota(days, history) {
   const ids = new Set(days.map((d) => d.id))
-  const last = history.find((h) => h.finished_at && ids.has(h.template_id)) // el historial va del más reciente al más antiguo
-  const i = last ? days.findIndex((d) => d.id === last.template_id) : -1
+  const last = history.find((h) => h.finished_at && sessionTplIds(h).some((x) => ids.has(x))) // el historial va del más reciente al más antiguo
+  const i = last ? Math.max(...sessionTplIds(last).map((x) => days.findIndex((d) => d.id === x))) : -1
   return { round: 1, done: i >= 0 && i < days.length - 1 ? days.slice(0, i + 1).map((d) => d.id) : [], skipped: [] }
 }
 
@@ -83,7 +83,7 @@ export function queueEntries(templates, programs, history, { justDone } = {}) {
 }
 
 // Cuándo se hizo por última vez algo de la entrada (cualquier día del programa)
-const lastOf = (e, history) => { const ids = new Set(e.days.map((d) => d.id)); return history.find((h) => h.finished_at && ids.has(h.template_id)) }
+const lastOf = (e, history) => { const ids = new Set(e.days.map((d) => d.id)); return history.find((h) => h.finished_at && sessionTplIds(h).some((x) => ids.has(x))) }
 
 // Ordena las entradas y explica la primera: que no repita músculos recientes, la que llevas más días sin hacer
 // y la que se puede hacer con el material del lugar.

@@ -5,6 +5,9 @@ export const WEEKDAYS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes
 export const WD_SHORT = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 export const isoWeekday = (d = new Date()) => ((d.getDay() + 6) % 7) + 1
 
+// Rutinas hechas en una sesión: la suya y las añadidas en Preparar («Añadir otra rutina»: `target.src` en sus ejercicios)
+export const sessionTplIds = (h) => [...new Set([h.template_id, ...(h.items || []).map((i) => i.target?.src)].filter(Boolean))]
+
 // Días de un programa, en orden
 export const programDays = (templates, programId) =>
   templates.filter((t) => t.program_id === programId)

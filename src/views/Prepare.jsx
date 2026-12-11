@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { go } from '../nav'
-import { ExercisePicker, LocationSelect } from '../components/ui'
+import { ExercisePicker, LocationSelect, Modal } from '../components/ui'
 import AiBlocks, { aiMinutes, similarExercises } from '../components/AiBlocks'
 import { EQUIPMENT, MUSCLES, fmtDate, isAvailable, suggestProgression, warmupPlan, warmupSets } from '../data'
 import { fromBlocks, toBlocks } from '../blocks'
@@ -21,12 +21,17 @@ import VariantModal from '../components/VariantModal'
 import { familyOf } from '../variants'
 import OfflineStatus from '../components/OfflineStatus'
 import { isLadder, ladderProgression } from '../ladder'
+import { musclesText } from '../components/Queue'
+import { queueEntries, rankEntries } from '../queue'
+import { tplMinutes } from './Program'
 
 const setsText = (sets) => sets.map((s) => (+s.w ? `${kg(s.w)}×${s.r}` : s.t ? `${s.t} s` : s.d ? `${s.d} m` : `${s.r}`)).join(' · ')
 const daysAgo = (d) => { const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${n} días` }
 const kg = (w) => String(w).replace('.', ',')
 const calDays = (d) => { const a = new Date(d), b = new Date(); a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 864e5) }
 const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+// Rutina de la que viene un bloque: null = la principal; si no, la añadida con «Añadir otra rutina» (`src` en sus ejercicios)
+const segOf = (b) => b.items[0]?.src || null
 
 export default function Prepare({ param }) {
   const { templates } = useStore()
@@ -55,7 +60,21 @@ function PrepareView({ tpl }) {
   const [keep, setKeep] = useState(false)
   const [picking, setPicking] = useState(null) // { it, swap }
   const [fit, setFit] = useState(null) // { min, base, changes, minutes, reached }: recorte para «Tengo X minutos»
-  const changed = JSON.stringify(fromBlocks(blocks)) !== JSON.stringify(fromBlocks(initial))
+  const [adding, setAdding] = useState(false)
+  // Rutinas añadidas para hacer seguidas en la misma sesión, en su orden
+  const added = [...new Set(blocks.map(segOf).filter(Boolean))].map((id) => templates.find((t) => t.id === id)).filter(Boolean)
+  const mainBlocks = blocks.filter((b) => !segOf(b))
+  const changed = JSON.stringify(fromBlocks(mainBlocks)) !== JSON.stringify(fromBlocks(initial))
+  const addRoutine = (t2) => {
+    const p2 = programs.find((p) => p.id === t2.program_id)
+    const plan = applyWeek(t2.items, cycleInfo(p2), { exMap, history, tplId: t2.id, lastPerf })
+    // ids de bloque propios para que sus circuitos no se mezclen con los de la principal
+    const seg = toBlocks(plan.items.map((it) => ({ ...it, src: t2.id, ...(it.block ? { block: { ...it.block, id: `${it.block.id}~${t2.id}` } } : {}) })))
+    setBlocks([...(fit ? fit.base : blocks), ...seg]); setFit(null); setSorted(null); setAdding(false)
+  }
+  const removeRoutine = (id) => { setBlocks((fit ? fit.base : blocks).filter((b) => segOf(b) !== id)); setFit(null); setSorted(null) }
+  // Cambios en una parte del plan (la principal o una añadida), sin mover las demás
+  const setSeg = (src) => (nb) => setBlocks((bs) => [null, ...added.map((t) => t.id)].flatMap((x) => (x === src ? nb : bs.filter((b) => segOf(b) === x))))
 
   const day = program ? programDays(templates, program.id).findIndex((t) => t.id === tpl.id) + 1 : 0
   const last = history.find((s) => s.template_id === tpl.id && s.finished_at)
@@ -87,7 +106,7 @@ function PrepareView({ tpl }) {
     go('preparar', t.id)
   }
   const nSets = (v) => Math.round(v)
-  const bag = [...new Set([...(loc?.bag || []), ...(tpl.bag || [])])]
+  const bag = [...new Set([...(loc?.bag || []), ...(tpl.bag || []), ...added.flatMap((t) => t.bag || [])])]
   const fullMin = fit ? aiMinutes(fit.base, exMap, pace) : minutes
   const limits = [20, 30, 45, 60, 75, 90].filter((m) => m < fullMin - 2)
   // Recorrido por zonas del plano y versión ordenada para moverse menos
@@ -115,7 +134,7 @@ function PrepareView({ tpl }) {
   const [mkVariant, setMkVariant] = useState(false)
   const variantHere = loc && tpl.location_id !== loc.id ? familyOf(tpl, templates).find((x) => x.id !== tpl.id && x.location_id === loc.id && x.items.length) : null
   // con progresión programada (más reps, descarga o peso ya fijado para la vuelta) no se propone otro peso
-  const fixedByCycle = (it) => it.wk || (cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || cyc.mode === 'reps'))
+  const fixedByCycle = (it) => it.wk || (!it.src && cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || cyc.mode === 'reps'))
   const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
   const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
 
@@ -127,9 +146,9 @@ function PrepareView({ tpl }) {
 
   const start = () => {
     if (active && !confirm('Ya tienes una sesión en curso. ¿Empezar otra nueva? (la actual se descartará)')) return
-    if (keep && changed) saveTemplate({ id: tpl.id, items: unWeek(fromBlocks(blocks)) })
+    if (keep && changed) saveTemplate({ id: tpl.id, items: unWeek(fromBlocks(mainBlocks)) })
     const today = useSugg ? blocks.map((b) => ({ ...b, items: b.items.map((it) => { const g = sugg(it, b); return g ? { ...it, weight: g.w } : it }) })) : blocks
-    startSession({ template: { ...tpl, items: fromBlocks(today) }, locationId: locId })
+    startSession({ template: { ...tpl, name: [tpl.name, ...added.map((t) => t.name)].join(' + '), items: fromBlocks(today) }, locationId: locId })
     go('sesion')
   }
 
@@ -179,7 +198,7 @@ function PrepareView({ tpl }) {
       <header className="top"><button className="link" onClick={() => (program ? go('programa', program.id) : go('inicio'))}><Icon n="back" /> {program ? program.name : 'Inicio'}</button>
         <button className="link small" onClick={() => go('rutinas', tpl.id)}><Icon n="edit" /> Editar rutina</button></header>
       <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week} de ${cyc.weeks} · ` : ''}Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
-      <h1>{tpl.name}</h1>
+      <h1>{tpl.name}{added.map((t) => <span key={t.id} className="prep-plus"> + {t.name}</span>)}</h1>
 
       <div className="prep-sum">
         <div><b>≈ {minutes} min</b><span>acabas hacia las {hhmm(new Date(Date.now() + minutes * 60000))}</span></div>
@@ -292,13 +311,26 @@ function PrepareView({ tpl }) {
 
       <h2>Plan de hoy</h2>
       <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo o quitarlo. Los cambios son solo para hoy.</p>
-      <AiBlocks blocks={blocks} loc={loc} onChange={setBlocks} extra={extra} />
+      {added.length > 0 && <h3 className="prep-seg"><Icon n="routines" /> {tpl.name}</h3>}
+      <AiBlocks blocks={mainBlocks} loc={loc} onChange={setSeg(null)} extra={extra} />
+      {added.map((t) => (
+        <div key={t.id} className="prep-added">
+          <div className="row gap prep-seg">
+            <h3 className="grow"><Icon n="plus" /> {t.name}</h3>
+            <button className="link small" onClick={() => removeRoutine(t.id)}><Icon n="trash" /> Quitar</button>
+          </div>
+          <AiBlocks blocks={blocks.filter((b) => segOf(b) === t.id)} loc={loc} onChange={setSeg(t.id)} extra={extra} />
+        </div>
+      ))}
+      <button className="btn block prep-add" onClick={() => setAdding(true)}><Icon n="plus" /> Añadir otra rutina</button>
+      {added.length > 0 && <p className="muted small">Se hacen seguidas en la misma sesión y cada una cuenta como hecha en su programa.</p>}
+      {adding && <AddRoutineModal tpl={tpl} added={added} blocks={blocks} loc={loc} onPick={addRoutine} onClose={() => setAdding(false)} />}
 
       <div className="prep-foot">
         {changed && (
           <div className="row gap wrap">
             <label className="check grow"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Guardar también los cambios en la rutina</label>
-            <button className="link small" onClick={() => { setBlocks(initial); setKeep(false); setFit(null); setSorted(null) }}><Icon n="undo" /> Deshacer cambios</button>
+            <button className="link small" onClick={() => { setBlocks([...initial, ...(fit ? fit.base : blocks).filter(segOf)]); setKeep(false); setFit(null); setSorted(null) }}><Icon n="undo" /> Deshacer cambios</button>
           </div>
         )}
         <button className="btn primary block big" disabled={!blocks.length} onClick={start}><Icon n="play" /> Empezar</button>
@@ -309,5 +341,47 @@ function PrepareView({ tpl }) {
         document.body,
       )}
     </div>
+  )
+}
+
+// «Añadir otra rutina»: primero lo siguiente de lo que estás entrenando (avisa si repite músculos con el plan de hoy) y luego todas
+function AddRoutineModal({ tpl, added, blocks, loc, onPick, onClose }) {
+  const { templates, programs, history, exMap, pace } = useStore()
+  const [q, setQ] = useState('')
+  const skip = new Set([tpl.id, ...added.map((t) => t.id)])
+  const real = history.filter((h) => h.source !== 'rapido')
+  const queue = rankEntries(queueEntries(templates, programs, real), real, exMap, loc, { extraLoad: muscleLoad(fromBlocks(blocks), exMap) })
+    .filter((e) => !skip.has(e.next.id))
+  const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const all = templates.filter((t) => t.items.length && !skip.has(t.id) && fold(t.name).includes(fold(q.trim())))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'))
+  const progName = (t) => programs.find((p) => p.id === t.program_id)?.name
+  const row = (t, sub, warn) => (
+    <button key={t.id} className="item" onClick={() => onPick(t)}>
+      <div className="grow">
+        <b>{t.name}</b>
+        <div className="muted small">{[sub, `≈ ${tplMinutes(t, exMap, pace)} min`].filter(Boolean).join(' · ')}</div>
+        {warn && <div className="warn small"><Icon n="warn" /> {warn}</div>}
+      </div>
+      <Icon n="plus" />
+    </button>
+  )
+  return createPortal(
+    <Modal title="Añadir otra rutina" onClose={onClose}>
+      <p className="muted small">Se hace a continuación, en la misma sesión.</p>
+      {queue.length > 0 && !q && (
+        <>
+          <div className="lbl">De lo que estás entrenando</div>
+          <div className="list">{queue.map((e) => row(e.next, e.p ? `${e.p.name} · día ${e.pos} de ${e.days.length}` : 'Rutina suelta', e.repeats.length ? `Repite ${musclesText(e.repeats)} con lo de hoy o lo reciente` : ''))}</div>
+        </>
+      )}
+      <div className="lbl">Todas tus rutinas</div>
+      <input type="search" placeholder="Buscar rutina" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="list">
+        {all.slice(0, 40).map((t) => row(t, progName(t) || ''))}
+        {!all.length && <p className="muted center small">No hay rutinas{q ? ' con ese nombre' : ''}.</p>}
+      </div>
+    </Modal>,
+    document.body,
   )
 }

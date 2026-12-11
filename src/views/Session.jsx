@@ -7,6 +7,7 @@ import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } fro
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
 import { QueueList, useQueue } from '../components/Queue'
+import { sessionTplIds } from '../programs'
 import { isLadder, ladderProgression, ladderRest, ladderRestText, ladderText } from '../ladder'
 import ZoneTag from '../components/ZoneTag'
 import { byZone } from '../plan'
@@ -535,7 +536,7 @@ function Summary({ s }) {
   const { exMap, history, templates, saveTemplate, locations } = useStore()
   // ¿Seguimos? Lo siguiente de los programas activos, sin repetir la rutina de hoy
   const loc = locations.find((l) => l.id === s.location_id)
-  const chain = useQueue(loc).ranked.filter((e) => e.next.id !== s.template_id).slice(0, 3)
+  const chain = useQueue(loc).ranked.filter((e) => !sessionTplIds(s).includes(e.next.id)).slice(0, 3)
   const tpl = templates.find((t) => t.id === s.template_id)
   const extra = s.items.filter((i) => i.ai && i.status === 'done')
   const [kept, setKept] = useState(false)

@@ -3,6 +3,7 @@ import { computePace } from './pace'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultTarget, uid } from './data'
 import { GUIDE_ONLY } from './blocks'
+import { sessionTplIds } from './programs'
 import { advanceRota, programOfTemplate, queueDays, rotaOf } from './queue'
 
 const URL = import.meta.env.VITE_SUPABASE_URL || 'https://ksmpvpuprxylrzhnxjcm.supabase.co'
@@ -326,12 +327,16 @@ export function StoreProvider({ children }) {
     // el calentamiento y el estiramiento son solo una guía: no se guardan
     const s = { ...active, finished_at: new Date().toISOString(), items: active.items.filter((i) => !GUIDE_ONLY.has(i.target?.block?.type)) }
     // si es un día de un programa (o una variante suya), cuenta como hecho en su vuelta
-    const day = programOfTemplate(tplRef.current.find((t) => t.id === s.template_id), tplRef.current)
-    const prog = day && progRef.current.find((p) => p.id === day.program_id)
-    if (prog) {
+    // y lo mismo con las rutinas añadidas en Preparar (`target.src`)
+    const rotas = {}
+    for (const id of sessionTplIds(s)) {
+      const day = programOfTemplate(tplRef.current.find((t) => t.id === id), tplRef.current)
+      const prog = day && progRef.current.find((p) => p.id === day.program_id)
+      if (!prog) continue
       const days = queueDays(tplRef.current, prog.id)
-      if (days.some((d) => d.id === day.id)) saveProgram({ id: prog.id, rota: advanceRota(rotaOf(prog, days, history), days, day.id) })
+      if (days.some((d) => d.id === day.id)) rotas[prog.id] = advanceRota(rotas[prog.id] || rotaOf(prog, days, history), days, day.id)
     }
+    for (const [id, rota] of Object.entries(rotas)) saveProgram({ id, rota })
     setHistory((h) => [s, ...h])
     pushActive(s); setActive(null)
     return s

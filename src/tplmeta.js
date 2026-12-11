@@ -1,6 +1,7 @@
 // Datos para la lista de rutinas: tipo (fuerza, metcon, cardio), músculos principales y última vez que se hizo
 import { GUIDE_ONLY } from './blocks'
 import { muscleLoad } from './recovery'
+import { sessionTplIds } from './programs'
 
 export const KINDS = { fuerza: 'Fuerza', metcon: 'Metcon', cardio: 'Cardio' }
 const METCON = new Set(['circuito', 'emom', 'amrap', 'fortime', 'tabata'])
@@ -21,7 +22,7 @@ export const tplMuscles = (t, exMap, n = 3) => Object.entries(muscleLoad(t.items
 // Fecha de la última sesión de cada rutina
 export function lastDoneMap(history) {
   const m = {}
-  for (const h of history) if (h.template_id && h.finished_at && !m[h.template_id]) m[h.template_id] = h.started_at
+  for (const h of history) if (h.finished_at) for (const id of sessionTplIds(h)) if (!m[id]) m[id] = h.started_at
   return m
 }
 export const agoText = (d) => {
