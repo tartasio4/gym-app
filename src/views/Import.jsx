@@ -242,7 +242,7 @@ function Review({ result, setResult, onBack, embed, onCreated }) {
       <div className="card">
         {chosen.length > 1 && !embed && (
           <>
-            <label className="check"><input type="checkbox" checked={asProgram} onChange={(e) => setAsProgram(e.target.checked)} /> Agruparlas en un programa (una rutina por día)</label>
+            <label className="check"><input type="checkbox" checked={asProgram} onChange={(e) => setAsProgram(e.target.checked)} /> Agruparlas en un programa (una sesión por rutina)</label>
             {asProgram && <label>Nombre del programa<input value={progName} onChange={(e) => setProgName(e.target.value)} placeholder="Ej.: Rutina semanal" /></label>}
           </>
         )}
@@ -252,7 +252,7 @@ function Review({ result, setResult, onBack, embed, onCreated }) {
       <div className="row gap sticky-actions">
         <button className="btn grow" onClick={onBack}>Descartar</button>
         <button className="btn primary grow" disabled={pendingNew.length > 0 || !chosen.length} onClick={save}>
-          {chosen.length > 1 ? (asProgram ? `Guardar programa (${chosen.length} días)` : `Guardar ${chosen.length} rutinas`) : embed ? 'Guardar rutina' : 'Guardar y revisar en el editor'}
+          {chosen.length > 1 ? (asProgram ? `Guardar programa (${chosen.length} sesiones)` : `Guardar ${chosen.length} rutinas`) : embed ? 'Guardar rutina' : 'Guardar y revisar en el editor'}
         </button>
       </div>
 

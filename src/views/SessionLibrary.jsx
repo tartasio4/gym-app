@@ -99,7 +99,7 @@ function Program({ p }) {
       <p className="muted small">Origen: {ORIGEN[p.origen]} · {p.source}</p>
       <div className="card">
         <label>Lugar donde entrenarás<LocationSelect allowNone value={locId} onChange={setLocId} /></label>
-        <button className="btn block" onClick={addAll}><Icon n="layers" /> {mine ? 'Ver el programa en mis rutinas' : `Añadir como programa (${p.sessions.length} días)`}</button>
+        <button className="btn block" onClick={addAll}><Icon n="layers" /> {mine ? 'Ver el programa en mis rutinas' : `Añadir como programa (${p.sessions.length} sesiones)`}</button>
         {msg && <p className="ok small">{msg}</p>}
       </div>
       <div className="list">

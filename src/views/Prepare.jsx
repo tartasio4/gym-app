@@ -10,7 +10,7 @@ import { fromBlocks, toBlocks } from '../blocks'
 import { WEEKDAYS, isoWeekday, programDays } from '../programs'
 import { muscleLoad, overlap, overlapScore, recentLoad } from '../recovery'
 import { weekKey } from '../week'
-import { CYCLE_MODES, DELOAD_WEIGHT, applyWeek, cycleInfo, cycleLabel, unWeek } from '../cycle'
+import { CYCLE_MODES, DELOAD_WEIGHT, applyWeek, cycleInfo, cycleLabel, ruleFor, unWeek } from '../cycle'
 import { paceText } from '../pace'
 import { trimToMinutes } from '../trim'
 import { orderByZone, zoneRoute } from '../plan'
@@ -152,7 +152,7 @@ function PrepareView({ tpl }) {
   const [mkVariant, setMkVariant] = useState(false)
   const variantHere = loc && tpl.location_id !== loc.id ? familyOf(tpl, templates).find((x) => x.id !== tpl.id && x.location_id === loc.id && x.items.length) : null
   // con progresión programada (más reps, descarga o peso ya fijado para la vuelta) no se propone otro peso
-  const fixedByCycle = (it) => it.wk || (!it.src && cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || cyc.mode === 'reps'))
+  const fixedByCycle = (it) => it.wk || (!it.src && cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || ['reps', 'doble', 'series'].includes(ruleFor(it, exMap[it.exercise_id], cyc.mode))))
   const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
   const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
 
@@ -226,7 +226,7 @@ function PrepareView({ tpl }) {
       <header className="top"><button className="link" onClick={() => (program ? go('programa', program.id) : go('inicio'))}><Icon n="back" /> {program ? program.name : 'Inicio'}</button>
         <button className="link small" onClick={() => go('rutinas', tpl.id)}><Icon n="edit" /> Editar rutina</button></header>
       <Cover c={tplCover(tpl, exMap)} size="hero" className="prep-cover" />
-      <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week} de ${cyc.weeks} · ` : ''}Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
+      <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week} de ${cyc.weeks} · ` : ''}Sesión ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
       {fromPlan && <p className="small prep-fromplan"><Icon n="bookmark" /> Tu sesión preparada, tal como la guardaste.</p>}
       <h1>{segs.length ? segs.map((x, i) => (i ? <span key={x.t.id} className="prep-plus"> + {x.t.name}</span> : <span key={x.t.id}>{x.t.name}</span>)) : tpl.name}</h1>
 
@@ -329,7 +329,7 @@ function PrepareView({ tpl }) {
                   {cyc.upcoming ? 'Hasta entonces, la rutina tal cual.'
                     : cyc.ended ? <>Ya has hecho las {cyc.weeks} vueltas: hoy va la rutina tal cual. <button className="link" onClick={() => go('programa', program.id)}>Empezar otro ciclo</button></>
                     : cyc.deloadNow ? `Vuelta de descarga: la mitad de series y el ${DELOAD_WEIGHT * 100} % del peso, para recuperar antes del siguiente ciclo.`
-                    : <>Progresión: {CYCLE_MODES[cyc.mode]?.short}{cyc.mode === 'peso' ? ` (+${kg(cyc.step)} kg por vuelta; en mancuernas, menos)` : cyc.mode === 'reps' ? ` (+${cyc.repStep} por vuelta)` : ''}.
+                    : <>Progresión: {CYCLE_MODES[cyc.mode]?.short}{cyc.mode === 'peso' ? ` (+${kg(cyc.step)} kg por vuelta; en mancuernas, menos)` : cyc.mode === 'reps' ? ` (+${cyc.repStep} por vuelta)` : cyc.mode === 'mixto' ? ' (con barra, más peso; otros con peso, más reps y luego más peso; sin peso, más reps)' : ''}.
                       {cyc.week === 1 && cyc.mode !== 'auto' ? ' Primera vuelta: los valores de la rutina.' : ''}</>}
                 </p>
                 {wkPlan.changes.length > 0 && <ul className="prep-cycle-list small">{wkPlan.changes.map((c, k) => <li key={k}><b>{c.name}</b>: {c.text}</li>)}</ul>}
@@ -449,7 +449,7 @@ function AddRoutineModal({ tpl, added, blocks, loc, onPick, onClose }) {
       {queue.length > 0 && !q && (
         <>
           <div className="lbl">De lo que estás entrenando</div>
-          <div className="list">{queue.map((e) => row(e.next, e.p ? `${e.p.name} · día ${e.pos} de ${e.days.length}` : 'Rutina suelta', e.repeats.length ? `Repite ${musclesText(e.repeats)} con lo de hoy o lo reciente` : ''))}</div>
+          <div className="list">{queue.map((e) => row(e.next, e.p ? `${e.p.name} · sesión ${e.pos} de ${e.days.length}` : 'Rutina suelta', e.repeats.length ? `Repite ${musclesText(e.repeats)} con lo de hoy o lo reciente` : ''))}</div>
         </>
       )}
       <div className="lbl">Todas tus rutinas</div>

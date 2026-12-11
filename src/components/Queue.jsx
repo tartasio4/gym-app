@@ -26,11 +26,11 @@ export function useQueue(loc) {
 const nEx = (n) => `${n} ejercicio${n === 1 ? '' : 's'}`
 export const musclesText = (ms) => ms.map((m) => (MUSCLES[m] || m).toLowerCase()).join(' y ')
 
-// Programa · Día 2 de 4 · Vuelta 3 de 6 · ≈ 50 min · 1 sin material
+// Programa · Sesión 2 de 4 · Vuelta 3 de 6 · ≈ 50 min · 1 sin material
 export function entryMeta(e, { exMap, pace, loc }) {
   const c = e.p && cycleInfo(e.p)
   return [
-    e.p ? `Día ${e.pos} de ${e.days.length}` : 'Rutina suelta',
+    e.p ? `Sesión ${e.pos} de ${e.days.length}` : 'Rutina suelta',
     c ? cycleLabel(c) : e.p ? `vuelta ${e.rota.round}` : '',
     `≈ ${tplMinutes(e.next, exMap, pace)} min`,
     e.missing && loc ? `${e.missing} sin material en ${loc.name}` : '',
@@ -65,14 +65,14 @@ export function DaysModal({ e, onClose, onPick }) {
   }
   return (
     <Modal title={`«${e.p.name}» · vuelta ${rota.round}`} onClose={onClose}>
-      <p className="muted small">Puedes hacer cualquier día. Cuenta como hecho en esta vuelta y el resto sigue en su orden. Un día hecho se puede repetir o desmarcar (vuelve a quedar pendiente).</p>
+      <p className="muted small">Puedes hacer cualquier sesión. Cuenta como hecha en esta vuelta y el resto sigue en su orden. Una sesión hecha se puede repetir o desmarcar (vuelve a quedar pendiente).</p>
       <div className="list">
         {e.days.map((d, i) => {
           const done = rota.done.includes(d.id), skipped = rota.skipped.includes(d.id), next = d.id === nextId
           return (
             <div key={d.id} className={'item q-day' + (done ? ' q-done' : '')}>
               <div className="grow">
-                <div className="muted small">Día {i + 1}{next ? ' · siguiente' : done ? ' · hecho' : skipped ? ' · saltado' : ''}</div>
+                <div className="muted small">Sesión {i + 1}{next ? ' · siguiente' : done ? ' · hecha' : skipped ? ' · saltada' : ''}</div>
                 <b>{done && <span className="ok"><Icon n="check" /> </span>}{d.name}</b>
                 <div className="muted small">{nEx(d.items.length)} · ≈ {tplMinutes(d, exMap, pace)} min</div>
               </div>
@@ -107,7 +107,7 @@ export function ActiveModal({ onClose }) {
           {progs.map(({ p, days }) => (
             <label key={p.id} className="item check q-pick">
               <input type="checkbox" checked={!!p.active} onChange={(ev) => toggleProg(p, days, ev.target.checked)} />
-              <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} día{days.length === 1 ? '' : 's'}{p.active && p.rota ? ` · vuelta ${p.rota.round || 1}` : ''}</div></div>
+              <div className="grow"><b>{p.name}</b><div className="muted small">{days.length} {days.length === 1 ? 'sesión' : 'sesiones'}{p.active && p.rota ? ` · vuelta ${p.rota.round || 1}` : ''}</div></div>
             </label>
           ))}
         </div>
@@ -145,7 +145,7 @@ export function QueueList({ list, loc, onPrepare, onSkip, onDays, showRepeats })
             {(onSkip && e.canSkip) || (onDays && e.p && e.days.length > 1) ? (
               <div className="row gap q-links">
                 {onSkip && e.canSkip && <button className="link small" onClick={() => onSkip(e)}><Icon n="redo" /> Saltar</button>}
-                {onDays && e.p && e.days.length > 1 && <button className="link small" onClick={() => onDays(e)}><Icon n="layers" /> Otro día</button>}
+                {onDays && e.p && e.days.length > 1 && <button className="link small" onClick={() => onDays(e)}><Icon n="layers" /> Otra sesión</button>}
               </div>
             ) : null}
           </div>

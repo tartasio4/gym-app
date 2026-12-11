@@ -117,7 +117,7 @@ export default function RoutineList() {
 
         <div className="rut-search">
           <div className="row gap">
-            <label className="search grow"><Icon n="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'programas' ? 'Buscar programa o día…' : 'Buscar rutina, ejercicio, músculo, etiqueta…'} aria-label="Buscar" /></label>
+            <label className="search grow"><Icon n="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'programas' ? 'Buscar programa o sesión…' : 'Buscar rutina, ejercicio, músculo, etiqueta…'} aria-label="Buscar" /></label>
             {tab === 'rutinas' && <button className={'btn' + (showFilters || nFilters ? ' on' : '')} onClick={() => setShowFilters(!showFilters)} aria-expanded={showFilters}><Icon n="filter" /> <span className="lbl-xs">Filtros</span>{nFilters ? ` (${nFilters})` : ''}</button>}
           </div>
           {tab === 'rutinas' && (
@@ -168,7 +168,7 @@ export default function RoutineList() {
             ) : progs.length ? <p className="muted center">Ningún programa coincide.</p> : (
               <div className="card hint">
                 <h3>Agrupa tus rutinas en programas</h3>
-                <p className="muted">Un programa son varias rutinas, una por día (por ejemplo, torso / pierna / full body). Márcalo como activo e Inicio te dirá cuál toca.</p>
+                <p className="muted">Un programa son varias sesiones que se hacen por turnos (por ejemplo, torso / pierna / full body). Márcalo como activo e Inicio te dirá cuál toca.</p>
                 <button className="btn primary" onClick={() => go('programa', 'nuevo')}><Icon n="plus" /> Nuevo programa</button>
               </div>
             )}
@@ -179,7 +179,7 @@ export default function RoutineList() {
                   {archivedP.map((p) => (
                     <div key={p.id} className="item rut-arch">
                       <Cover c={progCover(p, programDays(templates, p.id), exMap)} size="thumb" />
-                      <button className="link-row grow" onClick={() => openP(p)}><b>{p.name}</b><div className="muted small">{programDays(templates, p.id).length} días</div></button>
+                      <button className="link-row grow" onClick={() => openP(p)}><b>{p.name}</b><div className="muted small">{programDays(templates, p.id).length} sesiones</div></button>
                       <button className="btn small" onClick={() => archiveP(p, false)}><Icon n="undo" /> Recuperar</button>
                     </div>
                   ))}
@@ -306,7 +306,7 @@ function ProgramCard({ p, sel, onOpen, onDay }) {
           <div className="cover-over">
             <div className="grow">
               <b className="prog-title">{p.name}</b>
-              <div className="small muted">{days.length} {days.length === 1 ? 'día' : 'días'}{days.length ? ` · ≈ ${Math.round(min / Math.max(1, days.length))} min por día` : ''}</div>
+              <div className="small muted">{days.length} {days.length === 1 ? 'sesión' : 'sesiones'}{days.length ? ` · ≈ ${Math.round(min / Math.max(1, days.length))} min por sesión` : ''}</div>
             </div>
             {p.active && <span className="badge-on"><Icon n="check" /> Activo</span>}
           </div>
@@ -401,7 +401,7 @@ function ProgPanel({ p, onArchive, onDay }) {
       <Cover c={c} size="hero"><button className="cover-btn" onClick={() => setPicking(true)}><Icon n="camera" /> Imagen</button></Cover>
       <h2 className="side-title">{p.name}</h2>
       <div className="muted small side-meta">
-        <span>{days.length} días</span>
+        <span>{days.length} {days.length === 1 ? 'sesión' : 'sesiones'}</span>
         {p.active && <span>Vuelta {p.rota?.round || 1}</span>}
         {info && <span>{cycleLabel(info)}</span>}
       </div>
@@ -409,7 +409,7 @@ function ProgPanel({ p, onArchive, onDay }) {
         <button className="btn primary" onClick={() => go('programa', p.id)}><Icon n="edit" /> Abrir programa</button>
         <button className="icon" onClick={() => onArchive(!p.archived)} title={p.archived ? 'Recuperar' : 'Archivar'} aria-label={p.archived ? 'Recuperar' : 'Archivar'}><Icon n={p.archived ? 'undo' : 'bookmark'} /></button>
       </div>
-      {!p.archived && <label className="check small"><input type="checkbox" checked={!!p.active} onChange={(e) => setActive(e.target.checked)} /> Activo: Inicio te propone su siguiente día</label>}
+      {!p.archived && <label className="check small"><input type="checkbox" checked={!!p.active} onChange={(e) => setActive(e.target.checked)} /> Activo: Inicio te propone su siguiente sesión</label>}
       {p.archived && <p className="small warn">Archivado: no sale en la lista ni en la cola.</p>}
       {p.notes && <p className="small side-notes">{p.notes}</p>}
       <div className="list side-days">
@@ -417,13 +417,13 @@ function ProgPanel({ p, onArchive, onDay }) {
           <button key={t.id} className="item side-day" onClick={() => onDay(t)}>
             <Cover c={tplCover(t, exMap)} size="thumb" />
             <div className="grow">
-              <div className="muted small">Día {i + 1}{t.weekday ? ` · ${WEEKDAYS[t.weekday]}` : ''}{p.active && done.has(t.id) ? ' · hecho en esta vuelta' : ''}</div>
+              <div className="muted small">Sesión {i + 1}{t.weekday ? ` · ${WEEKDAYS[t.weekday]}` : ''}{p.active && done.has(t.id) ? ' · hecha en esta vuelta' : ''}</div>
               <b>{t.name}</b>
               <div className="muted small">{t.items.length ? `${nEj(t.items.length)} · ≈ ${tplMinutes(t, exMap, pace)} min · ${agoText(last[t.id])}` : 'Vacía'}</div>
             </div>
           </button>
         ))}
-        {!days.length && <p className="muted small">Aún no tiene días.</p>}
+        {!days.length && <p className="muted small">Aún no tiene sesiones.</p>}
       </div>
       {picking && <CoverPicker title={`Imagen de «${p.name}»`} c={c} onPick={(v) => saveProgram({ id: p.id, image: v })} onClose={() => setPicking(false)} />}
     </div>

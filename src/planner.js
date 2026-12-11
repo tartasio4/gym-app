@@ -87,3 +87,37 @@ export function programBalance(days, exMap, loc) {
   const missing = loc ? days.map((t, i) => ({ i, ex: [...new Set((t.items || []).map((it) => exMap[it.exercise_id]).filter((e) => e && !isAvailable(e, loc)))] })).filter((x) => x.ex.length) : []
   return { total, sets, overlaps, missing }
 }
+
+// ---------- Rellenar una sesión con IA: lo que ya cargan las demás sesiones del programa ----------
+const NAME_FOCUS = [
+  [/cuerpo\s*completo|full\s*body/i, ['Cuerpo completo']],
+  [/empuje|push/i, ['Pecho', 'Hombros', 'Brazos']],
+  [/tir[oó]n|pull/i, ['Espalda', 'Brazos']],
+  [/torso|upper/i, ['Pecho', 'Espalda', 'Hombros']],
+  [/pierna|leg|lower/i, ['Piernas', 'Glúteos']],
+  [/pecho/i, ['Pecho']], [/espalda/i, ['Espalda']], [/hombro/i, ['Hombros']], [/brazo/i, ['Brazos']], [/core|abdom/i, ['Core']],
+]
+export const focusFromName = (name) => NAME_FOCUS.find(([re]) => re.test(name || ''))?.[1] || []
+const BIG = ['cuadriceps', 'isquios', 'gluteos', 'pecho', 'dorsales', 'espalda_media', 'hombros', 'biceps', 'triceps', 'abdominales']
+
+// Texto corto (cabe en las notas de la IA, máx. 500) con el resto del programa y los músculos que faltan
+export function fillContext(p, days, i, exMap, MUSCLES) {
+  const name = (m) => (MUSCLES[m] || m).toLowerCase()
+  const per = days.map((t) => muscleLoad(t.items, exMap))
+  const top = (l, n) => Object.entries(l).filter(([, v]) => v >= 2).sort((a, b) => b[1] - a[1]).slice(0, n)
+  const others = days.map((t, k) => (k !== i && t.items.length ? `S${k + 1} «${t.name}»: ${top(per[k], 3).map(([m, v]) => `${name(m)} ${Math.round(v)}`).join(', ') || 'poco'}` : null)).filter(Boolean)
+  const n = days.length
+  const near = n > 1 ? [...new Set([(i - 1 + n) % n, (i + 1) % n])].filter((k) => k !== i) : []
+  const avoid = [...new Set(near.flatMap((k) => Object.entries(per[k]).filter(([, v]) => v >= MAIN).map(([m]) => m)))]
+  const total = {}
+  for (const l of per) for (const [m, v] of Object.entries(l)) total[m] = (total[m] || 0) + v
+  const low = others.length ? BIG.filter((m) => (total[m] || 0) < 4 && !avoid.includes(m)) : []
+  const auto = isAutoName(days[i] || {})
+  const parts = [
+    `Sesión ${i + 1} de ${n} del programa «${p.name}»${auto ? '' : `, se llama «${days[i].name}»`}.`,
+    others.length ? `Las otras sesiones ya trabajan (series por vuelta): ${others.join('; ')}.` : '',
+    avoid.length ? `No cargues mucho ${avoid.slice(0, 5).map(name).join(', ')} (lo hacen la sesión anterior o la siguiente).` : '',
+    low.length ? `Poco trabajado en el programa: ${low.slice(0, 6).map(name).join(', ')}.` : '',
+  ]
+  return parts.filter(Boolean).join(' ').slice(0, 420)
+}

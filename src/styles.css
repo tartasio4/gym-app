@@ -1035,3 +1035,32 @@ h3.prep-seg { margin: 1rem 0 .4rem; }
 .home-loc-note .link { color: var(--acc); }
 .mf-ex { display: flex; align-items: center; gap: .6rem; flex: 1; min-width: 0; }
 .mf-ex .grow { min-width: 0; }
+
+/* Plan vuelta a vuelta (CyclePlan en Program.jsx) */
+.cplan { border-top: 1px solid var(--line); padding-top: .5rem; }
+.cplan > summary { cursor: pointer; }
+.cplan-scroll { overflow-x: auto; margin-top: .4rem; -webkit-overflow-scrolling: touch; }
+.cplan-t { border-collapse: collapse; font-size: .82rem; min-width: 100%; }
+.cplan-t th, .cplan-t td { padding: .35rem .4rem; text-align: center; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+.cplan-t th { color: var(--mut); font-weight: 600; font-size: .75rem; }
+.cplan-t th.now, .cplan-c.now { background: color-mix(in srgb, var(--acc) 16%, transparent); }
+.cplan-t .cplan-ex { text-align: left; white-space: normal; min-width: 9rem; max-width: 12rem; position: sticky; left: 0; background: var(--bg2); z-index: 1; }
+.cplan-sess td { text-align: left; font-weight: 700; color: var(--mut); font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; padding-top: .7rem; }
+.cplan-name { font-weight: 600; margin-bottom: .25rem; }
+.cplan-ex select { font-size: .78rem; padding: .2rem .35rem; width: 100%; max-width: 12rem; }
+@media (max-width: 600px) { .cplan-t .cplan-ex { min-width: 8rem; max-width: 9rem; } }
+.cplan-max { display: flex; align-items: center; gap: .3rem; font-size: .75rem; color: var(--mut); margin-top: .25rem; }
+.cplan-max input { width: 3.4rem; padding: .2rem .35rem; font-size: .8rem; }
+.cplan-c span { display: block; line-height: 1.25; }
+.cplan-c .w { color: var(--mut); font-size: .76rem; }
+.cplan-c .up { color: var(--acc); font-weight: 700; }
+.cplan-c.dl { font-style: italic; color: var(--mut); }
+.psess-empty-acts { display: flex; flex-direction: column; gap: .4rem; }
+.psess-empty-acts .btn { white-space: nowrap; }
+.aifill-ctx { background: var(--bg3); border-radius: 10px; padding: .6rem .75rem; }
+.aifill-ctx p { margin: .3rem 0 0; color: var(--mut); }
+.scheme-list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.scheme { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; padding: .7rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: var(--bg3); color: var(--fg); cursor: pointer; }
+.scheme.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--bg3)); }
+.scheme-days { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .15rem; }
+.scheme-days .chip { font-size: .72rem; padding: .1rem .45rem; }

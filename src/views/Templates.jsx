@@ -141,7 +141,7 @@ function Editor({ tpl, program, onBack, onSave, onDelete, onStart }) {
         <header className="top"><button className="link" onClick={onBack}><Icon n="back" /> {program ? program.name : 'Rutinas'}</button>
           <button className="btn small primary ed-top-save" disabled={!valid} onClick={() => onSave(result())}><Icon n="check" /> Guardar</button></header>
         <h1>{tpl.id ? 'Editar rutina' : 'Nueva rutina'}</h1>
-        {program && <p className="muted small prog-crumb"><Icon n="layers" /> Día {programDays(templates, program.id).findIndex((x) => x.id === tpl.id) + 1} de «{program.name}»{tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}</p>}
+        {program && <p className="muted small prog-crumb"><Icon n="layers" /> Sesión {programDays(templates, program.id).findIndex((x) => x.id === tpl.id) + 1} de «{program.name}»{tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}</p>}
         <div className="card ed-head">
           <div className="ed-cover">
             <button className="rut-cover-btn" onClick={() => setCoverOpen(true)} aria-label="Cambiar la imagen"><Cover c={cover} size="thumb" /></button>

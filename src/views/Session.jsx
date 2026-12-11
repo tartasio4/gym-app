@@ -271,7 +271,7 @@ export default function Session() {
             </>
           ) : (
             <>
-              <p>Llevas {modal.done} de {modal.total} series. ¿Cuenta como hecho {modal.days.map((d) => `el día ${d.n} («${d.name}»)`).join(' y ')} en tu programa?</p>
+              <p>Llevas {modal.done} de {modal.total} series. ¿Cuenta como hecho {modal.days.map((d) => `la sesión ${d.n} («${d.name}»)`).join(' y ')} en tu programa?</p>
               <p className="muted small">Si dices que no, se guarda en el historial pero te lo volverá a sugerir.</p>
               <div className="col-btns">
                 <button className="btn primary block" onClick={() => endAs(true)}><Icon n="check" /> Sí, cuenta como hecho</button>

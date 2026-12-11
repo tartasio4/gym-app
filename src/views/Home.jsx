@@ -108,7 +108,7 @@ export default function Home() {
             {(top.canSkip || (top.p && top.days.length > 1)) && (
               <div className="row gap q-links">
                 {top.canSkip && <button className="link small" onClick={() => skip(top)}><Icon n="redo" /> Saltar, pasa al final</button>}
-                {top.p && top.days.length > 1 && <button className="link small" onClick={() => setModal({ days: top })}><Icon n="layers" /> Otro día del programa</button>}
+                {top.p && top.days.length > 1 && <button className="link small" onClick={() => setModal({ days: top })}><Icon n="layers" /> Otra sesión del programa</button>}
               </div>
             )}
           </div>
@@ -125,7 +125,7 @@ export default function Home() {
           <div className="muted small today-kicker"><Icon n="layers" /> Qué estás entrenando</div>
           <div className="today-title">{hasTemplates ? 'Elige tus programas activos' : 'Empieza tu primera sesión'}</div>
           <div className="muted small">{hasTemplates
-            ? 'Marca los programas (y rutinas sueltas) que estás haciendo: cada día verás la siguiente rutina de cada uno y podrás elegir.'
+            ? 'Marca los programas (y rutinas sueltas) que estás haciendo: cada día verás la siguiente sesión de cada uno y podrás elegir.'
             : 'Crea una rutina o un programa (también con IA o importándolo en Planificar) o haz una sesión libre.'}</div>
           {hasTemplates ? <button className="btn primary big" onClick={() => setModal('active')}><Icon n="check" /> Elegir programas activos</button>
             : <button className="btn primary big" onClick={() => go('rutinas')}><Icon n="plus" /> Crear una rutina</button>}

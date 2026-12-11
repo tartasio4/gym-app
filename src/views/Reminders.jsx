@@ -37,7 +37,7 @@ function dayPlan(day, plan, exMap, pace) {
   }
   const ts = plan.fixed[ISO[day]] || []
   if (ts.length) return { title: ts.map((t) => t.name).join(' + '), detail: ts.map((t) => `${t.name}: ${t.items.length} ejercicio${t.items.length === 1 ? '' : 's'}, unos ${tplMinutes(t, exMap, pace)} min`).join('\n'), link: ts.length === 1 ? `preparar/${ts[0].id}` : 'hoy' }
-  if (plan.loop) return { title: `Siguiente día de «${plan.loop.name}»`, detail: `Toca el siguiente día de tu programa «${plan.loop.name}».`, link: 'hoy' }
+  if (plan.loop) return { title: `Siguiente sesión de «${plan.loop.name}»`, detail: `Toca la siguiente sesión de tu programa «${plan.loop.name}».`, link: 'hoy' }
   return { title: '', detail: '', link: 'hoy' }
 }
 

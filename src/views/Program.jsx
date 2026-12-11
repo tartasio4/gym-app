@@ -6,6 +6,7 @@ import { Modal } from '../components/ui'
 import { MUSCLES } from '../data'
 import { tplMuscles } from '../tplmeta'
 import PlanSources from '../components/PlanSources'
+import AiFill from '../components/AiFill'
 import { addPiece, asPiece, hasPieces, libSession, movePiece, piecesOf, programBalance, removePiece, sessionPatch } from '../planner'
 import { blockMinutes, toBlocks } from '../blocks'
 import { estMinutes } from '../pace'
@@ -14,7 +15,7 @@ import { initRota, queueDays, queueEntries, skipRota } from '../queue'
 import Cover, { CoverPicker, progCover, tplCover } from '../components/Cover'
 import { DragGhost, useDnd } from '../components/dnd'
 import { useWide } from '../components/useWide'
-import { CYCLE_MODES, DEFAULT_CYCLE, cycleInfo, cycleLabel, programRound, raiseBase, stepFor, ymdToday } from '../cycle'
+import { CYCLE_MODES, DEFAULT_CYCLE, PROG_RULES, cycleInfo, cycleLabel, cyclePlan, isSetItem, programRound, raiseBase, raisesWeight, ruleFor, ruleMax, stepFor, ymdToday } from '../cycle'
 
 export const nEj = (n) => `${n} ejercicio${n === 1 ? '' : 's'}`
 export const tplMinutes = (t, exMap, pace) => Math.round(pace ? estMinutes(toBlocks(t.items), exMap, pace) : toBlocks(t.items).reduce((a, b) => a + blockMinutes(b, exMap), 0))
@@ -33,31 +34,54 @@ export default function Program({ param }) {
 }
 
 // ---------- Crear: nombre y sesiones vacías; luego se rellenan en el planificador ----------
+// Esquemas para empezar: sesiones vacías con nombre (la IA y el balance usan ese nombre)
+export const SCHEMES = [
+  { id: 'vacio', name: 'Sesiones vacías', desc: 'Tú decides cuántas y qué llevan' },
+  { id: 'full', name: 'Cuerpo completo 3 días', desc: 'Todo el cuerpo en cada sesión', days: ['Cuerpo completo A', 'Cuerpo completo B', 'Cuerpo completo C'] },
+  { id: 'tp', name: 'Torso / Pierna 4 días', desc: 'Dos de torso y dos de pierna, alternas', days: ['Torso A', 'Pierna A', 'Torso B', 'Pierna B'] },
+  { id: 'ppl', name: 'Empuje / Tirón / Pierna', desc: 'Pecho, hombros y tríceps; espalda y bíceps; pierna', days: ['Empuje', 'Tirón', 'Pierna'] },
+]
 function NewProgram() {
   const { saveProgram, saveTemplate } = useStore()
   const [name, setName] = useState('')
   const [empty, setEmpty] = useState(3)
+  const [scheme, setScheme] = useState('vacio')
+  const sc = SCHEMES.find((x) => x.id === scheme)
+  const names = sc.days || Array.from({ length: empty }, (_, i) => `Sesión ${i + 1}`)
   const create = () => {
-    const p = saveProgram({ name: name.trim() })
-    for (let i = 0; i < empty; i++) saveTemplate({ name: `Sesión ${i + 1}`, items: [], program_id: p.id, program_day: i + 1 })
+    const p = saveProgram({ name: name.trim() || sc.name })
+    names.forEach((n, i) => saveTemplate({ name: n, items: [], program_id: p.id, program_day: i + 1 }))
     go('programa', p.id)
   }
   return (
     <div className="page">
       <header className="top"><button className="link" onClick={() => go('planificar')}><Icon n="back" /> Planificar</button></header>
       <h1><Icon n="layers" /> Nuevo programa</h1>
-      <p className="muted">Un programa son varias sesiones que se hacen por turnos. Después, rellena cada sesión arrastrando tus rutinas (o pulsando +) y decide cuántas vueltas dura.</p>
+      <p className="muted">Un programa son varias sesiones que se hacen por turnos. Después, rellena cada sesión arrastrando tus rutinas (o pulsando +, o con la IA) y decide cuántas vueltas dura.</p>
       <div className="card">
-        <label>Nombre<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej.: Fuerza otoño" autoFocus /></label>
-        <label>Sesiones para empezar
-          <select value={empty} onChange={(e) => setEmpty(+e.target.value)}>
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n === 0 ? 'Ninguna (las creo al soltar rutinas)' : `${n} vacías`}</option>)}
-          </select>
-        </label>
+        <label>Nombre<input value={name} onChange={(e) => setName(e.target.value)} placeholder={scheme === 'vacio' ? 'Ej.: Fuerza otoño' : sc.name} autoFocus /></label>
+        <div className="field">
+          <span>Para empezar</span>
+          <div className="scheme-list" role="radiogroup">
+            {SCHEMES.map((x) => (
+              <button key={x.id} role="radio" aria-checked={scheme === x.id} className={'scheme' + (scheme === x.id ? ' on' : '')} onClick={() => setScheme(x.id)}>
+                <b>{x.name}</b><span className="muted small">{x.desc}</span>
+                {x.days && <span className="scheme-days">{x.days.map((d) => <span key={d} className="chip">{d}</span>)}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+        {scheme === 'vacio' && (
+          <label>Sesiones
+            <select value={empty} onChange={(e) => setEmpty(+e.target.value)}>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n === 0 ? 'Ninguna (las creo al soltar rutinas)' : `${n} vacías`}</option>)}
+            </select>
+          </label>
+        )}
       </div>
       <div className="row gap sticky-actions">
         <button className="btn grow" onClick={() => go('planificar')}>Cancelar</button>
-        <button className="btn primary grow" disabled={!name.trim()} onClick={create}>Crear programa</button>
+        <button className="btn primary grow" disabled={!name.trim() && scheme === 'vacio'} onClick={create}>Crear programa</button>
       </div>
     </div>
   )
@@ -117,6 +141,7 @@ function ProgramView({ p }) {
   const [pane, setPane] = useState('sesiones') // móvil: 'sesiones' | 'piezas'
   const [target, setTarget] = useState(null) // pieza que espera a que elijas sesión
   const [quitting, setQuitting] = useState(null)
+  const [aiFor, setAiFor] = useState(null) // índice de la sesión que rellena la IA
   const [flash, setFlash] = useState(null)
   const flashT = useRef()
   const [recent, addRecent] = useRecent()
@@ -186,7 +211,7 @@ function ProgramView({ p }) {
         {days.map((t, i) => (
           <SessionCard key={t.id} t={t} i={i} n={days.length} wide={wide} over={dropS === i} before={dropI === i} after={dropI === i + 1 && i === days.length - 1}
             onGrip={(e) => dragStart(e, { kind: 'pday', i }, t.name)} clickGuard={clickGuard} onStart={() => start(t)} onMove={(d) => move(i, d)}
-            onWeekday={(wd) => setWeekday(t, wd)} onQuit={() => setQuitting(t)} onAddHere={() => { setPane('piezas'); say(`Elige una rutina y pulsa + para la sesión ${i + 1}`) }} />
+            onWeekday={(wd) => setWeekday(t, wd)} onQuit={() => setQuitting(t)} onAddHere={() => { setPane('piezas'); say(`Elige una rutina y pulsa + para la sesión ${i + 1}`) }} onAi={() => setAiFor(i)} />
         ))}
       </div>
       <button className={'prog-drop-end psess-new' + (overNew ? ' over' : '')} data-drop-pend="" onClick={clickGuard(newSession)}>
@@ -217,7 +242,7 @@ function ProgramView({ p }) {
         {qe && (
           <div className="card today-card">
             <div className="grow">
-              <div className="muted small"><Icon n="layers" /> Siguiente · vuelta {qe.rota.round} · día {qe.pos} de {qe.days.length}</div>
+              <div className="muted small"><Icon n="layers" /> Siguiente · vuelta {qe.rota.round} · sesión {qe.pos} de {qe.days.length}</div>
               <b>{qe.next.name}</b>
               {qe.canSkip && <div><button className="link small" onClick={() => saveProgram({ id: p.id, rota: skipRota(qe.rota, qe.days) })}><Icon n="redo" /> Saltar, pasa al final</button></div>}
             </div>
@@ -267,6 +292,7 @@ function ProgramView({ p }) {
           <button className="btn primary block" onClick={() => { addTo(target, 'new'); setTarget(null) }}><Icon n="plus" /> Sesión nueva ({days.length + 1})</button>
         </Modal>
       )}
+      {aiFor !== null && days[aiFor] && <AiFill p={p} days={days} i={aiFor} onClose={() => setAiFor(null)} onDone={say} />}
       {quitting && (
         <Modal title={`Quitar «${quitting.name}»`} onClose={() => setQuitting(null)}>
           <p className="muted small">Las rutinas de las que salió no cambian: solo se quita esta sesión del programa.</p>
@@ -282,7 +308,7 @@ function ProgramView({ p }) {
 }
 
 // Una sesión del programa: nombre, duración, músculos y sus piezas (las rutinas copiadas en ella)
-function SessionCard({ t, i, n, wide, over, before, after, onGrip, clickGuard, onStart, onMove, onWeekday, onQuit, onAddHere }) {
+function SessionCard({ t, i, n, wide, over, before, after, onGrip, clickGuard, onStart, onMove, onWeekday, onQuit, onAddHere, onAi }) {
   const { exMap, pace, saveTemplate } = useStore()
   const all = hasPieces(t.items) ? piecesOf(t.items) : []
   const groups = all.length === 1 && all[0].pc?.name === t.name ? [] : all // una sola pieza con el mismo nombre: nada que enseñar
@@ -314,7 +340,12 @@ function SessionCard({ t, i, n, wide, over, before, after, onGrip, clickGuard, o
           ))}
         </ul>
       )}
-      {!t.items.length && (wide ? <div className="psess-empty">Suelta aquí una rutina</div> : <button className="btn block small" onClick={onAddHere}><Icon n="plus" /> Añadir rutinas</button>)}
+      {!t.items.length && (
+        <div className="psess-empty-acts">
+          {wide ? <div className="psess-empty">Suelta aquí una rutina</div> : <button className="btn small grow" onClick={onAddHere}><Icon n="plus" /> Añadir rutinas</button>}
+          <button className="btn small grow" onClick={clickGuard(onAi)}><Icon n="sparkles" /> Proponer con IA</button>
+        </div>
+      )}
       {over && <div className="psess-drop">Suelta para añadirla a esta sesión</div>}
       <div className="psess-foot">
         <select className="wd-select" value={t.weekday || ''} onChange={(e) => onWeekday(+e.target.value)} aria-label="Día de la semana">
@@ -375,6 +406,7 @@ function CycleCard({ p, days }) {
   const round = programRound(p)
   const [edit, setEdit] = useState(null) // borrador de la configuración
   const [raise, setRaise] = useState(true)
+  const canRaise = !!info && raisesWeight(days, exMap, info)
   const open = () => setEdit({ ...DEFAULT_CYCLE, ...(p.cycle || {}), when: p.cycle?.startRound > round ? 'next' : 'now' })
   const save = () => {
     // un ciclo ya empezado mantiene su vuelta de inicio salvo que se cambie
@@ -384,14 +416,14 @@ function CycleCard({ p, days }) {
   }
   const remove = () => { if (confirm('¿Quitar las vueltas? Las rutinas se quedan como están.')) { saveProgram({ ...p, cycle: null }); setEdit(null) } }
   const restart = () => {
-    if (raise && info.mode === 'peso') for (const t of days) saveTemplate({ id: t.id, items: raiseBase(t.items, exMap, info.step) })
+    if (raise && canRaise) for (const t of days) saveTemplate({ id: t.id, items: raiseBase(t.items, exMap, info) })
     saveProgram({ ...p, cycle: { ...p.cycle, startRound: round, start: ymdToday() } })
   }
 
   if (edit) return (
     <div className="card col gap cycle-form">
       <div className="lbl"><Icon n="refresh" /> Vueltas y progresión</div>
-      <p className="muted small">Una vuelta es hacer todos los días del programa, sin importar en cuántos días de calendario.</p>
+      <p className="muted small">Una vuelta es hacer todas las sesiones del programa, sin importar en cuántos días de calendario.</p>
       <div className="row gap wrap">
         <label className="grow">Vueltas
           <select value={edit.weeks} onChange={(e) => setEdit({ ...edit, weeks: +e.target.value })}>
@@ -410,22 +442,23 @@ function CycleCard({ p, days }) {
           {Object.entries(CYCLE_MODES).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
         </select>
       </label>
-      {edit.mode === 'peso' && (
-        <label>Cuánto sube cada vuelta
+      {(edit.mode === 'peso' || edit.mode === 'mixto') && (
+        <label>{edit.mode === 'mixto' ? 'Cuánto sube el peso' : 'Cuánto sube cada vuelta'}
           <select value={edit.step} onChange={(e) => setEdit({ ...edit, step: +e.target.value })}>
             {[1, 2.5, 5].map((n) => <option key={n} value={n}>+{kgTxt(n)} kg (mancuernas: +{stepFor({ equipment: ['mancuernas'] }, n)} kg)</option>)}
           </select>
         </label>
       )}
-      {edit.mode === 'reps' && (
-        <label>Cuánto sube cada vuelta
+      {(edit.mode === 'reps' || edit.mode === 'mixto') && (
+        <label>{edit.mode === 'mixto' ? 'Cuánto suben las reps' : 'Cuánto sube cada vuelta'}
           <select value={edit.repStep} onChange={(e) => setEdit({ ...edit, repStep: +e.target.value })}>
             {[1, 2].map((n) => <option key={n} value={n}>+{n} rep{n > 1 ? 's' : ''} por serie (+5 s en los de tiempo)</option>)}
           </select>
         </label>
       )}
-      <p className="muted small">{edit.mode === 'peso' ? 'La vuelta 1 usa el peso de cada rutina; los ejercicios sin peso toman como base lo que hagas la primera vez.' : edit.mode === 'reps' ? 'La vuelta 1 usa las repeticiones de cada rutina.' : 'Sin cambios programados: cada día se propone el peso según lo que hiciste.'}</p>
+      <p className="muted small">{edit.mode === 'peso' ? 'La vuelta 1 usa el peso de cada rutina; los ejercicios sin peso toman como base lo que hagas la primera vez.' : edit.mode === 'reps' ? 'La vuelta 1 usa las repeticiones de cada rutina.' : edit.mode === 'mixto' ? 'Con barra, más peso; otros ejercicios con peso, doble progresión (más reps hasta el tope y luego más peso); sin peso, más reps. Cada ejercicio se puede cambiar en el plan de abajo.' : 'Sin cambios programados salvo en los ejercicios con su propia regla: cada día se propone el peso según lo que hiciste.'}</p>
       <label className="check"><input type="checkbox" checked={!!edit.deload} onChange={(e) => setEdit({ ...edit, deload: e.target.checked })} /> La última vuelta, de descarga (mitad de series y 80 % del peso)</label>
+      <CyclePlan days={days} cycle={edit} />
       <div className="row gap wrap">
         {p.cycle && <button className="btn danger" onClick={remove}>Quitar vueltas</button>}
         <button className="btn grow" onClick={() => setEdit(null)}>Cancelar</button>
@@ -455,14 +488,87 @@ function CycleCard({ p, days }) {
         ))}
       </div>
       <div className="muted small">
-        {CYCLE_MODES[info.mode]?.label}{info.mode === 'peso' ? ` · +${kgTxt(info.step)} kg` : info.mode === 'reps' ? ` · +${info.repStep} rep${info.repStep > 1 ? 's' : ''}` : ''}{info.deload ? ' · descarga la última vuelta' : ''}
+        {CYCLE_MODES[info.mode]?.label}{info.mode === 'peso' || info.mode === 'mixto' ? ` · +${kgTxt(info.step)} kg` : ''}{info.mode === 'reps' || info.mode === 'mixto' ? ` · +${info.repStep} rep${info.repStep > 1 ? 's' : ''}` : ''}{info.deload ? ' · descarga la última vuelta' : ''}
       </div>
+      <CyclePlan days={days} cycle={info} now={info.ended || info.upcoming ? 0 : info.week} />
       {info.ended && (
         <div className="col gap">
-          {info.mode === 'peso' && <label className="check"><input type="checkbox" checked={raise} onChange={(e) => setRaise(e.target.checked)} /> Subir la base: +{kgTxt(info.step * 2)} kg ({stepFor({ equipment: ['mancuernas'] }, info.step) * 2} en mancuernas) en las rutinas</label>}
+          {canRaise && <label className="check"><input type="checkbox" checked={raise} onChange={(e) => setRaise(e.target.checked)} /> Subir la base: +{kgTxt(info.step * 2)} kg ({stepFor({ equipment: ['mancuernas'] }, info.step) * 2} en mancuernas) en los ejercicios que suben de peso</label>}
           <button className="btn primary" onClick={restart}><Icon n="refresh" /> Empezar otro ciclo ahora</button>
         </div>
       )}
     </div>
+  )
+}
+
+// ---------- Plan vuelta a vuelta: qué toca en cada vuelta a cada ejercicio y su regla ----------
+const cellTxt = (c) => {
+  const sr = c.sets && c.reps !== null && c.reps !== undefined && c.reps !== '' ? `${c.sets}×${c.reps}${c.timed ? ' s' : ''}` : c.sets ? `${c.sets} series` : ''
+  const w = c.weight ? `${kgTxt(c.weight)} kg` : c.dw ? `+${kgTxt(c.dw)} kg` : ''
+  return [sr, w]
+}
+function CyclePlan({ days, cycle, now = 0 }) {
+  const { exMap, saveTemplate } = useStore()
+  const rows = days.map((t, di) => ({
+    t, di,
+    list: (t.items || []).map((it, i) => ({ it, i, ex: exMap[it.exercise_id] }))
+      .filter(({ it, ex }) => ex && isSetItem(it) && ex.metric !== 'cardio' && ex.metric !== 'distancia'),
+  })).filter((r) => r.list.length)
+  if (!rows.length) return null
+  const N = +cycle.weeks || 0
+  const setProg = (t, i, prog) => saveTemplate({ id: t.id, items: t.items.map((x, k) => {
+    if (k !== i) return x
+    const { prog: _old, ...rest } = x
+    return prog ? { ...rest, prog } : rest
+  }) })
+  const rulesFor = (it, ex) => Object.keys(PROG_RULES).filter((r) => r === 'fijo' || ruleFor({ ...it, prog: { type: r } }, ex, cycle.mode) === r)
+  return (
+    <details className="cplan">
+      <summary className="lbl"><Icon n="chart" /> Plan vuelta a vuelta</summary>
+      <p className="muted small">Lo que toca en cada vuelta. Cambia la regla de cualquier ejercicio; «+2,5 kg» = sobre lo que hagas la primera vez (no tiene peso en la rutina).</p>
+      <div className="cplan-scroll">
+        <table className="cplan-t">
+          <thead><tr><th className="cplan-ex">Ejercicio y regla</th>{Array.from({ length: N }, (_, k) => <th key={k} className={k + 1 === now ? 'now' : ''}>{cycle.deload && k + 1 === N && N > 1 ? 'D' : k + 1}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(({ t, di, list }) => [
+              <tr key={t.id} className="cplan-sess"><td colSpan={N + 1}>Sesión {di + 1} · {t.name}</td></tr>,
+              ...list.map(({ it, i, ex }) => {
+                const rule = ruleFor(it, ex, cycle.mode)
+                const plan = cyclePlan(it, ex, cycle)
+                const own = it.prog?.type
+                return (
+                  <tr key={t.id + ':' + i}>
+                    <td className="cplan-ex">
+                      <div className="cplan-name">{ex.name}</div>
+                      <select aria-label={`Regla de ${ex.name}`} value={own || ''} onChange={(e) => setProg(t, i, e.target.value ? { type: e.target.value, ...(it.prog?.max && e.target.value === own ? { max: it.prog.max } : {}) } : null)}>
+                        <option value="">Programa: {PROG_RULES[ruleFor({ ...it, prog: undefined }, ex, cycle.mode)]?.label.toLowerCase()}</option>
+                        {rulesFor(it, ex).map((r) => <option key={r} value={r}>{PROG_RULES[r].label}</option>)}
+                      </select>
+                      {(rule === 'doble' || rule === 'series') && (
+                        <label className="cplan-max">hasta
+                          <input type="number" inputMode="numeric" min="1" value={ruleMax(it, rule, cycle.repStep) || ''}
+                            onChange={(e) => +e.target.value > 0 && setProg(t, i, { type: own || rule, max: +e.target.value })} />
+                          {rule === 'doble' ? (ex.metric === 'tiempo' ? 's' : 'reps') : 'series'}
+                        </label>
+                      )}
+                    </td>
+                    {plan.map((c, k) => {
+                      const [a, b] = cellTxt(c)
+                      const prev = k > 0 && !c.deload ? cellTxt(plan[k - 1]) : null
+                      return (
+                        <td key={k} className={'cplan-c' + (c.n === now ? ' now' : '') + (c.deload ? ' dl' : '')}>
+                          <span className={prev && prev[0] !== a ? 'up' : ''}>{a}</span>
+                          {b && <span className={'w' + (prev && prev[1] !== b ? ' up' : '')}>{b}</span>}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              }),
+            ])}
+          </tbody>
+        </table>
+      </div>
+    </details>
   )
 }
