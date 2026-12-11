@@ -61,6 +61,7 @@ function PrepareView({ tpl }) {
   const [picking, setPicking] = useState(null) // { it, swap }
   const [fit, setFit] = useState(null) // { min, base, changes, minutes, reached }: recorte para «Tengo X minutos»
   const [adding, setAdding] = useState(false)
+  const [panel, setPanel] = useState(null) // ventana abierta desde los iconos de arriba
   // Rutinas añadidas para hacer seguidas en la misma sesión, en su orden
   const added = [...new Set(blocks.map(segOf).filter(Boolean))].map((id) => templates.find((t) => t.id === id)).filter(Boolean)
   const mainBlocks = blocks.filter((b) => !segOf(b))
@@ -200,117 +201,161 @@ function PrepareView({ tpl }) {
       <p className="muted small prep-kicker">Preparar sesión{program ? ` · ${cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week} de ${cyc.weeks} · ` : ''}Día ${day} de «${program.name}»${tpl.weekday ? ` · ${WEEKDAYS[tpl.weekday]}` : ''}` : ''}</p>
       <h1>{tpl.name}{added.map((t) => <span key={t.id} className="prep-plus"> + {t.name}</span>)}</h1>
 
-      <div className="prep-sum">
-        <div><b>≈ {minutes} min</b><span>acabas hacia las {hhmm(new Date(Date.now() + minutes * 60000))}</span></div>
-        <div><b>{used.size}</b><span>ejercicios en {blocks.length} bloque{blocks.length === 1 ? '' : 's'}</span></div>
-        <div><b>{last ? daysAgo(last.started_at) : '—'}</b><span>{last ? `última vez${lastMin ? ` · ${lastMin} min` : ''}` : 'aún no la has hecho'}</span></div>
-      </div>
-      <p className="muted small prep-pace"><Icon n="stopwatch" /> {pace
-        ? <>{paceText(pace)}{Math.abs(formulaMin - minutes) >= 3 ? ` Con la cuenta fija (40 s por serie) saldrían ${formulaMin} min.` : ''}</>
-        : 'Cuenta fija de 40 s por serie más los descansos. Cuando termines un par de sesiones, se ajustará a lo que tardas tú.'}</p>
-      <OfflineStatus items={fromBlocks(blocks)} locationId={locId} />
+      <p className="muted small prep-line">≈ {minutes} min · acabas hacia las {hhmm(new Date(Date.now() + minutes * 60000))} · {used.size} ejercicio{used.size === 1 ? '' : 's'} · {last ? `última vez ${daysAgo(last.started_at)}` : 'primera vez'}{fit ? ` · recortada a ${fit.min} min` : ''}</p>
 
-      {cyc && (
-        <div className={'card col gap prep-cycle' + (cyc.deloadNow ? ' deload' : '')}>
-          <div className="lbl"><Icon n="trend" /> {cycleLabel(cyc)} · «{program.name}»</div>
-          <p className="small">
-            {cyc.upcoming ? 'Hasta entonces, la rutina tal cual.'
-              : cyc.ended ? <>Ya has hecho las {cyc.weeks} vueltas: hoy va la rutina tal cual. <button className="link" onClick={() => go('programa', program.id)}>Empezar otro ciclo</button></>
-              : cyc.deloadNow ? `Vuelta de descarga: la mitad de series y el ${DELOAD_WEIGHT * 100} % del peso, para recuperar antes del siguiente ciclo.`
-              : <>Progresión: {CYCLE_MODES[cyc.mode]?.short}{cyc.mode === 'peso' ? ` (+${kg(cyc.step)} kg por vuelta; en mancuernas, menos)` : cyc.mode === 'reps' ? ` (+${cyc.repStep} por vuelta)` : ''}.
-                {cyc.week === 1 && cyc.mode !== 'auto' ? ' Primera vuelta: los valores de la rutina.' : ''}</>}
-          </p>
-          {wkPlan.changes.length > 0 && <ul className="prep-cycle-list small">{wkPlan.changes.map((c, k) => <li key={k}><b>{c.name}</b>: {c.text}</li>)}</ul>}
-        </div>
-      )}
-
-      {over.length > 0 && (
-        <div className="card col gap prep-rec">
-          <div className="lbl warn"><Icon n="warn" /> Recuperación</div>
-          <p className="small">
-            {['Hoy ya', 'Ayer', 'Anteayer'][calDays(rec.sessions[0].started_at)] || 'Hace poco'} trabajaste mucho {over.map((o, k) => `${k ? (k === over.length - 1 ? ' y ' : ', ') : ''}${(MUSCLES[o.m] || o.m).toLowerCase()} (${nSets(o.recent)} series)`).join('')}
-            {' '}y esta rutina vuelve a cargar{over.length > 1 ? 'los' : 'lo'}: {over.map((o) => nSets(o.today)).join(' y ')} series. Conviene dejar unas 48 h al mismo músculo.
-          </p>
-          {alts.length > 0 && <div className="lbl">Mejor hoy</div>}
-          {alts.map(({ t, s }) => (
-            <div key={t.id} className="row gap wrap prep-rec-alt">
-              <div className="grow"><b>{t.name}</b><div className="muted small">{s ? `solo ${nSets(s)} series en común` : 'no repite músculos'}{program && effWd(t) ? ` · le toca el ${WEEKDAYS[effWd(t)].toLowerCase()}` : ''}</div></div>
-              {canSwap(t)
-                ? <button className="btn small primary" onClick={() => swapDays(t)}><Icon n="swap" /> Cambiar de día</button>
-                : <button className="btn small primary" onClick={() => go('preparar', t.id)}>Hacer esta</button>}
-            </div>
-          ))}
-          {alts.some(({ t }) => canSwap(t)) && <p className="muted small">«Cambiar de día» trae esa rutina a hoy y pasa «{tpl.name}» a su día, solo esta semana.</p>}
-          <button className="link small" onClick={() => setRecOk(true)}>Entrenar igual</button>
-        </div>
-      )}
-
-      <div className="card col gap">
-        <label>¿Dónde entrenas?<LocationSelect value={locId} onChange={setLocId} /></label>
-        {loc && !bag.length && <button className="link small bag-hint" onClick={() => go('lugares', loc.id)}><Icon n="bag" /> Añadir una lista de qué llevar a {loc.name}</button>}
-        {equipment.length > 0 && (
-          <div>
-            <div className="lbl">Material que vas a usar</div>
-            <div className="chips">{equipment.map((k) => <span key={k} className={'chip static' + (missingEq.includes(k) ? ' miss' : '')}>{missingEq.includes(k) && <Icon n="warn" />} {EQUIPMENT[k] || k}</span>)}</div>
-          </div>
-        )}
-        {variantHere && (
-          <div className="card prep-variant small">
-            <Icon n="swap" /><span className="grow">Para {loc.name} tienes la variante <b>{variantHere.name}</b>.</span>
-            <button className="btn small primary" onClick={() => go('preparar', variantHere.id)}>Usar esa</button>
-          </div>
-        )}
-        {unavailable > 0 && <div className="alert small"><Icon n="warn" /> {unavailable} ejercicio{unavailable === 1 ? '' : 's'} no se puede{unavailable === 1 ? '' : 'n'} hacer en {loc.name}. Abajo puedes cambiarlo{unavailable === 1 ? '' : 's'} o quitarlo{unavailable === 1 ? '' : 's'} solo para hoy{variantHere || tpl.location_id === loc.id ? '.' : <>, o <button className="link inline" onClick={() => setMkVariant(true)}>guardar una variante para {loc.name}</button> y no repetirlo cada vez.</>}</div>}
-        {mkVariant && <VariantModal tpl={tpl} initialLoc={loc?.id} onClose={() => setMkVariant(false)} onCreated={(row) => { setMkVariant(false); go('preparar', row.id) }} />}
-        {tpl.notes && <div className="small"><Icon n="note" /> {tpl.notes}</div>}
-        {lastNotes.length > 0 && (
-          <div className="prep-notes small">
-            <div className="lbl">Notas de la última vez ({fmtDate(last.started_at)})</div>
-            {lastNotes.map((n, k) => <div key={k}>{n}</div>)}
-          </div>
-        )}
-        {proposals.length > 0 && (
-          <label className="check"><input type="checkbox" checked={useSugg} onChange={(e) => setUseSugg(e.target.checked)} /> Usar los pesos propuestos para hoy ({proposals.length} ejercicio{proposals.length === 1 ? '' : 's'})</label>
-        )}
+      {/* Lo demás, en iconos: cada uno abre su ventana. Los avisos se marcan en su icono. */}
+      <div className="ptools">
+        {over.length > 0 && <Tool icon="warn" label="Recuperación" warn onClick={() => setPanel('rec')} />}
+        <Tool icon="pin" label={loc?.name || 'Lugar'} badge={unavailable || (variantHere ? '!' : 0)} warn={unavailable > 0} onClick={() => setPanel('loc')} />
+        <Tool icon="stopwatch" label={fit ? `${fit.min} min` : `${minutes} min`} on={!!fit} onClick={() => setPanel('time')} />
+        {(cyc || proposals.length > 0) && <Tool icon="trend" label={cyc && !cyc.ended && !cyc.upcoming ? `Vuelta ${cyc.week}` : 'Pesos'} badge={cyc ? 0 : proposals.length} onClick={() => setPanel('cycle')} />}
+        {(tpl.notes || lastNotes.length > 0) && <Tool icon="note" label="Notas" badge={lastNotes.length} onClick={() => setPanel('notes')} />}
+        {(bag.length > 0 || loc) && <Tool icon="bag" label="Qué llevar" badge={bag.length} onClick={() => setPanel('bag')} />}
+        {route.length > 1 && <Tool icon="map" label="Recorrido" onClick={() => setPanel('route')} />}
+        <OfflineStatus items={fromBlocks(blocks)} locationId={locId} tool />
       </div>
 
-      <BagCheck key={`${tpl.id}:${locId}`} k={`${tpl.id}:${locId}`} items={bag} title={tpl.name} link={`${location.origin}${location.pathname}#/preparar/${tpl.id}`} onEdit={loc ? () => go('lugares', loc.id) : null} />
-
-      {limits.length > 0 && (
-        <div className="card col gap prep-time">
-          <div className="lbl"><Icon n="stopwatch" /> ¿Cuánto tiempo tienes?</div>
-          <div className="chips">
-            <button className={'chip' + (!fit ? ' on' : '')} onClick={() => pickTime(null)}>Toda (≈ {fullMin} min)</button>
-            {limits.map((m) => <button key={m} className={'chip' + (fit?.min === m ? ' on' : '')} onClick={() => pickTime(m)}>{m} min</button>)}
-          </div>
-          {fit && (
-            <div className="prep-fit small">
-              {fit.changes.length > 0
-                ? <><div className="lbl">Cambios para caber en {fit.min} min</div>{fit.changes.map((c, k) => <div key={k}><Icon n="minus" /> {c}</div>)}</>
-                : <div className="muted">Sin cambios.</div>}
-              {!fit.reached && <div className="warn"><Icon n="warn" /> No cabe del todo sin quitar lo principal: queda en ≈ {fit.minutes} min.</div>}
-            </div>
-          )}
-        </div>
-      )}
-
-      {route.length > 1 && (
-        <div className="card col gap prep-route">
-          <div className="lbl"><Icon n="map" /> Recorrido por {loc.name}</div>
-          <div className="route">
-            {route.map((st, k) => (
-              <span key={k} className="route-step">{k > 0 && <Icon n="right" />}<span className="chip static"><span className="zone-dot" style={{ background: st.zone?.color || 'var(--mut)' }} />{st.zone?.name || 'Zona'}{st.n > 1 ? ` · ${st.n}` : ''}</span></span>
+      {panel === 'rec' && over.length > 0 && (
+        <Modal title="Recuperación" onClose={() => setPanel(null)}>
+          <div className="col gap prep-rec">
+            <p className="small">
+              {['Hoy ya', 'Ayer', 'Anteayer'][calDays(rec.sessions[0].started_at)] || 'Hace poco'} trabajaste mucho {over.map((o, k) => `${k ? (k === over.length - 1 ? ' y ' : ', ') : ''}${(MUSCLES[o.m] || o.m).toLowerCase()} (${nSets(o.recent)} series)`).join('')}
+              {' '}y esta rutina vuelve a cargar{over.length > 1 ? 'los' : 'lo'}: {over.map((o) => nSets(o.today)).join(' y ')} series. Conviene dejar unas 48 h al mismo músculo.
+            </p>
+            {alts.length > 0 && <div className="lbl">Mejor hoy</div>}
+            {alts.map(({ t, s }) => (
+              <div key={t.id} className="row gap wrap prep-rec-alt">
+                <div className="grow"><b>{t.name}</b><div className="muted small">{s ? `solo ${nSets(s)} series en común` : 'no repite músculos'}{program && effWd(t) ? ` · le toca el ${WEEKDAYS[effWd(t)].toLowerCase()}` : ''}</div></div>
+                {canSwap(t)
+                  ? <button className="btn small primary" onClick={() => swapDays(t)}><Icon n="swap" /> Cambiar de día</button>
+                  : <button className="btn small primary" onClick={() => go('preparar', t.id)}>Hacer esta</button>}
+              </div>
             ))}
+            {alts.some(({ t }) => canSwap(t)) && <p className="muted small">«Cambiar de día» trae esa rutina a hoy y pasa «{tpl.name}» a su día, solo esta semana.</p>}
+            <button className="btn" onClick={() => { setRecOk(true); setPanel(null) }}>Entrenar igual</button>
           </div>
-          <div className="muted small">{route.length - 1} cambio{route.length === 2 ? '' : 's'} de zona{sorted != null && sorted > route.length - 1 ? ` (antes ${sorted}).` : '.'}</div>
-          {orderedRoute.length < route.length && (
-            <button className="btn small" onClick={sortByZone}><Icon n="map" /> Ordenar para moverme menos (de {route.length - 1} a {orderedRoute.length - 1} cambios de zona)</button>
-          )}
-        </div>
+        </Modal>
       )}
+
+      {panel === 'loc' && (
+        <Modal title="Dónde entrenas" onClose={() => setPanel(null)}>
+          <div className="col gap">
+            <label>Lugar<LocationSelect value={locId} onChange={setLocId} /></label>
+            {variantHere && (
+              <div className="card prep-variant small">
+                <Icon n="swap" /><span className="grow">Para {loc.name} tienes la variante <b>{variantHere.name}</b>.</span>
+                <button className="btn small primary" onClick={() => go('preparar', variantHere.id)}>Usar esa</button>
+              </div>
+            )}
+            {unavailable > 0 && <div className="alert small"><Icon n="warn" /> {unavailable} ejercicio{unavailable === 1 ? '' : 's'} no se puede{unavailable === 1 ? '' : 'n'} hacer en {loc.name}. En el plan puedes cambiarlo{unavailable === 1 ? '' : 's'} o quitarlo{unavailable === 1 ? '' : 's'} solo para hoy{variantHere || tpl.location_id === loc.id ? '.' : <>, o <button className="link inline" onClick={() => { setPanel(null); setMkVariant(true) }}>guardar una variante para {loc.name}</button> y no repetirlo cada vez.</>}</div>}
+            {equipment.length > 0 && (
+              <div>
+                <div className="lbl">Material que vas a usar</div>
+                <div className="chips">{equipment.map((k) => <span key={k} className={'chip static' + (missingEq.includes(k) ? ' miss' : '')}>{missingEq.includes(k) && <Icon n="warn" />} {EQUIPMENT[k] || k}</span>)}</div>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {panel === 'time' && (
+        <Modal title="Duración" onClose={() => setPanel(null)}>
+          <div className="col gap">
+            <div className="prep-sum">
+              <div><b>≈ {minutes} min</b><span>acabas hacia las {hhmm(new Date(Date.now() + minutes * 60000))}</span></div>
+              <div><b>{used.size}</b><span>ejercicios en {blocks.length} bloque{blocks.length === 1 ? '' : 's'}</span></div>
+              <div><b>{last ? daysAgo(last.started_at) : '—'}</b><span>{last ? `última vez${lastMin ? ` · ${lastMin} min` : ''}` : 'aún no la has hecho'}</span></div>
+            </div>
+            <p className="muted small prep-pace"><Icon n="stopwatch" /> {pace
+              ? <>{paceText(pace)}{Math.abs(formulaMin - minutes) >= 3 ? ` Con la cuenta fija (40 s por serie) saldrían ${formulaMin} min.` : ''}</>
+              : 'Cuenta fija de 40 s por serie más los descansos. Cuando termines un par de sesiones, se ajustará a lo que tardas tú.'}</p>
+            {(limits.length > 0 || fit) && (
+              <div className="col gap prep-time">
+                <div className="lbl">¿Cuánto tiempo tienes?</div>
+                <div className="chips">
+                  <button className={'chip' + (!fit ? ' on' : '')} onClick={() => pickTime(null)}>Toda (≈ {fullMin} min)</button>
+                  {limits.map((m) => <button key={m} className={'chip' + (fit?.min === m ? ' on' : '')} onClick={() => pickTime(m)}>{m} min</button>)}
+                </div>
+                {fit && (
+                  <div className="prep-fit small">
+                    {fit.changes.length > 0
+                      ? <><div className="lbl">Cambios para caber en {fit.min} min</div>{fit.changes.map((c, k) => <div key={k}><Icon n="minus" /> {c}</div>)}</>
+                      : <div className="muted">Sin cambios.</div>}
+                    {!fit.reached && <div className="warn"><Icon n="warn" /> No cabe del todo sin quitar lo principal: queda en ≈ {fit.minutes} min.</div>}
+                  </div>
+                )}
+              </div>
+            )}
+            <button className="btn primary" onClick={() => setPanel(null)}>Listo</button>
+          </div>
+        </Modal>
+      )}
+
+      {panel === 'cycle' && (
+        <Modal title={cyc ? `${cycleLabel(cyc)} · «${program.name}»` : 'Pesos de hoy'} onClose={() => setPanel(null)}>
+          <div className="col gap">
+            {cyc && (
+              <div className={'col gap prep-cycle' + (cyc.deloadNow ? ' deload' : '')}>
+                <p className="small">
+                  {cyc.upcoming ? 'Hasta entonces, la rutina tal cual.'
+                    : cyc.ended ? <>Ya has hecho las {cyc.weeks} vueltas: hoy va la rutina tal cual. <button className="link" onClick={() => go('programa', program.id)}>Empezar otro ciclo</button></>
+                    : cyc.deloadNow ? `Vuelta de descarga: la mitad de series y el ${DELOAD_WEIGHT * 100} % del peso, para recuperar antes del siguiente ciclo.`
+                    : <>Progresión: {CYCLE_MODES[cyc.mode]?.short}{cyc.mode === 'peso' ? ` (+${kg(cyc.step)} kg por vuelta; en mancuernas, menos)` : cyc.mode === 'reps' ? ` (+${cyc.repStep} por vuelta)` : ''}.
+                      {cyc.week === 1 && cyc.mode !== 'auto' ? ' Primera vuelta: los valores de la rutina.' : ''}</>}
+                </p>
+                {wkPlan.changes.length > 0 && <ul className="prep-cycle-list small">{wkPlan.changes.map((c, k) => <li key={k}><b>{c.name}</b>: {c.text}</li>)}</ul>}
+              </div>
+            )}
+            {proposals.length > 0 && <>
+              <p className="muted small">Según lo que hiciste la última vez, hay {proposals.length === 1 ? 'un peso propuesto' : `${proposals.length} pesos propuestos`} para hoy. Los ves bajo cada ejercicio.</p>
+              <label className="check"><input type="checkbox" checked={useSugg} onChange={(e) => setUseSugg(e.target.checked)} /> Usar los pesos propuestos para hoy</label>
+            </>}
+          </div>
+        </Modal>
+      )}
+
+      {panel === 'notes' && (
+        <Modal title="Notas" onClose={() => setPanel(null)}>
+          <div className="col gap">
+            {tpl.notes && <div className="small"><Icon n="note" /> {tpl.notes}</div>}
+            {lastNotes.length > 0 && (
+              <div className="prep-notes small">
+                <div className="lbl">De la última vez ({fmtDate(last.started_at)})</div>
+                {lastNotes.map((n, k) => <div key={k}>{n}</div>)}
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {panel === 'bag' && (
+        <Modal title="Qué llevar" onClose={() => setPanel(null)}>
+          {bag.length > 0
+            ? <BagCheck key={`${tpl.id}:${locId}`} k={`${tpl.id}:${locId}`} items={bag} title={tpl.name} link={`${location.origin}${location.pathname}#/preparar/${tpl.id}`} onEdit={loc ? () => go('lugares', loc.id) : null} />
+            : <div className="col gap"><p className="muted small">Aún no tienes una lista de qué llevar{loc ? ` a ${loc.name}` : ''}.</p>{loc && <button className="btn" onClick={() => go('lugares', loc.id)}><Icon n="bag" /> Crear la lista</button>}</div>}
+        </Modal>
+      )}
+
+      {panel === 'route' && route.length > 1 && (
+        <Modal title={`Recorrido por ${loc.name}`} onClose={() => setPanel(null)}>
+          <div className="col gap prep-route">
+            <div className="route">
+              {route.map((st, k) => (
+                <span key={k} className="route-step">{k > 0 && <Icon n="right" />}<span className="chip static"><span className="zone-dot" style={{ background: st.zone?.color || 'var(--mut)' }} />{st.zone?.name || 'Zona'}{st.n > 1 ? ` · ${st.n}` : ''}</span></span>
+              ))}
+            </div>
+            <div className="muted small">{route.length - 1} cambio{route.length === 2 ? '' : 's'} de zona{sorted != null && sorted > route.length - 1 ? ` (antes ${sorted}).` : '.'}</div>
+            {orderedRoute.length < route.length && (
+              <button className="btn small" onClick={sortByZone}><Icon n="map" /> Ordenar para moverme menos (de {route.length - 1} a {orderedRoute.length - 1} cambios de zona)</button>
+            )}
+          </div>
+        </Modal>
+      )}
+
+      {mkVariant && <VariantModal tpl={tpl} initialLoc={loc?.id} onClose={() => setMkVariant(false)} onCreated={(row) => { setMkVariant(false); go('preparar', row.id) }} />}
 
       <h2>Plan de hoy</h2>
-      <p className="muted small">Toca un ejercicio para ver su ficha, cambiarlo o quitarlo. Los cambios son solo para hoy.</p>
+      <p className="muted small">Toca un ejercicio para cambiarlo o quitarlo, solo para hoy.</p>
       {added.length > 0 && <h3 className="prep-seg"><Icon n="routines" /> {tpl.name}</h3>}
       <AiBlocks blocks={mainBlocks} loc={loc} onChange={setSeg(null)} extra={extra} />
       {added.map((t) => (
@@ -383,5 +428,15 @@ function AddRoutineModal({ tpl, added, blocks, loc, onPick, onClose }) {
       </div>
     </Modal>,
     document.body,
+  )
+}
+
+// Icono de la fila de arriba de Preparar: abre una ventana; `badge` es un número o una marca, `warn` lo pinta de aviso
+function Tool({ icon, label, badge, warn, on, onClick }) {
+  return (
+    <button className={'ptool' + (warn ? ' warn' : '') + (on ? ' on' : '')} onClick={onClick}>
+      <span className="ptool-ico"><Icon n={icon} />{badge ? <span className="ptool-badge">{badge}</span> : null}</span>
+      <span className="ptool-lbl">{label}</span>
+    </button>
   )
 }

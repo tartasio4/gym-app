@@ -812,3 +812,18 @@ h3.prep-seg, .prep-seg h3 { display: flex; align-items: center; gap: .35rem; mar
 h3.prep-seg { margin: 1rem 0 .4rem; }
 .prep-seg .link { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
 .prep-add { margin-top: .8rem; display: flex; align-items: center; justify-content: center; gap: .4rem; }
+
+/* Preparar: fila de iconos (cada uno abre su ventana) */
+.prep-line { margin: -.2rem 0 .7rem; }
+.ptools { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: .45rem; margin-bottom: 1rem; }
+.ptool { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .55rem .2rem .45rem; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg2); color: var(--fg); font: inherit; cursor: pointer; min-width: 0; }
+.ptool:disabled { cursor: default; }
+.ptool-ico { position: relative; font-size: 1.25rem; line-height: 1; display: inline-flex; }
+.ptool-badge { position: absolute; top: -.45rem; right: -.75rem; min-width: 1.05rem; height: 1.05rem; padding: 0 .25rem; border-radius: 99px; background: var(--acc); color: #111; font-size: .65rem; font-weight: 800; display: grid; place-items: center; }
+.ptool-lbl { font-size: .72rem; color: var(--mut); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptool.warn { border-color: var(--warn, #e0a030); }
+.ptool.warn .ptool-ico, .ptool.warn .ptool-lbl { color: var(--warn, #e0a030); }
+.ptool.warn .ptool-badge { background: var(--warn, #e0a030); }
+.ptool.on { border-color: var(--acc); }
+.ptool.on .ptool-lbl { color: var(--acc); }
+.ptool.ok .ptool-ico { color: var(--ok); }

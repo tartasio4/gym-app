@@ -4,7 +4,8 @@ import Icon from './Icon'
 import { cachedCount, canCache, prefetch, routineImages } from '../offline'
 
 // Línea de Preparar: descarga las fotos de los ejercicios de la sesión para tenerlas sin cobertura
-export default function OfflineStatus({ items, locationId }) {
+// tool: icono para la fila de Preparar (sigue descargando solo; si faltan fotos, tocarlo las descarga)
+export default function OfflineStatus({ items, locationId, tool }) {
   const { exMap, machines, online } = useStore()
   const urls = routineImages({ items, location_id: locationId }, exMap, machines)
   const key = urls.join('|')
@@ -28,6 +29,13 @@ export default function OfflineStatus({ items, locationId }) {
 
   if (!canCache() || !urls.length || !st) return null
   const all = st.have >= st.total
+  if (tool) return (
+    <button className={'ptool' + (all ? ' ok' : '')} disabled={all || st.busy || !online} onClick={() => run(urls)}
+      title={all ? 'Fotos y fichas guardadas en el móvil' : st.busy ? 'Guardando las fotos' : 'Faltan fotos: toca para descargarlas'}>
+      <span className="ptool-ico"><Icon n={all ? 'check' : st.busy ? 'refresh' : 'mobile'} />{!all && !st.busy ? <span className="ptool-badge">{st.total - st.have}</span> : null}</span>
+      <span className="ptool-lbl">{all ? 'Sin cobertura' : st.busy ? `${st.have} de ${st.total}` : 'Descargar'}</span>
+    </button>
+  )
   return (
     <p className={'muted small prep-offline' + (all ? ' ok' : '')}>
       <Icon n={all ? 'check' : st.busy ? 'refresh' : 'info'} />{' '}
