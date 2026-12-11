@@ -36,7 +36,8 @@ export function StoreProvider({ children }) {
   const [active, setActive] = useState(() => ls.get('gym:active', null))
   const [pending, setPending] = useState(() => ls.get('gym:pending', []))
   const [online, setOnline] = useState(navigator.onLine)
-  const [lastLocation, setLastLocationState] = useState(() => ls.get('gym:lastLocation', null))
+  const [lastLoc, setLastLocationState] = useState(() => ls.get('gym:lastLocation', null))
+  const [locToday, setLocToday] = useState(() => ls.get('gym:locToday', null)) // { day, id }: lugar cambiado a mano, solo para hoy
   const userId = auth?.user?.id
 
   useEffect(() => {
@@ -155,6 +156,7 @@ export function StoreProvider({ children }) {
       id: loc.id || crypto.randomUUID(), user_id: userId, name: loc.name ?? prev?.name, equipment: loc.equipment ?? prev?.equipment ?? [],
       notes: loc.notes !== undefined ? loc.notes || null : prev?.notes || null, plan: loc.plan !== undefined ? loc.plan : prev?.plan ?? null,
       plates: loc.plates !== undefined ? loc.plates : prev?.plates ?? null,
+      is_default: loc.is_default !== undefined ? !!loc.is_default : !!prev?.is_default,
       bag: loc.bag !== undefined ? loc.bag : prev?.bag ?? null,
     }
     locRef.current = locRef.current.some((x) => x.id === row.id) ? locRef.current.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...locRef.current, row]
@@ -298,7 +300,20 @@ export function StoreProvider({ children }) {
   }, [history])
 
   // ---- Sesión activa
-  const setLastLocation = (id) => { setLastLocationState(id); ls.set('gym:lastLocation', id) }
+  // Lugar de hoy: el elegido a mano hoy; si no, el lugar por defecto (locations.is_default); si no hay, el último usado
+  const todayKey = new Date().toDateString()
+  const hasLoc = (id) => !!id && locations.some((l) => l.id === id)
+  const defaultLocation = locations.find((l) => l.is_default)?.id || null
+  const lastLocation = locToday?.day === todayKey && hasLoc(locToday.id) ? locToday.id : defaultLocation || (hasLoc(lastLoc) ? lastLoc : locations[0]?.id || null)
+  const setLastLocation = (id) => {
+    setLastLocationState(id); ls.set('gym:lastLocation', id)
+    const v = id && id !== defaultLocation ? { day: new Date().toDateString(), id } : null
+    setLocToday(v); ls.set('gym:locToday', v)
+  }
+  const setDefaultLocation = (id) => {
+    for (const l of locRef.current) if (!!l.is_default !== (l.id === id)) saveLocation({ id: l.id, is_default: l.id === id })
+    setLocToday(null); ls.set('gym:locToday', null)
+  }
   const makeItem = (exId, target) => {
     const ex = exercises.find((e) => e.id === exId)
     const t = { ...defaultTarget(ex), ...(target || {}) }
@@ -407,7 +422,7 @@ export function StoreProvider({ children }) {
   const value = {
     auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
-    makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation,
+    makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation, defaultLocation, setDefaultLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

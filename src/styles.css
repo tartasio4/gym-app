@@ -967,3 +967,13 @@ h3.prep-seg { margin: 1rem 0 .4rem; }
 .prep-cover { height: 84px; margin: 0 0 .5rem; font-size: 16px; }
 .q-item .cover-thumb { width: 48px; height: 48px; font-size: 10px; align-self: flex-start; }
 .rut-card { gap: .7rem; }
+
+/* Lugar por defecto */
+.loc-item { cursor: default; gap: .4rem; padding-left: .4rem; }
+.loc-item .link-row { text-align: left; }
+.loc-item .fav-btn { align-self: center; }
+.loc-item.def { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.badge-def { display: inline-block; margin-left: .5rem; font-size: .7rem; font-weight: 700; color: #1a1200; background: var(--warn); border-radius: 999px; padding: .05rem .5rem; vertical-align: middle; }
+.home-loc-note { margin: -.2rem 0 .7rem; color: var(--mut); }
+.home-loc-note .ico, .home-loc-note svg { vertical-align: -.15em; }
+.home-loc-note .link { color: var(--acc); }

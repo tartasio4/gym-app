@@ -104,7 +104,7 @@ function OfflineCard() {
 
 // Qué sale en Inicio: programas activos (la cola) y, si se quiere, el planificador «Tu semana»
 function HomeOptions() {
-  const { programs, templates } = useStore()
+  const { programs, templates, locations, defaultLocation, setDefaultLocation } = useStore()
   const [week, setWeek] = useState(showWeekOn)
   const [open, setOpen] = useState(false)
   const n = programs.filter((p) => p.active).length + templates.filter((t) => t.active && !t.program_id).length
@@ -116,6 +116,14 @@ function HomeOptions() {
         <div className="grow"><b>Qué estás entrenando</b><div className="muted small">{n ? `${n} programa${n === 1 ? '' : 's'} o rutina${n === 1 ? '' : 's'} activo${n === 1 ? '' : 's'}` : 'Nada activo todavía'}</div></div>
         <button className="btn small" onClick={() => setOpen(true)}>Cambiar</button>
       </div>
+      {locations.length > 0 && (
+        <label>Lugar por defecto <span className="muted small">(se elige siempre, salvo el día que lo cambies en Inicio)</span>
+          <select value={defaultLocation || ''} onChange={(e) => setDefaultLocation(e.target.value || null)}>
+            <option value="">Ninguno: el último que usaste</option>
+            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+      )}
       <label className="check"><input type="checkbox" checked={week} onChange={(e) => toggle(e.target.checked)} /> Mostrar «Tu semana» en Inicio (planificar por días)</label>
       {open && <ActiveModal onClose={() => setOpen(false)} />}
     </div>

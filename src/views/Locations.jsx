@@ -14,19 +14,24 @@ const PRESETS = {
 }
 
 export default function Locations({ param }) {
-  const { locations, exercises, machines, saveLocation, deleteLocation } = useStore()
+  const { locations, exercises, machines, saveLocation, deleteLocation, defaultLocation, setDefaultLocation } = useStore()
   const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
-  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { const row = saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); if (l.makeDefault !== undefined && l.makeDefault !== (defaultLocation === row.id)) setDefaultLocation(l.makeDefault ? row.id : null); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
       <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
       <p className="muted">Define dónde entrenas y con qué material. Las sesiones y las sustituciones se adaptan a cada lugar, y los ajustes de máquina (altura del asiento…) se guardan por lugar.</p>
+      {locations.length > 1 && <p className="muted small">Toca la estrella para elegir tu lugar por defecto: se elige siempre, salvo el día que lo cambies en Inicio o al preparar.</p>}
       <div className="list">
         {locations.map((l) => (
-          <button key={l.id} className="item" onClick={() => go('lugares', l.id)}>
-            <div className="grow"><b>{l.name}</b><div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles{l.plan ? ' · con plano' : ''}{machines.some((m) => m.location_id === l.id) ? ` · ${machines.filter((m) => m.location_id === l.id).length} aparatos` : ''}</div></div>
+          <div key={l.id} className={'item loc-item' + (l.id === defaultLocation ? ' def' : '')}>
+            <button className={'icon fav-btn' + (l.id === defaultLocation ? ' on' : '')} onClick={() => setDefaultLocation(l.id === defaultLocation ? null : l.id)}
+              aria-pressed={l.id === defaultLocation} aria-label={l.id === defaultLocation ? `Quitar «${l.name}» como lugar por defecto` : `Usar «${l.name}» por defecto`} title={l.id === defaultLocation ? 'Lugar por defecto' : 'Usar por defecto'}><Icon n="star" /></button>
+            <button className="link-row grow" onClick={() => go('lugares', l.id)}>
+            <b>{l.name}</b>{l.id === defaultLocation && <span className="badge-def">Por defecto</span>}<div className="muted small">{l.equipment.length} tipos de material · {exercises.filter((e) => isAvailable(e, l)).length} ejercicios posibles{l.plan ? ' · con plano' : ''}{machines.some((m) => m.location_id === l.id) ? ` · ${machines.filter((m) => m.location_id === l.id).length} aparatos` : ''}</div>
+            </button>
             <span className="muted"><Icon n="next" /></span>
-          </button>
+          </div>
         ))}
         {!locations.length && <p className="muted center">Aún no tienes lugares.</p>}
       </div>
@@ -35,8 +40,8 @@ export default function Locations({ param }) {
 }
 
 function Editor({ loc, onSave, onDelete }) {
-  const { exercises, machines, saveLocation } = useStore()
-  const [l, setL] = useState(loc)
+  const { exercises, machines, saveLocation, defaultLocation, locations } = useStore()
+  const [l, setL] = useState(() => ({ ...loc, makeDefault: loc.id ? loc.id === defaultLocation : !locations.length }))
   const nMachines = machines.filter((m) => m.location_id === loc.id).length
   // Guarda lo que se haya cambiado aquí antes de ir al plano
   const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); go('plano', loc.id) }
@@ -49,6 +54,7 @@ function Editor({ loc, onSave, onDelete }) {
       <div className="card">
         <label>Nombre<input value={l.name} onChange={(e) => setL({ ...l, name: e.target.value })} placeholder="Ej.: Gimnasio del barrio" /></label>
         <label>Notas<input value={l.notes || ''} onChange={(e) => setL({ ...l, notes: e.target.value })} placeholder="Horario, mancuernas hasta 30 kg…" /></label>
+        <label className="check"><input type="checkbox" checked={!!l.makeDefault} onChange={(e) => setL({ ...l, makeDefault: e.target.checked })} /> <Icon n="star" /> Lugar por defecto <span className="muted small">(se elige siempre, salvo el día que lo cambies)</span></label>
       </div>
       {loc.id && (
         <button className="item plan-entry" onClick={openPlan}>

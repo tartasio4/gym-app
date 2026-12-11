@@ -18,7 +18,7 @@ export const SHOW_WEEK = 'gym:showWeek'
 export const showWeekOn = () => { try { return localStorage.getItem(SHOW_WEEK) === '1' } catch { return false } }
 
 export default function Home() {
-  const { locations, templates, programs, history, weekPlans, lastLocation, startSession, active, exMap, pace, setLastLocation, plan } = useStore()
+  const { locations, templates, programs, history, weekPlans, lastLocation, startSession, active, exMap, pace, setLastLocation, plan, defaultLocation } = useStore()
   const [picked, setLocId] = useState(null)
   const [modal, setModal] = useState(null) // 'active' | { days: entry }
   const locId = picked || (lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null)
@@ -52,13 +52,17 @@ export default function Home() {
             <label className="loc-tag" title="Dónde entrenas hoy">
               <Icon n="pin" /> <span className="ellip">{loc?.name || 'Elige lugar'}</span> <span className="loc-chev"><Icon n="down" /></span>
               <select value={locId || ''} aria-label="Dónde entrenas hoy" onChange={(e) => { setLocId(e.target.value); setLastLocation(e.target.value) }}>
-                {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {locations.map((l) => <option key={l.id} value={l.id}>{l.name}{l.id === defaultLocation ? ' (por defecto)' : ''}</option>)}
               </select>
             </label>
           )}
           <button className="icon" onClick={() => go('ajustes')} aria-label="Ajustes"><Icon n="settings" /></button>
         </div>
       </header>
+
+      {defaultLocation && locId && locId !== defaultLocation && (
+        <p className="small home-loc-note"><Icon n="pin" /> Hoy en {loc?.name}. Mañana vuelve a {locations.find((l) => l.id === defaultLocation)?.name}, tu lugar por defecto. <button className="link" onClick={() => { setLocId(defaultLocation); setLastLocation(defaultLocation) }}>Volver ya</button></p>
+      )}
 
       {!locations.length && (
         <div className="card hint">
