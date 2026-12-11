@@ -17,7 +17,7 @@ const ss = {
   set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* nada */ } },
 }
 
-export default function AiBuilder() {
+export default function AiBuilder({ embed, onCreated }) {
   const { locations, lastLocation, online, exMap, pace, active, startSession, saveTemplate, makeItem } = useStore()
   const [form, setFormState] = useState(() => ss.get('gym:ai:form', {
     locationId: lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : locations[0]?.id || null,
@@ -47,14 +47,14 @@ export default function AiBuilder() {
   const save = () => {
     const t = saveTemplate({ name: plan.name, location_id: plan.locationId, items: flat() })
     setPlan(null)
-    go('rutinas', t.id)
+    if (onCreated) onCreated([t]); else go('rutinas', t.id)
   }
   const planLoc = plan && locations.find((l) => l.id === plan.locationId)
   const empty = !plan?.blocks.some((b) => b.items.length)
 
   if (plan) {
     return (
-      <div className="page">
+      <div className={embed ? 'embed' : 'page'}>
         <header className="top"><button className="link" onClick={() => setPlan(null)}><Icon n="back" /> Cambiar petición</button></header>
         <h1><Icon n="sparkles" /> {plan.name}</h1>
         {plan.summary && <p className="muted">{plan.summary}</p>}
@@ -64,17 +64,17 @@ export default function AiBuilder() {
         {error && <p className="error">{error}</p>}
         <div className="row gap sticky-actions">
           <button className="btn" disabled={loading || !online} onClick={generate}>{loading ? 'Generando…' : <><Icon n="refresh" /> Otra</>}</button>
-          <button className="btn grow" disabled={empty} onClick={save}>Guardar rutina</button>
-          <button className="btn primary grow" disabled={empty} onClick={start}>Empezar</button>
+          <button className={'btn grow' + (embed ? ' primary' : '')} disabled={empty} onClick={save}>Guardar rutina</button>
+          {!embed && <button className="btn primary grow" disabled={empty} onClick={start}>Empezar</button>}
         </div>
       </div>
     )
   }
 
   return (
-    <div className="page">
-      <header className="top"><button className="link" onClick={() => go('inicio')}><Icon n="back" /> Inicio</button></header>
-      <h1><Icon n="sparkles" /> Sesión con IA</h1>
+    <div className={embed ? 'embed' : 'page'}>
+      {!embed && <header className="top"><button className="link" onClick={() => go('planificar')}><Icon n="back" /> Planificar</button></header>}
+      <h1><Icon n="sparkles" /> {embed ? 'Rutina con IA' : 'Sesión con IA'}</h1>
       <p className="muted">Cuéntale qué quieres y la IA diseñará la sesión con el material de tu lugar y teniendo en cuenta lo que has entrenado últimamente.</p>
       <div className="card">
         <label>¿Dónde entrenas?<LocationSelect allowNone value={form.locationId} onChange={(v) => setForm({ locationId: v })} /></label>

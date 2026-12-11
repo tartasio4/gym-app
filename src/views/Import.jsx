@@ -16,7 +16,7 @@ const ss = {
 }
 const URL_RE = /https?:\/\/[^\s<>"']+/i
 
-export default function Import({ param }) {
+export default function Import({ param, embed, onCreated }) {
   const { online } = useStore()
   const [input, setInputState] = useState(() => (param ? param : ss.get('gym:imp:input', '')))
   const [notes, setNotes] = useState('')
@@ -48,11 +48,11 @@ export default function Import({ param }) {
     finally { setLoading(false) }
   }
 
-  if (result) return <Review result={result} setResult={setResult} onBack={() => setResult(null)} />
+  if (result) return <Review result={result} setResult={setResult} onBack={() => setResult(null)} embed={embed} onCreated={onCreated} />
 
   return (
-    <div className="page">
-      <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+    <div className={embed ? 'embed' : 'page'}>
+      {!embed && <header className="top"><button className="link" onClick={() => go('planificar')}><Icon n="back" /> Planificar</button></header>}
       <h1><Icon n="sparkles" /> Importar rutina</h1>
       <p className="muted">Pega el enlace de un artículo, un vídeo de YouTube o una publicación, o el texto de la rutina. También puedes añadir capturas de pantalla. La IA la pasa a la app usando los ejercicios de tu biblioteca.</p>
       <div className="card">
@@ -97,9 +97,10 @@ export default function Import({ param }) {
   )
 }
 
-function Review({ result, setResult, onBack }) {
+function Review({ result, setResult, onBack, embed, onCreated }) {
   const { exMap, lastLocation, locations, saveTemplate, saveExercise, saveProgram } = useStore()
-  const [asProgram, setAsProgram] = useState(true)
+  const [asProgramState, setAsProgram] = useState(true)
+  const asProgram = asProgramState && !embed // en el planificador se guardan sueltas para arrastrarlas
   const [progName, setProgName] = useState(() => String(result.source?.title || (result.routines.length > 1 ? 'Programa importado' : '')).trim().slice(0, 60))
   const [locId, setLocId] = useState(lastLocation && locations.some((l) => l.id === lastLocation) ? lastLocation : null)
   const [picked, setPicked] = useState(() => result.routines.map(() => true))
@@ -157,6 +158,7 @@ function Review({ result, setResult, onBack }) {
       ...(prog ? { program_id: prog.id, program_day: i + 1, weekday: weekdayFromName(r.name) } : {}),
     }))
     setResult(null)
+    if (onCreated) { onCreated(saved); return }
     if (prog) go('programa', prog.id)
     else if (saved.length === 1) go('rutinas', saved[0].id)
     else go('rutinas')
@@ -170,7 +172,7 @@ function Review({ result, setResult, onBack }) {
   }
 
   return (
-    <div className="page import-review">
+    <div className={(embed ? 'embed' : 'page') + ' import-review'}>
       <header className="top"><button className="link" onClick={onBack}><Icon n="back" /> Volver</button></header>
       <h1><Icon n="sparkles" /> Revisa la importación</h1>
       {result.source?.url && <p className="small muted src-link"><Icon n="link" /> <a href={result.source.url} target="_blank" rel="noreferrer">{result.source.title || result.source.url}</a></p>}
@@ -238,7 +240,7 @@ function Review({ result, setResult, onBack }) {
       ))}
 
       <div className="card">
-        {chosen.length > 1 && (
+        {chosen.length > 1 && !embed && (
           <>
             <label className="check"><input type="checkbox" checked={asProgram} onChange={(e) => setAsProgram(e.target.checked)} /> Agruparlas en un programa (una rutina por día)</label>
             {asProgram && <label>Nombre del programa<input value={progName} onChange={(e) => setProgName(e.target.value)} placeholder="Ej.: Rutina semanal" /></label>}
@@ -250,7 +252,7 @@ function Review({ result, setResult, onBack }) {
       <div className="row gap sticky-actions">
         <button className="btn grow" onClick={onBack}>Descartar</button>
         <button className="btn primary grow" disabled={pendingNew.length > 0 || !chosen.length} onClick={save}>
-          {chosen.length > 1 ? (asProgram ? `Guardar programa (${chosen.length} días)` : `Guardar ${chosen.length} rutinas`) : 'Guardar y revisar en el editor'}
+          {chosen.length > 1 ? (asProgram ? `Guardar programa (${chosen.length} días)` : `Guardar ${chosen.length} rutinas`) : embed ? 'Guardar rutina' : 'Guardar y revisar en el editor'}
         </button>
       </div>
 

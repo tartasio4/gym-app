@@ -25,7 +25,7 @@ function Browse() {
     (!q || norm(p.name + ' ' + p.sessions.map((s) => s.name).join(' ')).includes(norm(q))))
   return (
     <div className="page">
-      <header className="top"><button className="link" onClick={() => go('rutinas')}><Icon n="back" /> Rutinas</button></header>
+      <header className="top"><button className="link" onClick={() => go('planificar')}><Icon n="back" /> Planificar</button></header>
       <h1><Icon n="book" /> Biblioteca de sesiones</h1>
       <p className="muted">{PROGRAMS.length} programas y {PROGRAMS.reduce((a, p) => a + p.sessions.length, 0)} sesiones listas. Añádelas a tus rutinas o empieza directamente.</p>
       <div className="filters">

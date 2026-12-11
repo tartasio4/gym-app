@@ -126,7 +126,7 @@ export default function Home() {
           <div className="today-title">{hasTemplates ? 'Elige tus programas activos' : 'Empieza tu primera sesión'}</div>
           <div className="muted small">{hasTemplates
             ? 'Marca los programas (y rutinas sueltas) que estás haciendo: cada día verás la siguiente rutina de cada uno y podrás elegir.'
-            : 'Crea una rutina o un programa, pide una a la IA o haz una sesión libre.'}</div>
+            : 'Crea una rutina o un programa (también con IA o importándolo en Planificar) o haz una sesión libre.'}</div>
           {hasTemplates ? <button className="btn primary big" onClick={() => setModal('active')}><Icon n="check" /> Elegir programas activos</button>
             : <button className="btn primary big" onClick={() => go('rutinas')}><Icon n="plus" /> Crear una rutina</button>}
           {old && <button className="btn block" onClick={() => prepare(old.t)}><Icon n="play" /> Preparar «{old.t.name}»</button>}
@@ -136,7 +136,6 @@ export default function Home() {
       <div className="home-links">
         {ranked.length > 0 && <button className="btn" onClick={() => setModal('active')}><Icon n="filter" /> Cambiar activos</button>}
         <button className="btn" onClick={() => go('rutinas')}><Icon n="routines" /> Otra rutina</button>
-        <button className="btn" onClick={() => go('ia')}><Icon n="sparkles" /> Con IA</button>
         <button className="btn" onClick={free}><Icon n="plus" /> Sesión libre</button>
         <button className="btn" onClick={() => go('registro')}><Icon n="bolt" /> Registro rápido</button>
       </div>

@@ -45,8 +45,7 @@ export default function Settings() {
       <h2>Más</h2>
       <div className="list">
         <button className="item" onClick={() => go('lugares')}><Icon n="places" /><div className="grow"><b>Lugares y material</b><div className="muted small">Gimnasios, material, plano, discos y qué llevar</div></div><Icon n="next" /></button>
-        <button className="item" onClick={() => go('importar')}><Icon n="link" /><div className="grow"><b>Importar rutinas</b><div className="muted small">Desde un enlace, un texto o capturas</div></div><Icon n="next" /></button>
-        <button className="item" onClick={() => go('biblioteca')}><Icon n="book" /><div className="grow"><b>Biblioteca de sesiones</b><div className="muted small">Programas y sesiones listas para usar</div></div><Icon n="next" /></button>
+        <button className="item" onClick={() => go('planificar')}><Icon n="calendar" /><div className="grow"><b>Planificar</b><div className="muted small">Programas, y crear o importar rutinas (IA, enlaces, biblioteca)</div></div><Icon n="next" /></button>
         <button className="item" onClick={() => go('historial')}><Icon n="chart" /><div className="grow"><b>Estadísticas e historial</b><div className="muted small">Sesiones, calendario, progreso y récords</div></div><Icon n="next" /></button>
       </div>
     </div>

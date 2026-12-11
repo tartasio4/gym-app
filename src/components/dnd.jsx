@@ -5,6 +5,7 @@
 //   data-drop-newblock           zona para crear un bloque nuevo con lo que se suelta
 //   data-drop-day={1-7}          día del planificador semanal (payload.kind = 'day')
 //   data-drop-pday={i}           día i de un programa; data-drop-pend: al final (payload.kind = 'pday' o 'ptpl')
+//   data-drop-pcard={i}          sesión i del planificador: 'ptpl' se suelta dentro ({ s }), 'pday' antes o después ({ i })
 import { useEffect, useRef, useState } from 'react'
 
 export function useDnd(onDrop) {
@@ -22,6 +23,13 @@ export function useDnd(onDrop) {
       if (!el) return null
       if (payload.kind === 'day') { const d = el.closest('[data-drop-day]'); return d ? { wd: +d.dataset.dropDay } : null }
       if (payload.kind === 'pday' || payload.kind === 'ptpl') { // días de un programa (reordenar o soltar una rutina)
+        const card = el.closest('[data-drop-pcard]') // tarjeta de sesión del planificador: soltar dentro (ptpl) o antes/después (pday)
+        if (card) {
+          const i = +card.dataset.dropPcard
+          if (payload.kind === 'ptpl') return { s: i }
+          const r = card.getBoundingClientRect(), cols = getComputedStyle(card.parentElement).gridTemplateColumns.split(' ').length
+          return { i: (cols > 1 ? x < r.left + r.width / 2 : y < r.top + r.height / 2) ? i : i + 1 }
+        }
         const row = el.closest('[data-drop-pday]')
         if (row) { const i = +row.dataset.dropPday, r = row.getBoundingClientRect(); return { i: y < r.top + r.height / 2 ? i : i + 1 } }
         return el.closest('[data-drop-pend]') ? { i: Infinity } : null

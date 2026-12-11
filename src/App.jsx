@@ -14,7 +14,8 @@ import History from './views/History'
 import SessionLibrary from './views/SessionLibrary'
 import AiBuilder from './views/AiBuilder'
 import Import from './views/Import'
-import Program from './views/Program'
+import Program, { PlannerHome } from './views/Program'
+import { useWide } from './components/useWide'
 import GymPlan from './views/GymPlan'
 import Prepare from './views/Prepare'
 import Settings from './views/Settings'
@@ -28,6 +29,7 @@ const parse = () => {
 const TABS = [
   ['inicio', 'Inicio', 'home'],
   ['rutinas', 'Rutinas', 'routines'],
+  ['planificar', 'Planificar', 'calendar'],
   ['ejercicios', 'Ejercicios', 'exercises'],
   ['lugares', 'Lugares', 'places'],
   ['historial', 'Historial', 'history'],
@@ -36,6 +38,7 @@ const TABS = [
 export default function App() {
   const { auth, active, online, pending } = useStore()
   const [route, setRoute] = useState(parse)
+  const wide = useWide()
   useEffect(() => {
     const h = () => { setRoute(parse()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', h)
@@ -58,6 +61,7 @@ export default function App() {
   else if (view === 'plano') page = <GymPlan param={param} />
   else if (view === 'preparar') page = <Prepare param={param} />
   else if (view === 'programa') page = <Program param={param} />
+  else if (view === 'planificar') page = <PlannerHome />
   else if (view === 'hoy') page = <GoToday />
   else if (view === 'registro') page = <QuickPage />
   else if (view === 'ajustes') page = <Settings />
@@ -77,7 +81,7 @@ export default function App() {
       {!inSession && (
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
-            <a key={k} href={'#/' + k} className={({ importar: 'rutinas', programa: 'rutinas', plano: 'lugares' }[view] || view) === k || (k === 'inicio' && !['importar', 'programa', 'plano'].includes(view) && !TABS.some((t) => t[0] === view)) ? 'on' : ''}>
+            <a key={k} href={'#/' + k} className={(k === 'planificar' ? 'wide-only ' : '') + ((({ importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', programa: wide ? 'planificar' : 'rutinas', plano: 'lugares' }[view] || view) === k || (k === 'inicio' && !['importar', 'ia', 'biblioteca', 'programa', 'plano'].includes(view) && !TABS.some((t) => t[0] === view))) ? 'on' : '')}>
               <Icon n={d} />
               <span>{label}</span>
             </a>

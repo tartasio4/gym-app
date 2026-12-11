@@ -108,7 +108,7 @@ export default function RoutineList() {
   return (
     <div className={'page rut-page' + (wide ? ' rut-wide' : '')}>
       <div className="rut-main">
-        <header className="top rut-top"><h1>Rutinas</h1><div className="rut-actions"><button className="btn" onClick={() => go('importar')}><Icon n="sparkles" /> Importar</button><button className="btn" onClick={() => go('biblioteca')}><Icon n="book" /> Biblioteca</button><button className="btn primary" onClick={() => (tab === 'programas' ? go('programa', 'nuevo') : go('rutinas', 'nueva'))}><Icon n="plus" /> {tab === 'programas' ? <><span className="lbl-wide">Nuevo programa</span><span className="lbl-narrow">Nuevo</span></> : 'Nueva'}</button></div></header>
+        <header className="top rut-top"><h1>Rutinas</h1><div className="rut-actions"><button className="btn" onClick={() => go('planificar')}><Icon n="calendar" /> Planificar</button><button className="btn primary" onClick={() => (tab === 'programas' ? go('programa', 'nuevo') : go('rutinas', 'nueva'))}><Icon n="plus" /> {tab === 'programas' ? <><span className="lbl-wide">Nuevo programa</span><span className="lbl-narrow">Nuevo</span></> : 'Nueva'}</button></div></header>
 
         <div className="rut-tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'programas'} className={tab === 'programas' ? 'on' : ''} onClick={() => setTab('programas')}><Icon n="layers" /> Programas <span className="rut-n">{progs.length}</span></button>
@@ -332,7 +332,7 @@ function ProgramCard({ p, sel, onOpen, onDay }) {
 }
 
 // ---------- Panel lateral (ordenador) ----------
-function itemAmount(it, b, ex) {
+export function itemAmount(it, b, ex) {
   const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
   if (isLadder(it)) return ladderText(it, timed, { short: true })
   const reps = it.amrap ? 'máx.' : `${it.reps}${timed ? ' s' : ''}`
