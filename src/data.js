@@ -1,3 +1,4 @@
+import { isLadder, ladderProgression, ladderRest } from './ladder'
 export const IMG_BASE = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/'
 // Las fotos del catálogo son rutas relativas; las que sube el usuario, direcciones completas
 export const imgSrc = (src) => (/^(https?:|blob:|data:)/.test(src) ? src : IMG_BASE + src)
@@ -90,6 +91,8 @@ export function substitutes(ex, all, location, excludeIds = []) {
 // Progresión: si la última vez completaste todas las series con las reps objetivo, sugiere subir carga.
 export const suggestProgression = (last, target, ex) => {
   if (!last || !ex || (ex.metric !== 'peso_reps' && ex.metric !== 'reps')) return null
+  // escaleras: más peso si la completaste o el mismo para llegar más arriba (sin peso, ver ladderProgression)
+  if (isLadder(target)) { const p = ladderProgression(last, target, ex); return p?.w ? p : null }
   const sets = last.sets.filter((s) => +s.w > 0 && +s.r > 0)
   if (!sets.length) return null
   const top = Math.max(...sets.map((s) => +s.w))
@@ -102,7 +105,9 @@ export const suggestProgression = (last, target, ex) => {
 }
 
 // Minutos estimados que cuesta un ejercicio pendiente
-export const itemMinutes = (it) => it.sets.filter((s) => !s.done).length * (40 + (+it.target?.rest || 0)) / 60
+export const itemMinutes = (it) => isLadder(it.target)
+  ? it.sets.reduce((a, s, i) => a + (s.done ? 0 : 40 + (i < it.sets.length - 1 ? ladderRest(it.target, i) : 0)), 0) / 60
+  : it.sets.filter((s) => !s.done).length * (40 + (+it.target?.rest || 0)) / 60
 
 // Mejor marca de un ejercicio dentro de una sesión (solo series hechas)
 export const bestOfItem = (it) => {

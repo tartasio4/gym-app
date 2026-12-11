@@ -789,3 +789,18 @@ details[open] > summary::after { transform: rotate(180deg); }
   .lbl-xs { display: none; }
   .rut-actions .btn { display: flex; flex-direction: column; align-items: center; gap: .15rem; font-size: .88rem; padding: .5rem .2rem; }
 }
+
+/* Escaleras (ladder.js): editor y sesión */
+.ladder-mode { margin: .2rem 0 .4rem; }
+.ladder-mode .chip { display: inline-flex; align-items: center; gap: .3rem; }
+.ladder-fields { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .4rem; }
+.ladder-prev { overflow-wrap: anywhere; }
+.ladder-rest { flex-wrap: wrap; }
+.ladder-rest .ladder-per { width: 3.2rem; padding: .2rem .3rem; margin: 0 .2rem; }
+.ladder-run { display: flex; flex-direction: column; gap: .45rem; }
+.ladder-run b { display: inline-flex; align-items: center; gap: .3rem; }
+.ladder-run .link { align-self: flex-start; display: inline-flex; align-items: center; gap: .3rem; }
+.ladder-steps { display: flex; flex-wrap: wrap; gap: .3rem; }
+.lstep { min-width: 1.9rem; padding: .15rem .35rem; border-radius: 8px; text-align: center; background: var(--bg3); color: var(--mut); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lstep.done { background: color-mix(in srgb, var(--ok) 25%, var(--bg3)); color: var(--fg); }
+.lstep.now { outline: 2px solid var(--acc); color: var(--fg); }

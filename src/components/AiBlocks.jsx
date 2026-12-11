@@ -7,6 +7,7 @@ import { ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } from './ui'
 import { isAvailable } from '../data'
 import { estMinutes } from '../pace'
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockMinutes, blockSummary, newBlock } from '../blocks'
+import { isLadder, ladderRestText, ladderText } from '../ladder'
 
 const timed = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
 
@@ -34,7 +35,7 @@ export function similarExercises(ex, exercises, loc, exclude = new Set(), n = 8)
 // Cambia el ejercicio de un elemento conservando series, repeticiones y descanso (ajustados si cambia la métrica)
 export function swapItem(it, from, to) {
   const o = { ...it, exercise_id: to.id, note: '' }
-  if (timed(from) !== timed(to)) { o.reps = timed(to) ? 30 : 10; o.scheme = undefined; o.weight = undefined }
+  if (timed(from) !== timed(to)) { o.reps = timed(to) ? 30 : 10; o.scheme = undefined; o.ladder = undefined; o.weight = undefined }
   if (to.metric !== 'peso_reps') o.weight = undefined
   if (to.metric !== 'distancia' && to.metric !== 'cardio') o.dist = undefined
   // el plan B pasa a ser el ejercicio de antes (y los demás sustitutos)
@@ -43,6 +44,7 @@ export function swapItem(it, from, to) {
 }
 
 const amount = (it, b, ex) => {
+  if (b.type === 'normal' && isLadder(it)) return [ladderText(it, timed(ex)), it.weight ? `${it.weight} kg` : '', `descanso ${ladderRestText(it)}`].filter(Boolean).join(' · ')
   const reps = (it.scheme ? it.scheme.join('-') : it.reps) + (timed(ex) ? ' s' : ' reps')
   const grouped = GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type)
   return [grouped ? reps : `${it.sets} × ${reps}`, it.dist ? `${it.dist} m` : '', it.weight ? `${it.weight} kg` : '', !grouped && it.rest ? `descanso ${it.rest} s` : ''].filter(Boolean).join(' · ')

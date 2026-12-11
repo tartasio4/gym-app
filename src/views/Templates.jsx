@@ -16,6 +16,7 @@ import RoutineList from './RoutineList'
 import { allTags, cleanTag } from '../tplmeta'
 import VariantModal from '../components/VariantModal'
 import { copyOf, familyOf } from '../variants'
+import { DEFAULT_LADDER, LADDER_DIRS, isLadder, ladderFields, ladderRestText, ladderText, ladderTotal, unLadder } from '../ladder'
 
 export default function Templates({ param }) {
   const { templates, programs, history, locations, saveTemplate, deleteTemplate, lastLocation } = useStore()
@@ -263,8 +264,8 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                   setBlock({ items: b.items.map((it) => {
                     const ex = exMap[it.exercise_id], timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
                     const o = { ...it }
-                    if (has('sets')) { o.sets = Math.max(1, +bulk.sets); o.scheme = undefined }
-                    if (has('reps') && !timed) { o.reps = +bulk.reps; o.scheme = undefined }
+                    if (has('sets')) { o.sets = Math.max(1, +bulk.sets); o.scheme = undefined; o.ladder = undefined }
+                    if (has('reps') && !timed) { o.reps = +bulk.reps; o.scheme = undefined; o.ladder = undefined }
                     if (has('rest')) o.rest = +bulk.rest
                     return o
                   }) })
@@ -311,13 +312,20 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                       : <button className="icon muted" onClick={clickGuard(() => toggleOpen(it._k))} aria-label="Desplegar"><Icon n="down" /></button>}
                   </div>
                   {open && <>
+                  {b.type === 'normal' && (
+                    <div className="chips ladder-mode" role="group" aria-label="Cómo se hace">
+                      <button className={'chip' + (!isLadder(it) ? ' on' : '')} onClick={() => isLadder(it) && setItem(i, unLadder(it))}>Series</button>
+                      <button className={'chip' + (isLadder(it) ? ' on' : '')} onClick={() => !isLadder(it) && setItem(i, ladderFields({ ...(timed ? { from: 20, to: 60, step: 10, dir: 'up' } : DEFAULT_LADDER) }))}><Icon n="trend" /> Escalera</button>
+                    </div>
+                  )}
+                  {b.type === 'normal' && isLadder(it) && <LadderFields it={it} timed={timed} onChange={(l) => setItem(i, ladderFields(l))} />}
                   <div className="nums">
-                    {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && <Num label="Series" v={it.sets} on={(v) => setItem(i, { sets: v })} />}
-                    {b.type !== 'tabata' && (timed
+                    {(b.type === 'normal' || GUIDE_ONLY.has(b.type)) && !isLadder(it) && <Num label="Series" v={it.sets} on={(v) => setItem(i, { sets: v })} />}
+                    {b.type !== 'tabata' && !isLadder(it) && (timed
                       ? <TimeNum label="Tiempo" v={it.reps} on={(v) => setItem(i, { reps: v })} />
                       : <Num label="Reps" v={it.reps} on={(v) => setItem(i, { reps: v })} />)}
                     {!timed && !GUIDE_ONLY.has(b.type) && <label>Kg (opc.)<input type="number" inputMode="decimal" step="0.5" value={it.weight ?? ''} onChange={(e) => setItem(i, { weight: e.target.value === '' ? undefined : +e.target.value })} /></label>}
-                    {b.type === 'normal' && <Num label="Descanso (s)" v={it.rest} step={15} on={(v) => setItem(i, { rest: v })} />}
+                    {b.type === 'normal' && !(isLadder(it) && it.ladder.restPer) && <Num label={isLadder(it) ? 'Descanso entre peldaños (s)' : 'Descanso (s)'} v={it.rest} step={isLadder(it) ? 5 : 15} on={(v) => setItem(i, { rest: v })} />}
                     {b.type === 'circuito' && (
                       <label className={it.restCustom ? 'custom' : ''}>Pausa después (s)
                         <input type="number" inputMode="numeric" step="5" value={it.restCustom ? it.rest : ''} placeholder={`${b.rest || 0} (general)`}
@@ -327,7 +335,12 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
                     {b.type === 'tabata' && <div className="muted small tab-note">{b.work} s de trabajo en cada intervalo</div>}
                   </div>
                   {b.type === 'circuito' && it.restCustom && <div className="small custom-note">Pausa personalizada ({it.rest} s). <button className="link small" onClick={() => setItem(i, { restCustom: undefined, rest: b.rest })}>Volver a la general</button></div>}
-                  {b.type === 'normal' && (
+                  {b.type === 'normal' && isLadder(it) && !timed && (
+                    <label className="check small ladder-rest"><input type="checkbox" checked={!!it.ladder.restPer} onChange={(e) => setItem(i, ladderFields({ ...it.ladder, restPer: e.target.checked ? 2 : undefined }))} />
+                      Más descanso en los peldaños altos{it.ladder.restPer ? <> ·
+                        <input type="number" inputMode="numeric" min="1" max="10" className="ladder-per" value={it.ladder.restPer} onChange={(e) => setItem(i, ladderFields({ ...it.ladder, restPer: Math.max(1, +e.target.value || 1) }))} onClick={(e) => e.preventDefault()} /> s por rep</> : ''}</label>
+                  )}
+                  {b.type === 'normal' && !isLadder(it) && (
                     <label className="small scheme">Esquema de reps (ej. 21-15-9)
                       <input key={(it.scheme || []).join('-')} defaultValue={(it.scheme || []).join('-')} placeholder="opcional"
                         onBlur={(e) => { const s = e.target.value.split(/[-,\s]+/).map(Number).filter((x) => x > 0); setItem(i, s.length > 1 ? { scheme: s, sets: s.length, reps: s[0] } : { scheme: undefined }) }} />
@@ -358,6 +371,7 @@ function Block({ b, bi, active, count, exMap, loc, drag, start, clickGuard, onFo
 // Resumen de un ejercicio en una línea: «4 × 8 · 60 kg · 120 s»
 function exLine(it, b, ex) {
   const timed = ex?.metric === 'tiempo' || ex?.metric === 'cardio'
+  if (b.type === 'normal' && isLadder(it)) return [ladderText(it, timed), it.weight ? `${String(it.weight).replace('.', ',')} kg` : '', ladderRestText(it)].filter(Boolean).join(' · ')
   const reps = it.scheme?.length ? it.scheme.join('-') : timed ? fmtSecs(+it.reps || 0) : `${it.reps} reps`
   const grouped = GROUPED.has(b.type) && !GUIDE_ONLY.has(b.type)
   return [b.type === 'tabata' ? `${b.work} s` : grouped ? reps : `${it.sets} × ${reps}`, it.weight ? `${String(it.weight).replace('.', ',')} kg` : '', it.dist ? `${it.dist} m` : '',
@@ -404,6 +418,25 @@ function TimeNum({ label, v, on }) {
         onBlur={() => setText(null)} />
       <span className="hint">{parsed === null ? 'Ej.: 15:00, 15 min, 90 s' : durationText(parsed) ? '= ' + durationText(parsed) : 'm:ss o minutos'}</span>
     </label>
+  )
+}
+
+// Escalera: desde, hasta, de cuánto en cuánto y sentido; debajo, los peldaños que salen
+function LadderFields({ it, timed, onChange }) {
+  const l = it.ladder
+  const u = timed ? ' s' : ''
+  return (
+    <div className="ladder-fields">
+      <div className="nums">
+        <Num label={timed ? 'Desde (s)' : 'Desde'} v={l.from} on={(v) => onChange({ ...l, from: v })} />
+        <Num label={timed ? 'Hasta (s)' : 'Hasta'} v={l.to} on={(v) => onChange({ ...l, to: v })} />
+        <Num label={timed ? 'Paso (s)' : 'De cuánto en cuánto'} v={l.step} on={(v) => onChange({ ...l, step: v })} />
+      </div>
+      <div className="chips" role="group" aria-label="Sentido">
+        {Object.entries(LADDER_DIRS).map(([k, t]) => <button key={k} className={'chip' + (l.dir === k ? ' on' : '')} onClick={() => onChange({ ...l, dir: k })}>{t}</button>)}
+      </div>
+      <div className="muted small ladder-prev">{it.scheme.join('-')}{u} · {it.scheme.length} peldaños · {ladderTotal(it)}{timed ? ' s' : ' reps'} en total</div>
+    </div>
   )
 }
 

@@ -5,6 +5,7 @@
 // Con la hora de cada serie (`at` en las series hechas) k sale de lo que pasa entre una serie y la siguiente;
 // sin ella, de la duración total de las sesiones suponiendo 60 s por cambio.
 import { GROUPED, blockMinutes, newBlock, toBlocks, workSeconds } from './blocks'
+import { isLadder, ladderRestTotal } from './ladder'
 
 export const DEFAULT_CHANGE = 60
 const MAX_SESSIONS = 15
@@ -26,7 +27,10 @@ export function breakdown(blocks, exMap) {
       for (const it of b.items) {
         const n = +it.sets || 0
         if (!n) continue
-        V += n * (workSeconds(it, exMap[it.exercise_id]) + (+it.rest || 0))
+        if (isLadder(it)) { // escalera: trabajo según sus peldaños y descanso medio entre ellos
+          const sch = it.scheme.map(Number), avg = sch.reduce((x, v) => x + v, 0) / sch.length
+          V += n * (workSeconds({ ...it, reps: avg }, exMap[it.exercise_id]) + ladderRestTotal(it) / Math.max(1, sch.length - 1))
+        } else V += n * (workSeconds(it, exMap[it.exercise_id]) + (+it.rest || 0))
         N++
       }
     } else if (b.type === 'circuito' || b.type === 'fortime') { V += blockMinutes(b, exMap) * 60; N++ }

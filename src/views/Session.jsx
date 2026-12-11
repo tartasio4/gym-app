@@ -7,6 +7,7 @@ import { ExerciseAnim, ExerciseInfo, ExercisePicker, Modal, Thumb, muscles } fro
 import { BLOCK_TYPES, GROUPED, GUIDE_ONLY, blockLabel, blockSummary, fromAiBlocks, sessionBlock } from '../blocks'
 import ExtendSession from '../components/ExtendSession'
 import { QueueList, useQueue } from '../components/Queue'
+import { isLadder, ladderProgression, ladderRest, ladderRestText, ladderText } from '../ladder'
 import ZoneTag from '../components/ZoneTag'
 import { byZone } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
@@ -133,8 +134,8 @@ export default function Session() {
     const warm = !started && warmOn.has(items.indexOf(current)) && !(current.warmDone || []).some(Boolean) && w > 0 && canWarmup(ex)
     return {
       ex, same: started, w,
-      title: started ? `Serie ${k + 1} de ${current.sets.length}` : ex.name,
-      line: [started ? ex.name : `${current.sets.length} × ${amount}`, started ? amount : '', w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
+      title: started ? `${isLadder(current.target) ? 'Peldaño' : 'Serie'} ${k + 1} de ${current.sets.length}` : ex.name,
+      line: [started ? ex.name : isLadder(current.target) ? ladderText(current.target, timed, { short: true }) : `${current.sets.length} × ${amount}`, started ? amount : '', w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
       settings: vals.map(([f, v]) => `${f}: ${v}`).join(' · '),
       warm,
     }
@@ -288,6 +289,8 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
   const commitSettings = (v) => { if (ex && loc) saveSetting(ex.id, loc.id, v) }
 
   const [timer, setTimer] = useState(null) // { i, secs }: cuenta atrás de una serie de tiempo
+  const ladder = isLadder(item.target) // escalera (ladder.js): cada serie es un peldaño
+  const ladderTip = ladder && !prog ? ladderProgression(last, item.target, ex)?.text : ''
   const timed = metric.fields.includes('t')
   const setSet = (i, patchSet) => patch((it) => ({ ...it, sets: it.sets.map((s, j) => (j === i ? { ...s, ...patchSet } : s)) }))
   const toggle = (i, extra = {}) => {
@@ -302,7 +305,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
     })
     if (nowDone) {
       const allDone = item.sets.every((x, j) => (j === i ? true : x.done))
-      if (allDone) { onDone(); onRest(item.target?.rest || 0) } else onRest(item.target?.rest || 0)
+      if (allDone) { onDone(); onRest(item.target?.rest || 0) } else onRest(ladder ? ladderRest(item.target, i) : item.target?.rest || 0)
     }
   }
   if (!ex) return <div className="card">Ejercicio desconocido</div>
@@ -315,7 +318,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
         <div className="grow">
           <span className="muted small">AHORA{pendingCount > 1 ? ` · después quedan ${pendingCount - 1}` : ''}</span>
           <h2 className="exname">{ex.name}</h2>
-          <div className="muted small">{muscles(ex.primary_muscles)} · {item.target.sets}×{item.target.reps}{ex.metric === 'tiempo' || ex.metric === 'cardio' ? 's' : ''} · descanso {item.target.rest}s<ZoneTag ex={ex} loc={loc} /></div>
+          <div className="muted small">{muscles(ex.primary_muscles)} · {ladder ? `${ladderText(item.target, timed, { short: true })} · descanso ${ladderRestText(item.target)}` : `${item.target.sets}×${item.target.reps}${timed ? 's' : ''} · descanso ${item.target.rest}s`}<ZoneTag ex={ex} loc={loc} /></div>
           {item.target.hint && <div className="small ai-note"><Icon n="sparkles" /> {item.target.hint}</div>}
           <button className="link small" onClick={onInfo}>Ver técnica y reglas <Icon n="next" /></button>
         </div>
@@ -351,6 +354,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
       {!warm.length && canWarmup(ex) && warmupSets(ex, workW).length > 0 && !item.sets.some((x) => x.done) && (
         <button className="link small warm-add" onClick={() => setWarmup(true)}><Icon n="fire" /> Añadir series de aproximación</button>
       )}
+      {ladder && <LadderProgress item={item} timed={timed} tip={ladderTip} onStop={onDone} />}
       {ex.rules?.length > 0 && <ul className="keyrules">{ex.rules.slice(0, 2).map((r, i) => <li key={i}><Icon n="check" /> {r}</li>)}</ul>}
 
       {loc && (
@@ -396,7 +400,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
       <input className="note" placeholder="Nota (sensaciones, molestias…)" value={item.note || ''} onChange={(e) => patch({ note: e.target.value })} />
 
       {timer && (
-        <Countdown key={timer.i} secs={timer.secs} title={ex.name} sub={`Serie ${timer.i + 1} de ${item.sets.length}`}
+        <Countdown key={timer.i} secs={timer.secs} title={ex.name} sub={`${ladder ? 'Peldaño' : 'Serie'} ${timer.i + 1} de ${item.sets.length}`}
           onCancel={() => setTimer(null)}
           onFinish={(done) => { const i = timer.i; setTimer(null); if (!item.sets[i]?.done) toggle(i, { t: done }) }} />
       )}
@@ -412,6 +416,29 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
 }
 
 // Reajusta lo que queda de sesión: por tiempo disponible, o quitando una serie a cada ejercicio
+// Escalera en marcha: peldaños hechos, el que toca y «Hasta aquí» si no se puede más
+function LadderProgress({ item, timed, tip, onStop }) {
+  const f = timed ? 't' : 'r'
+  const k = item.sets.findIndex((x) => !x.done)
+  const amount = (s, i) => +s[f] || +item.target.scheme?.[i] || 0
+  const done = item.sets.reduce((a, s, i) => a + (s.done ? amount(s, i) : 0), 0)
+  const total = item.sets.reduce((a, s, i) => a + amount(s, i), 0)
+  const u = timed ? ' s' : ' reps'
+  return (
+    <div className="card hint small ladder-run">
+      <div className="row between gap">
+        <b><Icon n="trend" /> {k < 0 ? 'Escalera completada' : `Peldaño ${k + 1} de ${item.sets.length} · ${amount(item.sets[k], k)}${u}`}</b>
+        <span className="muted">{done} de {total}{u}</span>
+      </div>
+      <div className="ladder-steps" aria-hidden="true">
+        {item.sets.map((s, i) => <span key={i} className={'lstep' + (s.done ? ' done' : '') + (i === k ? ' now' : '')}>{amount(s, i)}</span>)}
+      </div>
+      {tip && <div className="muted">{tip}</div>}
+      {k > 0 && <button className="link small" onClick={onStop}><Icon n="flag" /> Hasta aquí: no puedo más</button>}
+    </div>
+  )
+}
+
 function AdjustModal({ items, exMap, pace, onClose, onApply }) {
   const mins = (i) => (pace ? itemMinutes(i) * pace.k + pace.c / 60 : itemMinutes(i)) // con tu ritmo si lo hay
   const [min, setMin] = useState(20)
@@ -502,7 +529,7 @@ function RestBar({ rest, now, setRest, next, loc }) {
   )
 }
 
-const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'amrap', 'dist', 'block', 'restCustom', 'alts', 'warmup']
+const TPL_KEYS = ['sets', 'reps', 'rest', 'weight', 'note', 'circuit', 'scheme', 'ladder', 'amrap', 'dist', 'block', 'restCustom', 'alts', 'warmup']
 
 function Summary({ s }) {
   const { exMap, history, templates, saveTemplate, locations } = useStore()
