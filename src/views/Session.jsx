@@ -549,11 +549,13 @@ function RestBar({ rest, now, setRest, next, loc }) {
   return (
     <div className={'restbar' + (left <= 0 ? ' over' : '') + (next ? ' has-next' : '')}>
       <div className="restfill" style={{ width: (100 * left) / rest.total + '%' }} />
-      <div className="rest-row">
-        <span>Descanso</span>
-        <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
-        <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}>+15s</button>
-        <button className="chip" onClick={() => setRest(null)}>Saltar</button>
+      <div className="rest-main">
+        <div className="rest-clock">
+          <span className="rest-lbl"><Icon n="alarm" /> Descanso</span>
+          <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
+          <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}><Icon n="plus" /> 15 s</button>
+        </div>
+        <button className="btn primary rest-skip" onClick={() => setRest(null)}><Icon n="next" /><span>Saltar</span></button>
       </div>
       {next && (
         <div className="rest-next">

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import Icon from './Icon'
-import { Modal, Thumb, normName } from './ui'
+import { ExerciseInfo, Modal, Thumb, normName } from './ui'
 import ExerciseForm from './ExerciseForm'
 import PlanGrid, { useFitSize } from './PlanGrid'
 import { EQUIPMENT, imgSrc } from '../data'
@@ -20,6 +20,7 @@ export default function MachineForm({ loc, initial, onClose }) {
   const [suggest, setSuggest] = useState([]) // ejercicios nuevos que propone la IA
   const [creating, setCreating] = useState(null)
   const [search, setSearch] = useState('')
+  const [info, setInfo] = useState(null) // ficha del ejercicio que se mira
   const uploaded = useRef([]) // fotos subidas en esta edición (se borran si se cancela)
   const fileRef = useRef(null)
   const box = useRef(null)
@@ -118,7 +119,9 @@ export default function MachineForm({ loc, initial, onClose }) {
           <div className="list">
             {m.exercise_ids.map((id) => exMap[id] && (
               <div key={id} className="item">
-                <Thumb ex={exMap[id]} /><div className="grow"><b>{exMap[id].name}</b></div>
+                <button className="link-row mf-ex" onClick={() => setInfo(exMap[id])} title="Ver la ficha">
+                  <Thumb ex={exMap[id]} /><div className="grow"><b>{exMap[id].name}</b><div className="muted small">Ver la ficha</div></div>
+                </button>
                 <button className="icon" onClick={() => toggle(id, 'exercise_ids')} aria-label="Quitar"><Icon n="close" /></button>
               </div>
             ))}
@@ -147,6 +150,7 @@ export default function MachineForm({ loc, initial, onClose }) {
         </div>
       </div>
     </Modal>
+      {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {creating && (
         <ExerciseForm initial={{ ...creating, similar_ids: undefined }} title="Nuevo ejercicio" onClose={() => setCreating(null)}
           onSaved={(ex) => { set({ exercise_ids: [...m.exercise_ids, ex.id] }); setSuggest((l) => l.filter((x) => x !== creating)); setCreating(null) }} />
