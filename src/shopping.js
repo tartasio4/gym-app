@@ -1,6 +1,6 @@
 // Listas de la compra (tabla `shopping_lists`): { id, name, items: [{ id, name, done, src? }], position }.
 // Los productos van dentro de la lista (jsonb): cada cambio guarda la lista entera, así funciona sin cobertura
-// con la cola del store. `src` dirá de dónde viene un producto ('menu' cuando se genere desde el menú semanal).
+// con la cola del store. `src` dirá de dónde viene un producto ('receta' si viene de una receta o del menú semanal).
 import { uid } from './data'
 import { ingKey, qtyText } from './recipes'
 
@@ -33,7 +33,7 @@ export const renameItem = (list, id, name) => {
   return n ? { ...list, items: list.items.map((i) => (i.id === id ? { id: i.id, name: n, done: i.done } : i)) } : list
 }
 
-// Ingredientes de recetas: { name, qty, unit, from (nombre de la receta) }. Se suman al mismo producto si ya está
+// Ingredientes de recetas: { name, qty, unit, from (nombre de la receta o lista de nombres) }. Se suman al mismo producto si ya está
 // por comprar (también con otras unidades: «Cebolla (2 + 100 g)»); si estaba en el carro vuelve a «por comprar».
 // item.ing = { name, q: { [unidad]: cantidad }, from: [recetas] }
 export const ingItemName = (ing) => {
@@ -53,7 +53,7 @@ export function addIngredients(list, ings) {
     const base = prev?.ing && idx >= 0 ? prev.ing : { name: prev?.ing?.name || name, q: {}, from: [] }
     const q = { ...base.q }
     if (g.qty > 0) q[g.unit || 'ud'] = (q[g.unit || 'ud'] || 0) + g.qty
-    const ing = { name: base.name, q, from: [...new Set([...(base.from || []), ...(g.from ? [g.from] : [])])] }
+    const ing = { name: base.name, q, from: [...new Set([...(base.from || []), ...(g.from ? [].concat(g.from) : [])])] }
     const item = { id: prev?.id || uid(), name: ingItemName(ing), done: false, src: 'receta', ing }
     if (prev) items[at] = item
     else items = [...items, item]

@@ -23,6 +23,7 @@ import Shopping from './views/Shopping'
 import Recipes, { GoKitchen, RecipeView } from './views/Recipes'
 import RecipeEditor from './views/RecipeEditor'
 import RecipeAi from './views/RecipeAi'
+import Menu from './views/Menu'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -41,7 +42,7 @@ const TABS = [
 ]
 
 // Vistas que marcan otra pestaña
-const TAB_OF = { importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', plano: 'lugares', compra: 'cocina', recetas: 'cocina', receta: 'cocina', 'receta-editar': 'cocina', 'receta-ia': 'cocina' }
+const TAB_OF = { importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', plano: 'lugares', compra: 'cocina', menu: 'cocina', recetas: 'cocina', receta: 'cocina', 'receta-editar': 'cocina', 'receta-ia': 'cocina' }
 
 export default function App() {
   const { auth, active, online, pending } = useStore()
@@ -76,6 +77,7 @@ export default function App() {
   else if (view === 'compra') page = <Shopping param={param} />
   else if (view === 'cocina') page = <GoKitchen />
   else if (view === 'recetas') page = <Recipes />
+  else if (view === 'menu') page = <Menu param={param} />
   else if (view === 'receta') page = <RecipeView key={param} param={param} />
   else if (view === 'receta-editar') page = <RecipeEditor key={param} param={param} />
   else if (view === 'receta-ia') page = <RecipeAi param={param} />

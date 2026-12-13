@@ -1179,3 +1179,41 @@ p.ok.shop-empty { font-weight: 700; font-size: 1.15rem; }
 .rec-prop details { margin: .4rem 0 .7rem; }
 .rec-prop-steps { padding-left: 1.2rem; }
 .rec-prop-steps li { margin-bottom: .35rem; }
+
+/* ---- Menú semanal ---- */
+.menu-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .2rem 0 .4rem; }
+.menu-week { flex: 1; text-align: center; color: var(--fg); }
+.menu-week:disabled { cursor: default; opacity: 1; }
+.menu-people { display: flex; align-items: center; gap: .5rem; padding: .3rem .1rem .6rem; color: var(--mut); }
+.menu-day { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: .55rem .6rem .4rem; margin-bottom: .6rem; }
+.menu-day.today { border-color: var(--acc); }
+.menu-day.past { opacity: .62; }
+.menu-day h3 { margin: 0 0 .35rem; font-size: .95rem; display: flex; align-items: center; gap: .4rem; }
+.menu-slot { display: flex; align-items: center; gap: .6rem; width: 100%; background: none; border: 0; border-top: 1px solid var(--line); color: var(--fg); font: inherit; text-align: left; padding: .5rem .1rem; cursor: pointer; min-height: 3.2rem; }
+.menu-day h3 + .menu-slot { border-top: 0; }
+.menu-ml { flex: 0 0 4.6rem; font-size: .78rem; color: var(--mut); text-transform: uppercase; letter-spacing: .03em; }
+.menu-slot.empty .muted { font-size: .92rem; }
+.menu-slot .cover-thumb, .menu-slot .cover { flex: 0 0 auto; }
+.menu-ico { width: 2.6rem; height: 2.6rem; flex: 0 0 2.6rem; border-radius: 9px; display: grid; place-items: center; background: var(--bg); color: var(--mut); }
+.menu-txt { display: flex; flex-direction: column; min-width: 0; gap: .1rem; }
+.menu-txt b { font-weight: 600; overflow-wrap: anywhere; }
+.menu-slot.leftover b, .menu-slot.other b { font-weight: 500; color: var(--mut); }
+@media (max-width: 380px) { .menu-ml { flex-basis: 3.9rem; font-size: .72rem; } }
+.menu-h { font-size: .95rem; margin: .8rem 0 .4rem; }
+.menu-h:first-child { margin-top: 0; }
+.menu-pick { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; }
+.menu-recs { display: flex; flex-direction: column; max-height: 45vh; overflow-y: auto; margin-top: .4rem; }
+.menu-rec { display: flex; align-items: center; gap: .6rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); font: inherit; text-align: left; padding: .45rem 0; cursor: pointer; }
+.menu-rec .grow, .menu-cook-h .grow { display: flex; flex-direction: column; min-width: 0; }
+.menu-other { margin-top: .5rem; }
+.menu-other input { flex: 1; min-width: 0; }
+.menu-cook-h { align-items: center; }
+.slot-chips { margin-top: .3rem; }
+.menu-left-row { align-items: center; padding: .25rem 0; }
+.menu-move { border-top: 1px solid var(--line); padding-top: .5rem; }
+.menu-move-row { display: grid; grid-template-columns: 5.5rem 1fr 1fr; gap: .35rem; align-items: center; margin-bottom: .3rem; }
+.menu-move-row .chip { justify-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rec-acts { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.rec-acts .btn { justify-content: center; white-space: nowrap; }
+.menu-weeks { display: flex; width: 100%; }
+.menu-weeks button { flex: 1; justify-content: center; white-space: nowrap; font-size: .92rem; }

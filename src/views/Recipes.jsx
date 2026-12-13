@@ -7,20 +7,22 @@ import { Modal } from '../components/ui'
 import { useAwake } from '../components/useAwake'
 import { norm, qtyText, recipeCover, recipeTags, recipeText, scaleQty } from '../recipes'
 import { addIngredients } from '../shopping'
+import { AddToMenuModal } from './Menu'
 
 const LAST_TAB = 'gym:kitchenTab'
-// Pestañas de la sección Cocina (Recetas / Lista de la compra); `#/cocina` abre la última usada
+// Pestañas de la sección Cocina (Menú / Recetas / Lista de la compra); `#/cocina` abre la última usada
 export function KitchenTabs({ on }) {
   useEffect(() => { try { localStorage.setItem(LAST_TAB, on) } catch { /* nada */ } }, [on])
   return (
     <div className="seg kitchen-tabs">
+      <button className={on === 'menu' ? 'on' : ''} onClick={() => go('menu')}><Icon n="calendar" /> Menú</button>
       <button className={on === 'recetas' ? 'on' : ''} onClick={() => go('recetas')}><Icon n="utensils" /> Recetas</button>
-      <button className={on === 'compra' ? 'on' : ''} onClick={() => go('compra')}><Icon n="cart" /> Lista de la compra</button>
+      <button className={on === 'compra' ? 'on' : ''} onClick={() => go('compra')}><Icon n="cart" /> <span className="lbl-wide">Lista de la compra</span><span className="lbl-narrow">Compra</span></button>
     </div>
   )
 }
 export function GoKitchen() {
-  useEffect(() => { let t = 'recetas'; try { t = localStorage.getItem(LAST_TAB) || t } catch { /* nada */ } location.replace('#/' + (t === 'compra' ? 'compra' : 'recetas')) }, [])
+  useEffect(() => { let t = 'menu'; try { t = localStorage.getItem(LAST_TAB) || t } catch { /* nada */ } location.replace('#/' + (['compra', 'recetas'].includes(t) ? t : 'menu')) }, [])
   return null
 }
 
@@ -108,6 +110,7 @@ export function RecipeView({ param }) {
   const [n, setN] = useState(() => r?.servings || 4)
   const [done, setDone] = useState(() => new Set())
   const [toList, setToList] = useState(false)
+  const [toMenu, setToMenu] = useState(false)
   const awake = useAwake('gym:cookAwake')
   useEffect(() => { if (!r) location.replace('#/recetas') }, [r])
   if (!r) return null
@@ -147,7 +150,10 @@ export function RecipeView({ param }) {
           ))}
         </ul>
       ) : <p className="muted">Sin ingredientes.</p>}
-      {r.ingredients.length > 0 && <button className="btn block" onClick={() => setToList(true)}><Icon n="cart" /> Añadir a la lista de la compra</button>}
+      <div className="rec-acts">
+        <button className="btn" onClick={() => setToMenu(true)}><Icon n="calendar" /> Al menú</button>
+        {r.ingredients.length > 0 && <button className="btn" onClick={() => setToList(true)}><Icon n="cart" /> A la compra</button>}
+      </div>
 
       <div className="rec-steps-h">
         <h2>Preparación</h2>
@@ -176,6 +182,7 @@ export function RecipeView({ param }) {
         <button className="btn small" onClick={() => { const c = saveRecipe({ ...r, id: undefined, name: r.name + ' (copia)', image: r.image?.startsWith('cover:') ? r.image : null, fav: false, archived: false, created_at: undefined }); go('receta-editar', c.id) }}><Icon n="copy" /> Duplicar</button>
       </div>
       {toList && <ToListModal r={r} n={n} onClose={() => setToList(false)} />}
+      {toMenu && <AddToMenuModal recipe={r} onClose={() => setToMenu(false)} />}
     </div>
   )
 }
