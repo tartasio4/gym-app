@@ -152,7 +152,7 @@ export default function MachineForm({ loc, initial, onClose }) {
     </Modal>
       {info && <Modal title={info.name} onClose={() => setInfo(null)}><ExerciseInfo ex={info} /></Modal>}
       {creating && (
-        <ExerciseForm initial={{ ...creating, similar_ids: undefined }} title="Nuevo ejercicio" onClose={() => setCreating(null)}
+        <ExerciseForm initial={creating} title="Nuevo ejercicio" onClose={() => setCreating(null)}
           onSaved={(ex) => { set({ exercise_ids: [...m.exercise_ids, ex.id] }); setSuggest((l) => l.filter((x) => x !== creating)); setCreating(null) }} />
       )}
     </>

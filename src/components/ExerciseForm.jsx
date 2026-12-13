@@ -5,6 +5,7 @@ import { aiDescribeExercise } from '../ai'
 import { blobToBase64, shrinkImage } from '../images'
 import Icon from './Icon'
 import { Modal } from './ui'
+import { photoSource } from '../photos'
 
 const lines = (s) => s.split('\n').map((x) => x.replace(/^\s*(\d+[.)-]|[-•*])\s*/, '').trim()).filter(Boolean)
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -14,11 +15,14 @@ const MAX_PHOTOS = 4
 export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) {
   const { exercises, online, saveExercise, uploadExerciseImage, removeExerciseImage } = useStore()
   const editing = !!initial.id
+  // Sin fotos, uno nuevo toma las de un ejercicio parecido del catálogo (se pueden quitar o cambiar por las tuyas)
+  const [borrowed, setBorrowed] = useState(() => (editing || initial.images?.length ? null : photoSource(initial, exercises)))
+  const cleared = useRef(false) // se han quitado las fotos prestadas: no volver a ponerlas
   const [f, setF] = useState(() => ({
     name: initial.name || '', category: initial.category || 'fuerza', metric: initial.metric || 'reps', level: initial.level || 'intermedio',
     primary_muscles: initial.primary_muscles || [], secondary_muscles: initial.secondary_muscles || [], equipment: initial.equipment || [],
     instructions: (initial.instructions || []).join('\n'), tips: (initial.tips || []).join('\n'), errors: (initial.errors || []).join('\n'),
-    images: initial.images || [],
+    images: initial.images?.length ? initial.images : borrowed ? [...borrowed.images] : [],
   }))
   const [busy, setBusy] = useState(0) // fotos subiéndose
   const [ai, setAi] = useState(false)
@@ -29,11 +33,13 @@ export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) 
   const set = (p) => setF((x) => ({ ...x, ...p }))
   const toggle = (k, v) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }))
 
+  const dropBorrowed = () => { if (borrowed) { setBorrowed(null); setF((x) => ({ ...x, images: x.images.filter((u) => !borrowed.images.includes(u)) })) } }
   const addPhotos = async (files) => {
     setErr(null)
-    const list = [...files].slice(0, MAX_PHOTOS - f.images.length)
+    const list = [...files].slice(0, MAX_PHOTOS - f.images.length + (borrowed ? borrowed.images.length : 0))
     if (!list.length) return
     if (!online) { setErr('Necesitas conexión para subir fotos.'); return }
+    if (borrowed) { dropBorrowed(); cleared.current = true } // tu foto sustituye a la prestada
     if (!firstFile.current) firstFile.current = list[0]
     setBusy((n) => n + list.length)
     for (const file of list) {
@@ -46,6 +52,7 @@ export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) 
     }
   }
   const removePhoto = (url) => {
+    if (borrowed?.images.includes(url)) { dropBorrowed(); cleared.current = true; return }
     setF((x) => ({ ...x, images: x.images.filter((u) => u !== url) }))
     if (fresh.current.includes(url)) { removeExerciseImage(url); fresh.current = fresh.current.filter((u) => u !== url) }
     else removed.current.push(url)
@@ -61,6 +68,14 @@ export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) 
         name: d.name || f.name, category: d.category, metric: d.metric, level: d.level, primary_muscles: d.primary_muscles, secondary_muscles: d.secondary_muscles,
         equipment: d.equipment, instructions: d.instructions.join('\n'), tips: d.tips.join('\n'), errors: d.errors.join('\n'),
       })
+      // con la ficha completa se encuentra mejor un parecido
+      if (!editing && !cleared.current && (borrowed || !f.images.length)) {
+        const src = photoSource({ ...d, id: initial.id }, exercises)
+        if (src && src.id !== borrowed?.id) {
+          setF((x) => ({ ...x, images: [...x.images.filter((u) => !borrowed?.images.includes(u)), ...src.images].slice(0, MAX_PHOTOS) }))
+          setBorrowed(src)
+        }
+      }
     } catch (e) { setErr(e.message) }
     finally { setAi(false) }
   }
@@ -72,10 +87,15 @@ export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) 
     const dup = exercises.find((e) => e.id !== initial.id && norm(e.name) === norm(name))
     if (dup && !confirm(`Ya hay un ejercicio llamado «${dup.name}». ¿Crear otro igualmente?`)) return
     removed.current.forEach(removeExerciseImage)
+    let images = f.images
+    if (!editing && !images.length && !cleared.current) {
+      const src = photoSource({ ...f, name, instructions: [] }, exercises)
+      if (src) images = [...src.images]
+    }
     const row = saveExercise({
       ...(editing ? initial : {}), name, category: f.category, metric: f.metric, level: f.level,
       primary_muscles: f.primary_muscles, secondary_muscles: f.secondary_muscles.filter((m) => !f.primary_muscles.includes(m)), equipment: f.equipment,
-      instructions: lines(f.instructions), tips: lines(f.tips), errors: lines(f.errors), images: f.images,
+      instructions: lines(f.instructions), tips: lines(f.tips), errors: lines(f.errors), images,
     })
     fresh.current = []
     onSaved?.(row)
@@ -106,12 +126,13 @@ export default function ExerciseForm({ initial = {}, onSaved, onClose, title }) 
               </label>
             )}
           </div>
+          {borrowed && <p className="muted small">Foto de un ejercicio parecido: «{borrowed.name}». Quítala o añade la tuya si no encaja.</p>}
         </div>
 
         <button className="btn block ai-btn" disabled={!f.name.trim() || ai || !online} onClick={fillWithAi}>
           <Icon n="sparkles" /> {ai ? 'Rellenando la ficha…' : 'Completar la ficha con IA'}
         </button>
-        <p className="muted small">La IA rellena el tipo, los músculos, el material y cómo se hace a partir del nombre{f.images.length ? ' y la primera foto' : ''}. Luego puedes cambiar lo que quieras.</p>
+        <p className="muted small">La IA rellena el tipo, los músculos, el material y cómo se hace a partir del nombre{f.images.length && !borrowed ? ' y la primera foto' : ''}. Luego puedes cambiar lo que quieras.</p>
 
         <div className="row gap">
           <label className="grow">Tipo

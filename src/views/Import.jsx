@@ -8,6 +8,7 @@ import { imageForAi } from '../images'
 import { BLOCK_TYPES, blockSummary, fromBlocks, newBlock, newItem } from '../blocks'
 import { ExerciseInfo, ExercisePicker, LocationSelect, Modal, Thumb, muscles, normName } from '../components/ui'
 import ExerciseForm from '../components/ExerciseForm'
+import { withPhotos } from '../photos'
 
 const MAX_SHOTS = 6
 const ss = {
@@ -98,7 +99,7 @@ export default function Import({ param, embed, onCreated }) {
 }
 
 function Review({ result, setResult, onBack, embed, onCreated }) {
-  const { exMap, lastLocation, locations, saveTemplate, saveExercise, saveProgram } = useStore()
+  const { exercises, exMap, lastLocation, locations, saveTemplate, saveExercise, saveProgram } = useStore()
   const [asProgramState, setAsProgram] = useState(true)
   const asProgram = asProgramState && !embed // en el planificador se guardan sueltas para arrastrarlas
   const [progName, setProgName] = useState(() => String(result.source?.title || (result.routines.length > 1 ? 'Programa importado' : '')).trim().slice(0, 60))
@@ -121,7 +122,7 @@ function Review({ result, setResult, onBack, embed, onCreated }) {
     const add = {}
     for (const k of pendingNew) {
       const e = newByKey[k] || { name: k }
-      add[k] = saveExercise({ ...e, similar_ids: undefined }).id
+      add[k] = saveExercise({ ...withPhotos(e, exercises), similar_ids: undefined }).id
     }
     setResult({ ...result, resolved: { ...resolved, ...add } })
   }
@@ -257,7 +258,7 @@ function Review({ result, setResult, onBack, embed, onCreated }) {
       </div>
 
       {creating && (
-        <ExerciseForm initial={{ ...creating, similar_ids: undefined }} title="Nuevo ejercicio" onClose={() => setCreating(null)}
+        <ExerciseForm initial={creating} title="Nuevo ejercicio" onClose={() => setCreating(null)}
           onSaved={(ex) => { resolve(creating.name, ex.id); setCreating(null) }} />
       )}
       {choosing && <ExercisePicker title={`Sustituir «${choosing}»`} location={locations.find((l) => l.id === locId)} onClose={() => setChoosing(null)} onPick={(ex) => { resolve(choosing, ex.id); setChoosing(null) }} />}
