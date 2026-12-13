@@ -508,7 +508,8 @@ const cellTxt = (c) => {
   return [sr, w]
 }
 function CyclePlan({ days, cycle, now = 0 }) {
-  const { exMap, saveTemplate } = useStore()
+  const { exMap, saveTemplate, loadsOf, locations, lastLocation } = useStore()
+  const here = locations.find((l) => l.id === lastLocation) || null
   const rows = days.map((t, di) => ({
     t, di,
     list: (t.items || []).map((it, i) => ({ it, i, ex: exMap[it.exercise_id] }))
@@ -534,7 +535,7 @@ function CyclePlan({ days, cycle, now = 0 }) {
               <tr key={t.id} className="cplan-sess"><td colSpan={N + 1}>Sesión {di + 1} · {t.name}</td></tr>,
               ...list.map(({ it, i, ex }) => {
                 const rule = ruleFor(it, ex, cycle.mode)
-                const plan = cyclePlan(it, ex, cycle)
+                const plan = cyclePlan(it, ex, cycle, loadsOf(ex, locations.find((l) => l.id === t.location_id) || here))
                 const own = it.prog?.type
                 return (
                   <tr key={t.id + ':' + i}>

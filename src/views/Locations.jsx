@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEFAULT_RANGE, LOAD_KINDS, loadsText, range } from '../loads'
 import { useStore } from '../store'
 import Icon from '../components/Icon'
 import { ALL_SIZES, BARS, kgTxt, plateCfg } from '../plates'
@@ -16,7 +17,7 @@ const PRESETS = {
 export default function Locations({ param }) {
   const { locations, exercises, machines, saveLocation, deleteLocation, defaultLocation, setDefaultLocation } = useStore()
   const editing = param === 'nuevo' ? { name: '', equipment: [], notes: '' } : locations.find((l) => l.id === param)
-  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { const row = saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); if (l.makeDefault !== undefined && l.makeDefault !== (defaultLocation === row.id)) setDefaultLocation(l.makeDefault ? row.id : null); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
+  if (editing) return <Editor key={param} loc={editing} onSave={(l) => { const row = saveLocation({ id: l.id, name: l.name, equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null, loads: l.loads ?? null }); if (l.makeDefault !== undefined && l.makeDefault !== (defaultLocation === row.id)) setDefaultLocation(l.makeDefault ? row.id : null); go('lugares') }} onDelete={editing.id ? () => { if (confirm('¿Borrar este lugar?')) { deleteLocation(editing.id); go('lugares') } } : null} />
   return (
     <div className="page">
       <header className="top"><h1>Lugares</h1><button className="btn primary" onClick={() => go('lugares', 'nuevo')}><Icon n="plus" /> Nuevo</button></header>
@@ -44,7 +45,7 @@ function Editor({ loc, onSave, onDelete }) {
   const [l, setL] = useState(() => ({ ...loc, makeDefault: loc.id ? loc.id === defaultLocation : !locations.length }))
   const nMachines = machines.filter((m) => m.location_id === loc.id).length
   // Guarda lo que se haya cambiado aquí antes de ir al plano
-  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null }); go('plano', loc.id) }
+  const openPlan = () => { if (l.name.trim()) saveLocation({ id: loc.id, name: l.name.trim(), equipment: l.equipment, notes: l.notes, plates: l.plates ?? null, bag: l.bag ?? null, loads: l.loads ?? null }); go('plano', loc.id) }
   const toggle = (k) => setL({ ...l, equipment: l.equipment.includes(k) ? l.equipment.filter((x) => x !== k) : [...l.equipment, k] })
   const n = exercises.filter((e) => isAvailable(e, l)).length
   return (
@@ -79,6 +80,7 @@ function Editor({ loc, onSave, onDelete }) {
           </div>
         </div>
       ))}
+      {LOAD_KINDS.some(([k]) => l.equipment.includes(k)) && <LoadsConfig kinds={LOAD_KINDS.filter(([k]) => l.equipment.includes(k))} value={l.loads} onChange={(loads) => setL({ ...l, loads })} />}
       {(l.equipment.includes('barra') || l.equipment.includes('smith')) && <PlatesConfig value={l.plates} onChange={(plates) => setL({ ...l, plates })} />}
       <div className="card"><BagEditor value={l.bag} onChange={(bag) => setL({ ...l, bag })} hint="Lo verás al preparar cada sesión aquí, con casillas para marcar." /></div>
       <p className="muted small center">Con este material puedes hacer {n} de {exercises.length} ejercicios.</p>
@@ -86,6 +88,32 @@ function Editor({ loc, onSave, onDelete }) {
         {onDelete && <button className="btn danger" onClick={onDelete}>Borrar</button>}
         <button className="btn primary grow" disabled={!l.name.trim()} onClick={() => onSave({ ...l, name: l.name.trim() })}>Guardar</button>
       </div>
+    </div>
+  )
+}
+
+// Mancuernas y kettlebells que hay (de cuánto a cuánto y de cuánto en cuánto): las propuestas de peso solo usan esos
+function LoadsConfig({ kinds, value, onChange }) {
+  const get = (k) => ({ ...DEFAULT_RANGE[k], ...(value?.[k] || {}) })
+  const set = (k, patch) => onChange({ ...(value || {}), [k]: { ...get(k), ...patch } })
+  return (
+    <div className="card loads-cfg">
+      <h3><Icon n="plates" /> Pesos que hay</h3>
+      <p className="muted small">Para que las propuestas de peso no pidan uno que no existe. Las placas de cada máquina se ponen en la sesión, en «¿Qué pesos hay?».</p>
+      {kinds.map(([k, label]) => {
+        const r = get(k)
+        return (
+          <div key={k} className="col">
+            <div className="lbl">{label}{!value?.[k] && <span className="muted small"> · sin indicar</span>}</div>
+            <div className="row gap loads-gen">
+              <label>De<input type="number" inputMode="decimal" value={r.from} onChange={(e) => set(k, { from: +e.target.value })} /></label>
+              <label>a<input type="number" inputMode="decimal" value={r.to} onChange={(e) => set(k, { to: +e.target.value })} /></label>
+              <label>de … en …<input type="number" inputMode="decimal" value={r.step} onChange={(e) => set(k, { step: +e.target.value })} /></label>
+            </div>
+            <div className="muted small">{loadsText(range(r).slice(0, 12))}{range(r).length > 12 ? '…' : ''} kg</div>
+          </div>
+        )
+      })}
     </div>
   )
 }

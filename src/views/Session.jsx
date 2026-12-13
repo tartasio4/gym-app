@@ -15,6 +15,7 @@ import { byZone } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
+import LoadsModal from '../components/LoadsModal'
 import { remainingMinutes } from '../pace'
 import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
 
@@ -148,7 +149,7 @@ export default function Session() {
     const timed = ex.metric === 'tiempo' || ex.metric === 'cardio'
     const w = +set.w || +current.target.weight || 0
     const amount = `${set.r || set.t || current.target.reps}${timed ? ' s' : ' reps'}`
-    const vals = loc ? Object.entries(st.getSetting(ex.id, loc.id)).filter(([, v]) => String(v ?? '').trim()) : []
+    const vals = loc ? Object.entries(st.getSetting(ex.id, loc.id)).filter(([f, v]) => !f.startsWith('_') && String(v ?? '').trim()) : []
     const warm = !started && warmOn.has(items.indexOf(current)) && !(current.warmDone || []).some(Boolean) && w > 0 && canWarmup(ex)
     return {
       ex, same: started, w,
@@ -308,16 +309,18 @@ export default function Session() {
 }
 
 function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSkip, onSub, onInfo, pendingCount }) {
-  const { getSetting, saveSetting, lastPerf } = useStore()
+  const { getSetting, saveSetting, lastPerf, loadsOf } = useStore()
   const metric = METRICS[ex?.metric] || METRICS.peso_reps
   const avail = isAvailable(ex, loc)
   const last = ex && lastPerf(ex.id)
   const saved = ex && loc ? getSetting(ex.id, loc.id) : {}
   const [vals, setVals] = useState(saved)
-  const prog = suggestProgression(last, item.target, ex)
+  const loads = loadsOf(ex, loc)
+  const [loadsOpen, setLoadsOpen] = useState(false)
+  const prog = suggestProgression(last, item.target, ex, loads)
   // Series de aproximación con el peso de trabajo de hoy (el de la primera serie)
   const workW = item.sets[0]?.w
-  const warm = warmAuto ? warmupSets(ex, workW) : []
+  const warm = warmAuto ? warmupSets(ex, workW, loads) : []
   const warmDone = item.warmDone || []
   const toggleWarm = (i) => {
     const on = !warmDone[i]
@@ -327,14 +330,28 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
   const setWarmup = (v) => patch((it) => ({ ...it, target: { ...it.target, warmup: v } }))
   const hasW = item.sets.some((x) => x.w !== '' && x.w != null)
   const [newField, setNewField] = useState(null)
-  const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])]
-  const commitSettings = (v) => { if (ex && loc) saveSetting(ex.id, loc.id, v) }
+  const fields = [...new Set([...(ex?.settings_fields || []), ...Object.keys(saved)])].filter((f) => !f.startsWith('_'))
+  const commitSettings = (v) => { if (ex && loc) saveSetting(ex.id, loc.id, { ...getSetting(ex.id, loc.id), ...v }) }
 
   const [timer, setTimer] = useState(null) // { i, secs }: cuenta atrás de una serie de tiempo
   const ladder = isLadder(item.target) // escalera (ladder.js): cada serie es un peldaño
   const ladderTip = ladder && !prog ? ladderProgression(last, item.target, ex)?.text : ''
   const timed = metric.fields.includes('t')
-  const setSet = (i, patchSet) => patch((it) => ({ ...it, sets: it.sets.map((s, j) => (j === i ? { ...s, ...patchSet } : s)) }))
+  // Al cambiar el peso o las reps de una serie, las siguientes sin hacer que tenían lo mismo (o nada) cambian igual
+  const setSet = (i, patchSet) => patch((it) => ({
+    ...it,
+    sets: it.sets.map((s, j) => {
+      if (j === i) return { ...s, ...patchSet }
+      if (j < i || s.done) return s
+      const n = { ...s }
+      for (const [f, v] of Object.entries(patchSet)) if (String(s[f] ?? '') === String(it.sets[i][f] ?? '') || s[f] === '' || s[f] == null) n[f] = v
+      return n
+    }),
+  }))
+  const nowI = item.sets.findIndex((x) => !x.done) // la serie que toca
+  const nowRef = useRef(null)
+  // tras marcar una serie, la siguiente se queda a la vista (sin mover la pantalla si ya se ve)
+  useEffect(() => { nowRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [nowI])
   const toggle = (i, extra = {}) => {
     const s = { ...item.sets[i], ...extra }
     const nowDone = !item.sets[i].done
@@ -393,7 +410,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
           <div className="muted">Calculadas con tus {String(workW).replace('.', ',')} kg de hoy. No cuentan en el volumen ni en tus marcas.</div>
         </div>
       )}
-      {!warm.length && canWarmup(ex) && warmupSets(ex, workW).length > 0 && !item.sets.some((x) => x.done) && (
+      {!warm.length && canWarmup(ex) && warmupSets(ex, workW, loads).length > 0 && !item.sets.some((x) => x.done) && (
         <button className="link small warm-add" onClick={() => setWarmup(true)}><Icon n="fire" /> Añadir series de aproximación</button>
       )}
       {ladder && <LadderProgress item={item} timed={timed} tip={ladderTip} onStop={onDone} />}
@@ -411,12 +428,18 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
         </div>
       )}
 
+      {nowI >= 0 && item.sets.length > 1 && (
+        <div className="set-now-h" aria-live="polite">
+          <b>{ladder ? 'Peldaño' : 'Serie'} {nowI + 1} de {item.sets.length}</b>
+          <span className="set-dots">{item.sets.map((x, k) => <span key={k} className={x.done ? 'd' : k === nowI ? 'n' : ''} />)}</span>
+        </div>
+      )}
       <table className="sets">
         <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{f === 'w' && usesPlates(ex) ? <PlateButton weight={(item.sets.find((x) => !x.done) || item.sets[item.sets.length - 1])?.w} loc={loc} label={FIELD_LABEL[f]} /> : FIELD_LABEL[f]}</th>)}<th /></tr></thead>
         <tbody>
           {item.sets.map((s, i) => (
-            <tr key={i} className={s.done ? 'done' : ''}>
-              <td>{i + 1}</td>
+            <tr key={i} className={s.done ? 'done' : i === nowI ? 'now' : 'next'} ref={i === nowI ? nowRef : null}>
+              <td>{i === nowI ? <span className="set-now-n">{i + 1}</span> : i + 1}</td>
               {metric.fields.map((f) => (
                 <td key={f}>
                   <input type="number" inputMode="decimal" step={f === 'w' ? 0.5 : 1} value={s[f] ?? ''} onChange={(e) => setSet(i, { [f]: e.target.value })}
@@ -437,10 +460,12 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
       <div className="row gap small-actions">
         <button className="link small" onClick={() => patch((it) => ({ ...it, sets: [...it.sets, { ...it.sets[it.sets.length - 1], done: false }] }))}><Icon n="plus" /> serie</button>
         {item.sets.length > 1 && <button className="link small" onClick={() => patch((it) => ({ ...it, sets: it.sets.slice(0, -1) }))}><Icon n="minus" /> serie</button>}
+        {loc && metric.fields.includes('w') && <button className="link small" onClick={() => setLoadsOpen(true)}><Icon n="plates" /> {loads ? 'Pesos que hay' : '¿Qué pesos hay?'}</button>}
         {last && <span className="muted small grow right">Última vez: {last.sets.map((x) => (x.w ? `${x.w}×${x.r}` : x.r || x.t)).join(' · ')}</span>}
       </div>
       <input className="note" placeholder="Nota (sensaciones, molestias…)" value={item.note || ''} onChange={(e) => patch({ note: e.target.value })} />
 
+      {loadsOpen && <LoadsModal ex={ex} loc={loc} onClose={() => setLoadsOpen(false)} />}
       {timer && (
         <Countdown key={timer.i} secs={timer.secs} title={ex.name} sub={`${ladder ? 'Peldaño' : 'Serie'} ${timer.i + 1} de ${item.sets.length}`}
           onCancel={() => setTimer(null)}

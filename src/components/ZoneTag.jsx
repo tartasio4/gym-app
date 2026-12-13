@@ -18,11 +18,11 @@ export default function ZoneTag({ ex, loc: locProp, prefix = ' · ', still }) {
   const first = spots[0]
   const label = first.zone?.name || first.machine.name
   const show = (e) => { e.stopPropagation(); e.preventDefault(); setOpen(true) }
-  if (still) return <>{prefix}<span className="zone-tag still"><span className="zone-dot" style={{ background: first.zone?.color || 'var(--mut)' }} />{label}</span></>
+  if (still) return <>{prefix}<span className="zone-tag still"><span className="zone-dot" style={{ background: first.zone?.color || 'var(--mut)' }} /><span className="zt-l">{label}</span></span></>
   return (
     <>
       {prefix}<span className="zone-tag" role="button" tabIndex={0} onClick={show} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === 'Enter' && show(e)} title="Ver en el plano">
-        <span className="zone-dot" style={{ background: first.zone?.color || 'var(--mut)' }} />{label}{spots.length > 1 ? ` +${spots.length - 1}` : ''}
+        <span className="zone-dot" style={{ background: first.zone?.color || 'var(--mut)' }} /><span className="zt-l">{label}</span>{spots.length > 1 ? ` +${spots.length - 1}` : ''}
       </span>
       {open && <SpotModal ex={ex} loc={loc} spots={spots} onClose={() => setOpen(false)} />}
     </>

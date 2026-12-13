@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { loadsFor } from './loads'
 import { computePace } from './pace'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultTarget, uid } from './data'
@@ -158,6 +159,7 @@ export function StoreProvider({ children }) {
       plates: loc.plates !== undefined ? loc.plates : prev?.plates ?? null,
       is_default: loc.is_default !== undefined ? !!loc.is_default : !!prev?.is_default,
       bag: loc.bag !== undefined ? loc.bag : prev?.bag ?? null,
+      loads: loc.loads !== undefined ? loc.loads : prev?.loads ?? null,
     }
     locRef.current = locRef.current.some((x) => x.id === row.id) ? locRef.current.map((x) => (x.id === row.id ? { ...x, ...row } : x)) : [...locRef.current, row]
     setLocations(locRef.current)
@@ -283,6 +285,8 @@ export function StoreProvider({ children }) {
 
   // ---- Ajustes de máquina
   const getSetting = (exId, locId) => settings.find((s) => s.exercise_id === exId && s.location_id === locId)?.values || {}
+  // Pesos que hay para un ejercicio en un lugar (loads.js), o null
+  const loadsOf = (ex, loc) => (ex && loc ? loadsFor(ex, loc, getSetting(ex.id, loc.id)) : null)
   const saveSetting = (exId, locId, values) => {
     if (!locId) return
     const row = { user_id: userId, exercise_id: exId, location_id: locId, values, updated_at: new Date().toISOString() }
@@ -420,8 +424,8 @@ export function StoreProvider({ children }) {
   const pace = useMemo(() => computePace(history, templates, exMap), [history, templates, exMap])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, history, active, lastLocation,
-    reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
+    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, history, active, lastLocation, settings,
+    reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, loadsOf, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation, defaultLocation, setDefaultLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
   }

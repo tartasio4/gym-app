@@ -49,7 +49,7 @@ export default function Prepare({ param }) {
 
 // Todo lo que hay que decidir antes de entrenar, en una pantalla: lugar, sustitutos, pesos de hoy y notas de la última vez
 function PrepareView({ tpl }) {
-  const { weekPlans, saveWeekPlan, exMap, pace, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active, plan, savePlan, deletePlan } = useStore()
+  const { weekPlans, saveWeekPlan, exMap, pace, exercises, locations, machines, lastLocation, history, programs, templates, lastPerf, startSession, saveTemplate, active, plan, savePlan, deletePlan, loadsOf } = useStore()
   // «Revisar» desde Inicio: se carga la sesión guardada para luego tal cual
   const [fromPlan] = useState(() => !!plan && takeReview(tpl.id) && plan.template_id === tpl.id)
   useEffect(() => clearReview(), [])
@@ -58,7 +58,7 @@ function PrepareView({ tpl }) {
   // Programa por vueltas: lo programado para esta vuelta (más peso/reps o descarga) ya viene aplicado
   const program = programs.find((p) => p.id === tpl.program_id)
   const cyc = cycleInfo(program)
-  const wkPlan = useMemo(() => applyWeek(tpl.items, cyc, { exMap, history, tplId: tpl.id, lastPerf }), [tpl, program, exMap]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wkPlan = useMemo(() => applyWeek(tpl.items, cyc, { exMap, history, tplId: tpl.id, lastPerf, loadsOf: (ex) => loadsOf(ex, loc) }), [tpl, program, exMap]) // eslint-disable-line react-hooks/exhaustive-deps
   const initial = useMemo(() => toBlocks(wkPlan.items), [wkPlan])
   const [blocks, setBlocks] = useState(() => (fromPlan ? toBlocks(plan.items) : initial))
   const [useSugg, setUseSugg] = useState(true)
@@ -76,7 +76,7 @@ function PrepareView({ tpl }) {
   const changed = JSON.stringify(fromBlocks(mainBlocks)) !== JSON.stringify(fromBlocks(initial))
   const addRoutine = (t2) => {
     const p2 = programs.find((p) => p.id === t2.program_id)
-    const plan = applyWeek(t2.items, cycleInfo(p2), { exMap, history, tplId: t2.id, lastPerf })
+    const plan = applyWeek(t2.items, cycleInfo(p2), { exMap, history, tplId: t2.id, lastPerf, loadsOf: (ex) => loadsOf(ex, loc) })
     // ids de bloque propios para que sus circuitos no se mezclen con los de la principal
     const seg = toBlocks(plan.items.map((it) => ({ ...it, src: t2.id, ...(it.block ? { block: { ...it.block, id: `${it.block.id}~${t2.id}` } } : {}) })))
     setBlocks([...(fit ? fit.base : blocks), ...seg]); setFit(null); setSorted(null); setAdding(false)
@@ -153,14 +153,14 @@ function PrepareView({ tpl }) {
   const variantHere = loc && tpl.location_id !== loc.id ? familyOf(tpl, templates).find((x) => x.id !== tpl.id && x.location_id === loc.id && x.items.length) : null
   // con progresión programada (más reps, descarga o peso ya fijado para la vuelta) no se propone otro peso
   const fixedByCycle = (it) => it.wk || (!it.src && cyc && !cyc.ended && !cyc.upcoming && (cyc.deloadNow || ['reps', 'doble', 'series'].includes(ruleFor(it, exMap[it.exercise_id], cyc.mode))))
-  const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id]) : null)
+  const sugg = (it, b) => (b.type === 'normal' && !fixedByCycle(it) ? suggestProgression(lastPerf(it.exercise_id), it, exMap[it.exercise_id], loadsOf(exMap[it.exercise_id], loc)) : null)
   const proposals = blocks.flatMap((b) => b.items.map((it) => ({ it, g: sugg(it, b) }))).filter(({ it, g }) => g && g.w !== +it.weight)
 
   // Peso de trabajo de hoy: el propuesto (si se usa), el de la rutina o el último que hiciste
   const workW = (it, b) => { const g = useSugg ? sugg(it, b) : null; const lp = lastPerf(it.exercise_id); return +(g?.w || it.weight || (lp ? Math.max(0, ...lp.sets.map((x) => +x.w || 0)) : 0)) }
   const flat = blocks.flatMap((b) => b.items.map((it) => ({ it, b })))
   const warmIdx = warmupPlan(flat.map(({ it, b }) => ({ exercise_id: it.exercise_id, warmup: it.warmup, w: workW(it, b), skip: b.type !== 'normal' })), exMap)
-  const warmFor = new Map(flat.filter((_, k) => warmIdx.has(k)).map(({ it, b }) => [it, warmupSets(exMap[it.exercise_id], workW(it, b))]))
+  const warmFor = new Map(flat.filter((_, k) => warmIdx.has(k)).map(({ it, b }) => [it, warmupSets(exMap[it.exercise_id], workW(it, b), loadsOf(exMap[it.exercise_id], loc))]))
 
   const todayItems = () => {
     if (keep && changed) saveTemplate({ id: tpl.id, items: unWeek(fromBlocks(mainBlocks)) })

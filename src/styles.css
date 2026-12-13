@@ -1064,3 +1064,33 @@ h3.prep-seg { margin: 1rem 0 .4rem; }
 .scheme.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--bg3)); }
 .scheme-days { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .15rem; }
 .scheme-days .chip { font-size: .72rem; padding: .1rem .45rem; }
+
+/* Nada se sale de la pantalla (una línea larga ensanchaba la página y en el iPhone movía la barra de descanso) */
+.app, .session { overflow-x: clip; }
+.grow { min-width: 0; }
+.zone-tag { max-width: 100%; min-width: 0; vertical-align: bottom; }
+.zone-tag .zt-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.session .current .muted.small { overflow-wrap: anywhere; }
+
+/* La serie que toca, destacada */
+.set-now-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: .6rem 0 .1rem; }
+.set-now-h b { font-size: 1.15rem; color: var(--acc); }
+.set-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.set-dots span { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--line); }
+.set-dots span.d { background: var(--ok); border-color: var(--ok); }
+.set-dots span.n { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 45%, transparent); }
+.session .sets tr.now td { background: color-mix(in srgb, var(--acc) 10%, transparent); }
+.session .sets tr.now td:first-child { border-radius: 12px 0 0 12px; }
+.session .sets tr.now td:last-child { border-radius: 0 12px 12px 0; }
+.session .sets tr.now input { border: 2px solid var(--acc); font-size: 1.5rem; font-weight: 700; padding: .85rem .3rem; }
+.session .sets tr.now .tick:not(.on):not(.go) { border: 2px solid var(--acc); color: var(--acc); }
+.session .sets tr.next input { opacity: .6; }
+.set-now-n { display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; background: var(--acc); color: #1a1208; font-weight: 800; }
+
+/* Pesos que hay */
+.loads-gen label { flex: 1; min-width: 0; font-size: .85rem; }
+.loads-gen input { padding: .5rem; }
+.loads-range, .loads-modal .card { margin: 0; }
+.loads-cfg .col { margin-top: .6rem; }
+.small-actions { flex-wrap: wrap; row-gap: .3rem; }
+.small-actions > .grow.right { min-width: 9rem; flex-basis: 9rem; }

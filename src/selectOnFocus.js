@@ -14,5 +14,18 @@ export function installSelectOnFocus() {
     const up = (ev) => { if (ev.target === t) ev.preventDefault(); sel() }
     t.addEventListener('mouseup', up, { once: true })
     setTimeout(() => t.removeEventListener('mouseup', up), 600)
+    keepVisible(t)
   })
+}
+
+// Con el teclado abierto, el campo en el que se escribe no debe quedar tapado: si se sale de lo visible, se centra
+function keepVisible(t) {
+  const vv = window.visualViewport
+  if (!vv) return
+  const check = () => {
+    if (document.activeElement !== t) return
+    const r = t.getBoundingClientRect()
+    if (r.top < 60 || r.bottom > vv.height - 10) t.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+  setTimeout(check, 350) // tras abrirse el teclado
 }

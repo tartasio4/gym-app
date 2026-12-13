@@ -1,3 +1,4 @@
+import { nearest, nextUp } from './loads'
 import { isLadder, ladderProgression, ladderRest } from './ladder'
 export const IMG_BASE = 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/'
 // Las fotos del catálogo son rutas relativas; las que sube el usuario, direcciones completas
@@ -89,7 +90,8 @@ export function substitutes(ex, all, location, excludeIds = []) {
 }
 
 // Progresión: si la última vez completaste todas las series con las reps objetivo, sugiere subir carga.
-export const suggestProgression = (last, target, ex) => {
+// loads: pesos que hay (loads.js); con ellos se propone el siguiente que existe
+export const suggestProgression = (last, target, ex, loads) => {
   if (!last || !ex || (ex.metric !== 'peso_reps' && ex.metric !== 'reps')) return null
   // escaleras: más peso si la completaste o el mismo para llegar más arriba (sin peso, ver ladderProgression)
   if (isLadder(target)) { const p = ladderProgression(last, target, ex); return p?.w ? p : null }
@@ -100,8 +102,10 @@ export const suggestProgression = (last, target, ex) => {
   const hitAll = sets.length >= Math.min(+target?.sets || sets.length, sets.length) && sets.every((s) => +s.r >= goal)
   if (!hitAll) return { w: top, text: `Repite ${top} kg y busca completar ${goal} reps en todas las series.` }
   const step = ex.equipment.includes('mancuernas') || ex.equipment.includes('kettlebell') ? 1 : 2.5
-  const w = Math.round((top + step) * 2) / 2
-  return { w, text: `Completaste ${goal}+ reps con ${top} kg: prueba ${w} kg.` }
+  const w = loads?.length ? nextUp(loads, top) : Math.round((top + step) * 2) / 2
+  const k = (v) => String(v).replace('.', ',')
+  if (!(w > top)) return { w: top, text: `Completaste ${goal}+ reps con ${k(top)} kg, el más alto que hay: sube reps o series.` }
+  return { w, text: `Completaste ${goal}+ reps con ${k(top)} kg: prueba ${k(w)} kg${loads?.length ? ' (el siguiente que hay)' : ''}.` }
 }
 
 // Minutos estimados que cuesta un ejercicio pendiente
@@ -135,12 +139,12 @@ export const SERIES_LABEL = { e1rm: '1RM estimado (kg)', maxT: 'Mejor tiempo (s)
 const ISOLATION = ['biceps', 'triceps', 'antebrazos', 'abdominales', 'oblicuos', 'gemelos']
 const BAR = ['barra', 'smith']
 export const canWarmup = (ex) => !!ex && ex.metric === 'peso_reps' && ex.category === 'fuerza' && !ex.primary_muscles.every((m) => ISOLATION.includes(m))
-export const warmupSets = (ex, work) => {
+export const warmupSets = (ex, work, loads) => {
   if (!canWarmup(ex)) return []
   const w = +work
   if (!w || w < 20) return []
   const bar = ex.equipment.some((k) => BAR.includes(k))
-  const r = (v) => Math.max(bar ? 20 : 2.5, Math.round(v / 2.5) * 2.5)
+  const r = (v) => (loads?.length ? nearest(loads, v) : Math.max(bar ? 20 : 2.5, Math.round(v / 2.5) * 2.5))
   const out = [...(bar && w >= 40 ? [{ w: 20, r: 10, label: 'Barra vacía' }] : []), { w: r(w * 0.5), r: 5 }, { w: r(w * 0.7), r: 3 }, { w: r(w * 0.85), r: 1 }]
   return out.filter((x) => x.w < w).filter((x, i, a) => i === 0 || x.w > a[i - 1].w)
 }

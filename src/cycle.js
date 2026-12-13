@@ -13,6 +13,7 @@
 // Lo programado se aplica en Preparar y cada ejercicio cambiado lleva `wk` con sus valores de la rutina (base).
 import { GROUPED } from './blocks'
 import { usesPlates } from './plates'
+import { snap, stepsUp } from './loads'
 
 export const CYCLE_MODES = {
   peso: { label: 'Más peso cada vuelta', short: 'más peso' },
@@ -87,38 +88,40 @@ export const ruleMax = (it, rule, repStep = 1) => +it.prog?.max > 0 ? +it.prog.m
   : rule === 'doble' ? +it.reps + 4 * Math.max(1, +repStep || 1) : rule === 'series' ? +it.sets + 2 : null
 
 // Lo programado para la vuelta n (1…) de un ejercicio. baseW = peso de partida (0 si no se sabe: dw dice cuánto sube).
+// loads: pesos que hay (loads.js); con ellos cada subida es al siguiente peso que existe.
 // Devuelve { sets, reps, weight, dw, timed }
-export function planFor(it, ex, info, n, baseW = +it.weight || 0) {
+export function planFor(it, ex, info, n, baseW = +it.weight || 0, loads = null) {
   const rule = ruleFor(it, ex, info.mode)
   const k = Math.max(0, n - 1)
   const s = stepFor(ex, info.step)
   const timed = ex?.metric === 'tiempo'
   const r0 = +it.reps || 0
-  let sets = +it.sets || null, reps = it.reps ?? null, dw = 0
-  if (rule === 'peso') dw = s * k
+  let sets = +it.sets || null, reps = it.reps ?? null, dw = 0, up = 0
+  if (rule === 'peso') { dw = s * k; up = k }
   else if (rule === 'reps') reps = r0 + (timed ? 5 : +info.repStep || 1) * k
   else if (rule === 'doble') {
     const st = +info.repStep || 1
     const L = Math.max(1, Math.floor((ruleMax(it, rule, st) - r0) / st) + 1)
-    dw = s * Math.floor(k / L)
+    up = Math.floor(k / L)
+    dw = s * up
     reps = r0 + st * (k % L)
   } else if (rule === 'series') sets = Math.min(ruleMax(it, rule), (+it.sets || 1) + k)
-  const weight = baseW > 0 ? Math.round((baseW + dw) * 4) / 4 : null
+  const weight = !(baseW > 0) ? null : loads?.length ? (up ? stepsUp(loads, baseW, up) : baseW) : Math.round((baseW + dw) * 4) / 4
   return { rule, sets, reps, weight, dw, timed }
 }
 
 // Tabla vuelta a vuelta de un ejercicio (para ver el plan): [{ n, sets, reps, weight, dw, deload }]
-export function cyclePlan(it, ex, cycle) {
+export function cyclePlan(it, ex, cycle, loads = null) {
   const info = { ...DEFAULT_CYCLE, ...cycle }
   const N = +info.weeks || 0
   return Array.from({ length: N }, (_, i) => {
     const n = i + 1
     if (info.deload && n === N && N > 1) {
-      const prev = planFor(it, ex, info, N - 1)
+      const prev = planFor(it, ex, info, N - 1, +it.weight || 0, loads)
       const sets = Math.max(1, Math.ceil((+it.sets || 1) * DELOAD_SETS))
-      return { n, deload: true, sets, reps: it.reps ?? null, weight: prev.weight ? roundW(prev.weight * DELOAD_WEIGHT, ex) : null, dw: 0, timed: prev.timed }
+      return { n, deload: true, sets, reps: it.reps ?? null, weight: prev.weight ? snap(loads, roundW(prev.weight * DELOAD_WEIGHT, ex)) : null, dw: 0, timed: prev.timed }
     }
-    return { n, ...planFor(it, ex, info, n) }
+    return { n, ...planFor(it, ex, info, n, +it.weight || 0, loads) }
   })
 }
 
@@ -127,7 +130,8 @@ const unitOf = (ex) => (ex?.metric === 'tiempo' ? 's' : 'reps')
 // Aplica la vuelta del ciclo a los ejercicios de una rutina.
 // history: para la referencia de peso de los ejercicios sin peso en la rutina (su primera sesión del ciclo).
 // lastPerf(exId): última vez que se hizo (para la descarga sin peso en la rutina).
-export function applyWeek(items, info, { exMap, history = [], tplId, lastPerf } = {}) {
+// loadsOf(ex): pesos que hay para ese ejercicio en el lugar de hoy (o null)
+export function applyWeek(items, info, { exMap, history = [], tplId, lastPerf, loadsOf } = {}) {
   if (!info || info.ended || info.upcoming) return { items, changes: [] }
   const changes = []
   const firstInCycle = [...history].reverse().find((h) => h.template_id === tplId && h.finished_at && new Date(h.started_at) >= parseYmd(info.start))
@@ -143,18 +147,19 @@ export function applyWeek(items, info, { exMap, history = [], tplId, lastPerf } 
     const name = ex.name || it.exercise_id
     const base = { weight: it.weight ?? null, reps: it.reps ?? null, sets: it.sets ?? null, scheme: it.scheme ?? null }
     const n = { ...it }
+    const loads = loadsOf?.(ex) || null
     if (info.deloadNow) {
       const s = Math.max(1, Math.ceil((+it.sets || 1) * DELOAD_SETS))
       if (s !== +it.sets) { n.sets = s; if (Array.isArray(it.scheme)) n.scheme = it.scheme.slice(0, s) }
       if (ex.metric === 'peso_reps') {
-        const prev = planFor(it, ex, info, info.weeks - 1, baseOf(it)).weight || +it.weight || topW(lastPerf?.(it.exercise_id)?.sets)
-        if (prev > 0) n.weight = roundW(prev * DELOAD_WEIGHT, ex)
+        const prev = planFor(it, ex, info, info.weeks - 1, baseOf(it), loads).weight || +it.weight || topW(lastPerf?.(it.exercise_id)?.sets)
+        if (prev > 0) n.weight = snap(loads, roundW(prev * DELOAD_WEIGHT, ex))
       }
       if (n.sets === it.sets && n.weight === it.weight) return it
       changes.push({ name, text: `${n.sets} series en vez de ${it.sets}${n.weight !== it.weight ? ` · ${kgs(n.weight)} kg` : ''}` })
       return { ...n, wk: { base, plan: { weight: n.weight, reps: n.reps, sets: n.sets }, deload: true } }
     }
-    const p = planFor(it, ex, info, info.week, baseOf(it))
+    const p = planFor(it, ex, info, info.week, baseOf(it), loads)
     if (p.rule === 'fijo') return it
     const txt = []
     if (p.sets && p.sets !== +it.sets) { n.sets = p.sets; txt.push(`${p.sets} series en vez de ${it.sets}`) }
