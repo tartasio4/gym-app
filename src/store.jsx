@@ -33,6 +33,7 @@ export function StoreProvider({ children }) {
   const [weekPlans, setWeekPlans] = useState(() => ls.get('gym:weekPlans', []))
   const [plan, setPlan] = useState(() => ls.get('gym:plannedSession', null))
   const [shopping, setShopping] = useState(() => ls.get('gym:shopping', []))
+  const [recipes, setRecipes] = useState(() => ls.get('gym:recipes', []))
   const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
   const [active, setActive] = useState(() => ls.get('gym:active', null))
   const [pending, setPending] = useState(() => ls.get('gym:pending', []))
@@ -59,6 +60,7 @@ export function StoreProvider({ children }) {
   useEffect(() => ls.set('gym:weekPlans', weekPlans), [weekPlans])
   useEffect(() => ls.set('gym:plannedSession', plan), [plan])
   useEffect(() => ls.set('gym:shopping', shopping), [shopping])
+  useEffect(() => ls.set('gym:recipes', recipes), [recipes])
   useEffect(() => ls.set('gym:settings', settings), [settings])
   useEffect(() => ls.set('gym:active', active), [active])
   useEffect(() => ls.set('gym:pending', pending), [pending])
@@ -69,7 +71,7 @@ export function StoreProvider({ children }) {
     if (!userId) return
     dirtyRef.current = new Map()
     const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10)
-    const [ex, lo, te, hi, se, pr, ma, wp, ps, sh] = await Promise.all([
+    const [ex, lo, te, hi, se, pr, ma, wp, ps, sh, rc] = await Promise.all([
       supabase.from('exercises').select('*').order('name'),
       supabase.from('locations').select('*').order('created_at'),
       supabase.from('templates').select('*').order('updated_at', { ascending: false }),
@@ -80,6 +82,7 @@ export function StoreProvider({ children }) {
       supabase.from('week_plans').select('*').gte('week', since),
       supabase.from('planned_sessions').select('*'),
       supabase.from('shopping_lists').select('*').order('position').order('created_at'),
+      supabase.from('recipes').select('*').order('updated_at', { ascending: false }),
     ])
     const touched = new Map(dirtyRef.current)
     for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
@@ -98,6 +101,7 @@ export function StoreProvider({ children }) {
     if (ma.data) setMachines((l) => merge('machines', ma.data, l))
     if (wp.data) setWeekPlans((l) => merge('week_plans', wp.data, l, (r) => r.week))
     if (sh.data) setShopping((l) => merge('shopping_lists', sh.data, l).sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || (a.created_at < b.created_at ? -1 : 1)))
+    if (rc.data) setRecipes((l) => merge('recipes', rc.data, l))
     if (ps.data && !touched.has('planned_sessions:plan')) setPlan(ps.data[0]?.plan?.parts?.length ? ps.data[0].plan : null)
   }, [userId])
 
@@ -105,7 +109,7 @@ export function StoreProvider({ children }) {
     if (!userId) return
     const prev = ls.get('gym:user', null)
     if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
-      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setPlan(null); setShopping([]); setHistory([]); setSettings([]); setActive(null); setPending([])
+      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setPlan(null); setShopping([]); setRecipes([]); setHistory([]); setSettings([]); setActive(null); setPending([])
     }
     ls.set('gym:user', userId)
     reload()
@@ -272,6 +276,31 @@ export function StoreProvider({ children }) {
     shopRef.current = shopRef.current.filter((x) => x.id !== id)
     setShopping(shopRef.current)
     enqueue({ type: 'delete', table: 'shopping_lists', match: { id } })
+  }
+
+  // ---- Recetas (recipes.js): los campos que no se pasan se conservan
+  const recRef = useRef(recipes)
+  recRef.current = recipes
+  const saveRecipe = (r) => {
+    const prev = r.id ? recRef.current.find((x) => x.id === r.id) : null
+    const keep = (k, d = null) => (r[k] !== undefined ? r[k] : prev?.[k] ?? d)
+    const now = new Date().toISOString()
+    const row = {
+      id: r.id || crypto.randomUUID(), user_id: userId, name: keep('name', 'Receta'), servings: keep('servings', 4), minutes: keep('minutes'),
+      ingredients: keep('ingredients', []), steps: keep('steps', []), notes: keep('notes') || null, tags: keep('tags'), image: keep('image'), source: keep('source') || null,
+      fav: !!keep('fav'), archived: !!keep('archived'), created_at: prev?.created_at || now, updated_at: now,
+    }
+    recRef.current = [row, ...recRef.current.filter((x) => x.id !== row.id)]
+    setRecipes(recRef.current)
+    enqueue({ type: 'upsert', table: 'recipes', row })
+    return row
+  }
+  const deleteRecipe = (id) => {
+    const r = recRef.current.find((x) => x.id === id)
+    if (r?.image && !r.image.startsWith('cover:')) removeExerciseImage(r.image)
+    recRef.current = recRef.current.filter((x) => x.id !== id)
+    setRecipes(recRef.current)
+    enqueue({ type: 'delete', table: 'recipes', match: { id } })
   }
 
   // ---- Ejercicios propios (los comunes no se pueden cambiar)
@@ -445,7 +474,7 @@ export function StoreProvider({ children }) {
   const pace = useMemo(() => computePace(history, templates, exMap), [history, templates, exMap])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, shopping, saveList, deleteList, history, active, lastLocation,
+    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, shopping, saveList, deleteList, recipes, saveRecipe, deleteRecipe, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation, defaultLocation, setDefaultLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },

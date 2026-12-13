@@ -1106,3 +1106,76 @@ p.ok.shop-empty { font-weight: 700; font-size: 1.15rem; }
 .shop-add { border-top: 1px solid var(--line); background: var(--bg); padding: .6rem .7rem; padding-bottom: calc(.6rem + env(safe-area-inset-bottom)); }
 .shop-add input { flex: 1; min-width: 0; font-size: 1.15rem; padding: .8rem .9rem; border-radius: 12px; }
 .shop-add .btn { padding-left: 1.1rem; padding-right: 1.1rem; }
+
+/* Cocina: recetas (Recipes.jsx, RecipeEditor.jsx, RecipeAi.jsx) */
+.kitchen-tabs { display: flex; width: 100%; margin-bottom: .6rem; }
+.kitchen-tabs button { flex: 1; justify-content: center; font-size: .9rem; padding: .5rem .4rem; white-space: nowrap; }
+@media (max-width: 520px) { .kitchen-tabs button { font-size: .88rem; } }
+.rec-search { margin: .2rem 0 .6rem; }
+.rec-chips, .rec-ai .chips { gap: .4rem; margin-bottom: .8rem; }
+.rec-card-main .cover-card { aspect-ratio: 4 / 3; }
+.rec-card-main .cover-card .cover-ico { right: 50%; transform: translate(50%, -50%); }
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .7rem; }
+.rec-card { position: relative; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.rec-card-main { display: flex; flex-direction: column; width: 100%; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.rec-card-main .cover { border-radius: 0; }
+.rec-card-body { display: flex; flex-direction: column; padding: .55rem .7rem .7rem; gap: .1rem; }
+.rec-card-body b { overflow-wrap: anywhere; line-height: 1.25; }
+.rec-fav { color: var(--mut); }
+.rec-fav.on { color: var(--warn); }
+.rec-card .rec-fav { position: absolute; top: .3rem; right: .3rem; background: #0009; border-radius: 999px; padding: .3rem .45rem; color: #fff; }
+.rec-card .rec-fav.on { color: var(--warn); }
+.rec-arch { margin-top: 1.2rem; }
+.rec-arch .link { display: inline-flex; align-items: center; gap: .3rem; color: var(--mut); font-weight: 600; margin-bottom: .5rem; }
+.rec-empty p { margin-top: 0; }
+.rec-new-opt { display: flex; align-items: flex-start; gap: .7rem; text-align: left; white-space: normal; padding: .8rem .9rem; }
+.rec-new-opt .ico { color: var(--acc); font-size: 1.3rem; flex: none; margin-top: .1rem; }
+.rec-new-opt b { display: block; }
+.rec-new-opt .small { display: block; font-weight: 400; }
+.rec-back { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; }
+.rec-page .cover-hero, .rec-edit .cover-hero { margin-top: .6rem; }
+.rec-title { margin: .8rem 0 .3rem; overflow-wrap: anywhere; }
+.rec-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.rec-sub .muted { display: inline-flex; align-items: center; gap: .3rem; }
+.small-chip { font-size: .78rem; padding: .2rem .6rem; cursor: default; }
+.rec-serv { display: flex; align-items: center; gap: .5rem; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: .4rem .6rem; margin: 1rem 0 .3rem; }
+.rec-serv > .ico { color: var(--mut); }
+.rec-serv b { min-width: 1.6rem; text-align: center; font-size: 1.15rem; }
+.rec-serv .icon { background: var(--bg3); border-radius: 10px; padding: .45rem .6rem; }
+.rec-ings { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.rec-ings li { display: flex; gap: .7rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.rec-q { flex: none; min-width: 4.6rem; color: var(--acc2); font-weight: 600; }
+.rec-steps-h, .rec-sec-h { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
+.rec-steps-h h2, .rec-sec-h h2 { margin-bottom: .4rem; }
+.rec-steps { list-style: none; margin: .3rem 0; padding: 0; }
+.rec-steps button { display: flex; gap: .7rem; align-items: flex-start; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); font: inherit; font-size: 1.05rem; line-height: 1.45; text-align: left; padding: .7rem 0; cursor: pointer; }
+.rec-step-n { flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-weight: 700; font-size: .9rem; color: var(--acc2); }
+.rec-steps li.done button { color: var(--mut); }
+.rec-steps li.done .rec-step-n { background: var(--ok); color: var(--bg); }
+.rec-notes { white-space: pre-wrap; }
+.rec-foot { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.4rem 0 .5rem; }
+.rec-pick { display: flex; flex-direction: column; margin: .3rem 0 .4rem; }
+.rec-pick-row { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-bottom: 1px solid var(--line); margin: 0; color: var(--fg); font-size: 1rem; }
+.rec-pick-row input { width: 1.2rem; height: 1.2rem; flex: none; }
+.rec-hint { margin: -.2rem 0 .6rem; }
+.rec-ing-ed { display: flex; flex-direction: column; gap: .6rem; margin-bottom: .6rem; }
+.rec-ing-row { display: grid; grid-template-columns: 4rem 5rem minmax(0, 1fr) auto; gap: .35rem; align-items: center; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.rec-ing-n { grid-column: 1 / 4; }
+.rec-ing-row input, .rec-ing-row select { padding: .55rem .5rem; }
+.rec-ing-note { grid-column: 3 / 5; font-size: .9rem; }
+@media (max-width: 400px) { .rec-ing-row { grid-template-columns: 3.4rem 4.4rem minmax(0, 1fr) auto; } }
+.rec-step-ed { list-style: none; padding: 0; margin: 0 0 .6rem; display: flex; flex-direction: column; gap: .5rem; }
+.rec-step-ed li { display: flex; gap: .4rem; align-items: flex-start; }
+.rec-step-ed textarea { flex: 1; min-width: 0; resize: vertical; }
+.rec-step-ed .rec-step-n { margin-top: .4rem; }
+.rec-check { color: var(--fg); font-size: 1rem; }
+.cover-change { position: absolute; right: .6rem; bottom: .6rem; }
+.rec-ai-tabs { display: flex; width: 100%; margin: .4rem 0 .8rem; }
+.rec-ai-tabs button { flex: 1; justify-content: center; font-size: .95rem; padding: .5rem; }
+.rec-ai-imgs { margin-bottom: .8rem; }
+.rec-ai-imgs .chip { display: inline-flex; align-items: center; gap: .2rem; padding-right: .2rem; }
+.rec-results { margin-top: 1rem; display: flex; flex-direction: column; gap: .2rem; }
+.rec-prop .cover-thumb { width: 3.4rem; height: 3.4rem; flex: none; }
+.rec-prop details { margin: .4rem 0 .7rem; }
+.rec-prop-steps { padding-left: 1.2rem; }
+.rec-prop-steps li { margin-bottom: .35rem; }

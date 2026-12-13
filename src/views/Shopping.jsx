@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { go } from '../nav'
 import Icon from '../components/Icon'
+import { useAwake } from '../components/useAwake'
+import { KitchenTabs } from './Recipes'
 import { addItems, cleanName, listStatus, listText, removeDone, removeItem, renameItem, setDone, uncheckAll, LIM } from '../shopping'
 
 // Lista de la compra: `#/compra` (todas las listas) y `#/compra/<id>` (una lista a pantalla completa, «modo supermercado»)
@@ -25,6 +27,7 @@ function Lists() {
   }
   return (
     <div className="page shop-home">
+      <KitchenTabs on="compra" />
       <div className="top">
         <h1>Lista de la compra</h1>
         {name === null && <button className="btn small" onClick={() => setName('')}><Icon n="plus" /> Nueva lista</button>}
@@ -55,50 +58,6 @@ function Lists() {
   )
 }
 
-// «Mantener pantalla encendida»: hasta cuándo se guarda en este móvil y, mientras una lista está abierta
-// y no ha pasado ese momento, se pide que la pantalla no se apague (el móvil lo suelta al salir o bloquearlo
-// y se pide otra vez al volver). 0 = apagado, Infinity = hasta apagarlo a mano.
-const AWAKE = 'gym:shopAwake'
-const readUntil = () => { try { const v = localStorage.getItem(AWAKE); return v === 'siempre' ? Infinity : Number(v) || 0 } catch { return 0 } }
-function useAwake() {
-  const [until, setUntilState] = useState(readUntil)
-  const [now, setNow] = useState(() => Date.now())
-  const [error, setError] = useState('')
-  const on = until > now
-  const setUntil = (u) => {
-    try { if (u) localStorage.setItem(AWAKE, u === Infinity ? 'siempre' : String(u)); else localStorage.removeItem(AWAKE) } catch { /* sin almacenamiento */ }
-    setError(''); setNow(Date.now()); setUntilState(u)
-  }
-  useEffect(() => {
-    const wl = navigator.wakeLock
-    if (!on || !wl) return
-    let lock = null, alive = true
-    const ask = () => {
-      if (document.visibilityState !== 'visible' || (lock && !lock.released)) return
-      wl.request('screen').then((l) => { if (!alive) l.release(); else lock = l }).catch(() => { if (alive) setError('El móvil no ha dejado mantener la pantalla encendida.') })
-    }
-    ask()
-    document.addEventListener('visibilitychange', ask)
-    document.addEventListener('touchend', ask) // Safari puede negarlo si no viene de un toque
-    const tick = setInterval(() => setNow(Date.now()), 20000)
-    const end = until !== Infinity ? setTimeout(() => setNow(Date.now()), Math.max(0, until - Date.now()) + 50) : null
-    return () => {
-      alive = false
-      document.removeEventListener('visibilitychange', ask); document.removeEventListener('touchend', ask)
-      clearInterval(tick); clearTimeout(end); lock?.release?.().catch(() => {})
-    }
-  }, [on, until])
-  const mins = Math.max(1, Math.ceil((until - now) / 60000))
-  const left = until === Infinity ? '' : mins >= 60 ? `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}` : `${mins} min`
-  return {
-    on, left, error, clearError: () => setError(''), off: () => setUntil(0),
-    start: (min) => {
-      if (!navigator.wakeLock) { setError('Este móvil no deja mantener la pantalla encendida (en el iPhone hace falta iOS 18.4 o posterior).'); return }
-      setUntil(min === null ? Infinity : Date.now() + min * 60000)
-    },
-  }
-}
-
 function ListView({ l }) {
   const { saveList, deleteList, online, pending } = useStore()
   const [text, setText] = useState('')
@@ -108,7 +67,7 @@ function ListView({ l }) {
   const [editing, setEditing] = useState(null) // { id, text }
   const [note, setNote] = useState(null) // { text, undo? }
   const [view, setView] = useState(null) // parte visible con el teclado abierto (iPhone)
-  const awake = useAwake()
+  const awake = useAwake('gym:shopAwake')
   const box = useRef(null)
   const end = useRef(null)
   const toBottom = useRef(false)
