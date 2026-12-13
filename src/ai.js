@@ -33,3 +33,10 @@ export const aiExtendSession = ({ minutes, focus, notes, locationId, done }) => 
 
 // Aparato a partir de una foto: { name, equipment, exercise_ids, new_exercises, message }
 export const aiMachine = ({ name, notes, images }) => coach({ kind: 'machine', name, notes, images })
+
+// Recetas a partir de un enlace, un texto o fotos
+// { message, warnings, source, recipes: [{ name, summary, servings, minutes, tags, ingredients: [{ name, qty, unit, note, pantry }], steps }] }
+export const aiImportRecipe = ({ url, text, notes, images }) => coach({ kind: 'recipe_import', url, text, notes, images })
+
+// Recetas nuevas propuestas por la IA: { message, recipes } (mismo formato)
+export const aiRecipeIdeas = ({ want, have, meal, minutes, servings, count, avoid }) => coach({ kind: 'recipe_ideas', want, have, meal, minutes, servings, count, avoid })

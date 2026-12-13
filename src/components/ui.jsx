@@ -13,7 +13,7 @@ export function ExerciseAnim({ ex, size = 'md' }) {
     const t = setInterval(() => setF((x) => (x + 1) % imgs.length), 1100)
     return () => clearInterval(t)
   }, [imgs.length])
-  if (!imgs.length) return <div className={'anim empty ' + size}><span>{ex?.name?.[0] || '?'}</span></div>
+  if (!imgs.length) return <div className={'anim empty ' + size}><Icon n={exIcon(ex)} /></div>
   return (
     <div className={'anim ' + size}>
       {imgs.map((src, i) => <img key={src} src={imgSrc(src)} alt="" loading="lazy" className={i === f ? 'on' : ''} />)}
@@ -21,8 +21,20 @@ export function ExerciseAnim({ ex, size = 'md' }) {
   )
 }
 
+// Icono para un ejercicio sin foto, según cómo se hace
+const MACHINE = /^(maquina_|polea$|jalon$|smith$|banco_lumbar$)/
+export function exIcon(ex) {
+  const eq = ex?.equipment || []
+  if (ex?.metric === 'cardio' || ex?.category === 'cardio') return 'fire'
+  if (ex?.metric === 'tiempo') return 'stopwatch'
+  if (eq.some((k) => MACHINE.test(k))) return 'machine'
+  if (eq.includes('barra')) return 'plates'
+  if (ex?.category === 'crossfit') return 'bolt'
+  return 'muscle'
+}
+
 export function Thumb({ ex }) {
-  if (!ex?.images?.length) return <div className="thumb empty">{ex?.name?.[0]}</div>
+  if (!ex?.images?.length) return <div className="thumb empty"><Icon n={exIcon(ex)} /></div>
   return <img className="thumb" src={imgSrc(ex.images[0])} alt="" loading="lazy" />
 }
 

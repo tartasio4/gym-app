@@ -552,7 +552,7 @@ function EditorSummary({ blocks, loc, min }) {
 }
 
 // Etiquetas propias de una rutina (para filtrar en la lista)
-function TagsEditor({ value, all, onChange }) {
+export function TagsEditor({ value, all, onChange, hint = '(opcional: «casa», «rápida», «verano»…)' }) {
   const [text, setText] = useState('')
   const add = (raw) => {
     const x = cleanTag(raw)
@@ -562,7 +562,7 @@ function TagsEditor({ value, all, onChange }) {
   const sugg = all.filter((a) => !value.some((v) => v.toLowerCase() === a.toLowerCase()) && (!text || a.toLowerCase().includes(text.trim().toLowerCase()))).slice(0, 6)
   return (
     <div className="ed-tags">
-      <div className="lbl small"><Icon n="label" /> Etiquetas <span className="muted">(opcional: «casa», «rápida», «verano»…)</span></div>
+      <div className="lbl small"><Icon n="label" /> Etiquetas <span className="muted">{hint}</span></div>
       <div className="chips">
         {value.map((x) => <button key={x} type="button" className="chip on" onClick={() => onChange(value.filter((v) => v !== x))} aria-label={`Quitar la etiqueta ${x}`}>{x} <Icon n="close" /></button>)}
         <input className="tag-input" value={text} placeholder="Añadir…" onChange={(e) => { const v = e.target.value; if (/[,;]$/.test(v)) add(v.slice(0, -1)); else setText(v) }}

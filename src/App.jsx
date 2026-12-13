@@ -19,6 +19,11 @@ import { useWide } from './components/useWide'
 import GymPlan from './views/GymPlan'
 import Prepare from './views/Prepare'
 import Settings from './views/Settings'
+import Shopping from './views/Shopping'
+import Recipes, { GoKitchen, RecipeView } from './views/Recipes'
+import RecipeEditor from './views/RecipeEditor'
+import RecipeAi from './views/RecipeAi'
+import Menu from './views/Menu'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -33,7 +38,11 @@ const TABS = [
   ['ejercicios', 'Ejercicios', 'exercises'],
   ['lugares', 'Lugares', 'places'],
   ['historial', 'Historial', 'history'],
+  ['cocina', 'Cocina', 'utensils'],
 ]
+
+// Vistas que marcan otra pestaña
+const TAB_OF = { importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', plano: 'lugares', compra: 'cocina', menu: 'cocina', recetas: 'cocina', receta: 'cocina', 'receta-editar': 'cocina', 'receta-ia': 'cocina' }
 
 export default function App() {
   const { auth, active, online, pending } = useStore()
@@ -65,6 +74,13 @@ export default function App() {
   else if (view === 'hoy') page = <GoToday />
   else if (view === 'registro') page = <QuickPage />
   else if (view === 'ajustes') page = <Settings />
+  else if (view === 'compra') page = <Shopping param={param} />
+  else if (view === 'cocina') page = <GoKitchen />
+  else if (view === 'recetas') page = <Recipes />
+  else if (view === 'menu') page = <Menu param={param} />
+  else if (view === 'receta') page = <RecipeView key={param} param={param} />
+  else if (view === 'receta-editar') page = <RecipeEditor key={param} param={param} />
+  else if (view === 'receta-ia') page = <RecipeAi param={param} />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
 
@@ -78,10 +94,10 @@ export default function App() {
       )}
       <PrefetchToday />
       <main>{page}</main>
-      {!inSession && (
+      {!inSession && !(view === 'compra' && param) && (
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
-            <a key={k} href={'#/' + k} className={(k === 'planificar' ? 'wide-only ' : '') + ((({ importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', programa: wide ? 'planificar' : 'rutinas', plano: 'lugares' }[view] || view) === k || (k === 'inicio' && !['importar', 'ia', 'biblioteca', 'programa', 'plano'].includes(view) && !TABS.some((t) => t[0] === view))) ? 'on' : '')}>
+            <a key={k} href={'#/' + k} className={(k === 'planificar' ? 'wide-only ' : '') + ((({ ...TAB_OF, programa: wide ? 'planificar' : 'rutinas' }[view] || view) === k || (k === 'inicio' && !TAB_OF[view] && view !== 'programa' && !TABS.some((t) => t[0] === view))) ? 'on' : '')}>
               <Icon n={d} />
               <span>{label}</span>
             </a>

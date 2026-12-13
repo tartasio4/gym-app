@@ -24,6 +24,24 @@ export const COVERS = {
   viaje: { name: 'Viaje', bg: ['#0c8599', '#364fc7'], icon: 'bag' },
   agua: { name: 'Agua', bg: ['#228be6', '#15aabf'], icon: 'water' },
 }
+// Portadas de recetas (recipes.js: `recipeCover`, la automática sale de `recipeKind`)
+export const FOOD_COVERS = {
+  cocina: { name: 'Cocina', bg: ['#ff7a1a', '#c2255c'], icon: 'utensils' },
+  verdura: { name: 'Verdura', bg: ['#2f9e44', '#087f5b'], icon: 'broccoli' },
+  ensalada: { name: 'Ensalada', bg: ['#66a80f', '#2b8a3e'], icon: 'salad' },
+  legumbres: { name: 'Legumbres', bg: ['#e67700', '#a61e4d'], icon: 'pot' },
+  sopa: { name: 'Sopa y crema', bg: ['#f08c00', '#e8590c'], icon: 'soup' },
+  pescado: { name: 'Pescado', bg: ['#1971c2', '#0b7285'], icon: 'fish' },
+  marisco: { name: 'Marisco', bg: ['#f76707', '#c92a2a'], icon: 'shrimp' },
+  pollo: { name: 'Pollo', bg: ['#f59f00', '#d9480f'], icon: 'drumstick' },
+  carne: { name: 'Carne', bg: ['#c92a2a', '#5f3dc4'], icon: 'steak' },
+  arroz: { name: 'Arroz y pasta', bg: ['#e0a100', '#b35900'], icon: 'rice' },
+  huevos: { name: 'Huevos', bg: ['#fab005', '#e67700'], icon: 'egg' },
+  fruta: { name: 'Fruta', bg: ['#e64980', '#f08c00'], icon: 'apple' },
+  sarten: { name: 'Sartén', bg: ['#495057', '#1b1e22'], icon: 'pan' },
+  pan: { name: 'Pan', bg: ['#b35900', '#5c3d1e'], icon: 'wheat' },
+}
+const ALL_COVERS = { ...COVERS, ...FOOD_COVERS }
 const KIND_COVER = { fuerza: 'fuerza', metcon: 'metcon', cardio: 'cardio' }
 
 const firstPhotos = (items, exMap, n = 3) => {
@@ -49,7 +67,7 @@ export const progCover = (p, days, exMap) => ({
 export default function Cover({ c, size = 'card', className = '', children }) {
   const key = c?.image?.startsWith('cover:') ? c.image.slice(6) : null
   const url = c?.image && !key ? c.image : null
-  const g = COVERS[key || (!url && !c?.photos?.length ? c?.kind : null)]
+  const g = ALL_COVERS[key || (!url && !c?.photos?.length ? c?.kind : null)]
   return (
     <div className={`cover cover-${size} ${className}`} style={g ? { background: `linear-gradient(135deg, ${g.bg[0]}, ${g.bg[1]})` } : undefined}>
       {url ? <img src={imgSrc(url)} alt="" loading="lazy" />
@@ -61,7 +79,7 @@ export default function Cover({ c, size = 'card', className = '', children }) {
 }
 
 // Elegir la portada: tu foto, la galería o automática
-export function CoverPicker({ title, c, onPick, onClose }) {
+export function CoverPicker({ title, c, onPick, onClose, gallery = COVERS, autoText = 'La automática usa las fotos de sus primeros ejercicios (o el color de su tipo si no tienen).' }) {
   const { uploadExerciseImage, removeExerciseImage, online } = useStore()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -86,13 +104,13 @@ export function CoverPicker({ title, c, onPick, onClose }) {
           <button className={'cover-opt' + (!c.image ? ' on' : '')} onClick={() => pick(null)}>
             <Cover c={{ ...c, image: null }} size="card" /><span>Automática</span>
           </button>
-          {Object.entries(COVERS).map(([k, g]) => (
+          {Object.entries(gallery).map(([k, g]) => (
             <button key={k} className={'cover-opt' + (c.image === 'cover:' + k ? ' on' : '')} onClick={() => pick('cover:' + k)}>
               <Cover c={{ image: 'cover:' + k }} size="card" /><span>{g.name}</span>
             </button>
           ))}
         </div>
-        <p className="muted small">La automática usa las fotos de sus primeros ejercicios (o el color de su tipo si no tienen).</p>
+        <p className="muted small">{autoText}</p>
       </div>
     </Modal>
   )

@@ -201,6 +201,9 @@ export async function fetchSource(raw: string): Promise<Source> {
   const html = await readText(res)
   src.title = meta(html, 'og:title') || decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').trim()
   src.text = type.includes('html') || /<html|<body/i.test(html) ? htmlToText(html) : html
+  // Las webs de recetas suelen traer la receta en JSON-LD (schema.org/Recipe): más fiel que el texto de la página
+  const ld = [...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].trim()).filter((j) => /"@type"\s*:\s*\[?\s*"Recipe"/.test(j))
+  if (ld.length) src.text = `Datos estructurados de la receta (JSON-LD):\n${ld.join('\n').slice(0, 15000)}\n\n${src.text}`
   if (src.text.length < 600) {
     const d = meta(html, 'og:description')
     if (d && !src.text.includes(d)) src.text = d + '\n' + src.text
