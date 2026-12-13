@@ -19,6 +19,7 @@ import { useWide } from './components/useWide'
 import GymPlan from './views/GymPlan'
 import Prepare from './views/Prepare'
 import Settings from './views/Settings'
+import Shopping from './views/Shopping'
 
 // Navegación por hash: #/vista/parametro
 const parse = () => {
@@ -33,6 +34,7 @@ const TABS = [
   ['ejercicios', 'Ejercicios', 'exercises'],
   ['lugares', 'Lugares', 'places'],
   ['historial', 'Historial', 'history'],
+  ['compra', 'Compra', 'cart'],
 ]
 
 export default function App() {
@@ -65,6 +67,7 @@ export default function App() {
   else if (view === 'hoy') page = <GoToday />
   else if (view === 'registro') page = <QuickPage />
   else if (view === 'ajustes') page = <Settings />
+  else if (view === 'compra') page = <Shopping param={param} />
   else if (view === 'importar') page = <Import key={param || ''} param={param} />
   else page = <Home />
 
@@ -78,7 +81,7 @@ export default function App() {
       )}
       <PrefetchToday />
       <main>{page}</main>
-      {!inSession && (
+      {!inSession && !(view === 'compra' && param) && (
         <nav className="tabs">
           {TABS.map(([k, label, d]) => (
             <a key={k} href={'#/' + k} className={(k === 'planificar' ? 'wide-only ' : '') + ((({ importar: 'planificar', ia: 'planificar', biblioteca: 'planificar', programa: wide ? 'planificar' : 'rutinas', plano: 'lugares' }[view] || view) === k || (k === 'inicio' && !['importar', 'ia', 'biblioteca', 'programa', 'plano'].includes(view) && !TABS.some((t) => t[0] === view))) ? 'on' : '')}>

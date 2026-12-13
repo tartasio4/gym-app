@@ -32,6 +32,7 @@ export function StoreProvider({ children }) {
   const [history, setHistory] = useState(() => ls.get('gym:history', []))
   const [weekPlans, setWeekPlans] = useState(() => ls.get('gym:weekPlans', []))
   const [plan, setPlan] = useState(() => ls.get('gym:plannedSession', null))
+  const [shopping, setShopping] = useState(() => ls.get('gym:shopping', []))
   const [settings, setSettings] = useState(() => ls.get('gym:settings', []))
   const [active, setActive] = useState(() => ls.get('gym:active', null))
   const [pending, setPending] = useState(() => ls.get('gym:pending', []))
@@ -57,6 +58,7 @@ export function StoreProvider({ children }) {
   useEffect(() => ls.set('gym:history', history), [history])
   useEffect(() => ls.set('gym:weekPlans', weekPlans), [weekPlans])
   useEffect(() => ls.set('gym:plannedSession', plan), [plan])
+  useEffect(() => ls.set('gym:shopping', shopping), [shopping])
   useEffect(() => ls.set('gym:settings', settings), [settings])
   useEffect(() => ls.set('gym:active', active), [active])
   useEffect(() => ls.set('gym:pending', pending), [pending])
@@ -67,7 +69,7 @@ export function StoreProvider({ children }) {
     if (!userId) return
     dirtyRef.current = new Map()
     const since = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10)
-    const [ex, lo, te, hi, se, pr, ma, wp, ps] = await Promise.all([
+    const [ex, lo, te, hi, se, pr, ma, wp, ps, sh] = await Promise.all([
       supabase.from('exercises').select('*').order('name'),
       supabase.from('locations').select('*').order('created_at'),
       supabase.from('templates').select('*').order('updated_at', { ascending: false }),
@@ -77,6 +79,7 @@ export function StoreProvider({ children }) {
       supabase.from('machines').select('*').order('created_at'),
       supabase.from('week_plans').select('*').gte('week', since),
       supabase.from('planned_sessions').select('*'),
+      supabase.from('shopping_lists').select('*').order('position').order('created_at'),
     ])
     const touched = new Map(dirtyRef.current)
     for (const op of pendingRef.current) touched.set(op.table + ':' + (op.match?.id || op.row?.id || op.key), op.type)
@@ -94,6 +97,7 @@ export function StoreProvider({ children }) {
     if (pr.data) setPrograms((l) => merge('programs', pr.data, l))
     if (ma.data) setMachines((l) => merge('machines', ma.data, l))
     if (wp.data) setWeekPlans((l) => merge('week_plans', wp.data, l, (r) => r.week))
+    if (sh.data) setShopping((l) => merge('shopping_lists', sh.data, l).sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || (a.created_at < b.created_at ? -1 : 1)))
     if (ps.data && !touched.has('planned_sessions:plan')) setPlan(ps.data[0]?.plan?.parts?.length ? ps.data[0].plan : null)
   }, [userId])
 
@@ -101,7 +105,7 @@ export function StoreProvider({ children }) {
     if (!userId) return
     const prev = ls.get('gym:user', null)
     if (prev && prev !== userId) { // otro usuario en este dispositivo: limpiar caché
-      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setPlan(null); setHistory([]); setSettings([]); setActive(null); setPending([])
+      setLocations([]); setTemplates([]); setPrograms([]); setMachines([]); setWeekPlans([]); setPlan(null); setShopping([]); setHistory([]); setSettings([]); setActive(null); setPending([])
     }
     ls.set('gym:user', userId)
     reload()
@@ -247,6 +251,27 @@ export function StoreProvider({ children }) {
   const deletePlan = () => {
     setPlan(null)
     enqueue({ type: 'delete', table: 'planned_sessions', match: { user_id: userId }, key: 'plan' })
+  }
+
+  // ---- Listas de la compra (shopping.js): cada cambio guarda la lista entera, también sin cobertura
+  const shopRef = useRef(shopping)
+  shopRef.current = shopping
+  const saveList = (l) => {
+    const prev = l.id ? shopRef.current.find((x) => x.id === l.id) : null
+    const now = new Date().toISOString()
+    const row = {
+      id: l.id || crypto.randomUUID(), user_id: userId, name: l.name ?? prev?.name, items: l.items ?? prev?.items ?? [],
+      position: l.position ?? prev?.position ?? Math.max(-1, ...shopRef.current.map((x) => x.position ?? 0)) + 1, created_at: prev?.created_at || now, updated_at: now,
+    }
+    shopRef.current = prev ? shopRef.current.map((x) => (x.id === row.id ? row : x)) : [...shopRef.current, row]
+    setShopping(shopRef.current)
+    enqueue({ type: 'upsert', table: 'shopping_lists', row })
+    return row
+  }
+  const deleteList = (id) => {
+    shopRef.current = shopRef.current.filter((x) => x.id !== id)
+    setShopping(shopRef.current)
+    enqueue({ type: 'delete', table: 'shopping_lists', match: { id } })
   }
 
   // ---- Ejercicios propios (los comunes no se pueden cambiar)
@@ -420,7 +445,7 @@ export function StoreProvider({ children }) {
   const pace = useMemo(() => computePace(history, templates, exMap), [history, templates, exMap])
 
   const value = {
-    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, history, active, lastLocation,
+    auth, userId, online, pending, exercises, exMap, pace, locations, machines, templates, programs, weekPlans, saveWeekPlan, plan, savePlan, deletePlan, shopping, saveList, deleteList, history, active, lastLocation,
     reload, saveExercise, deleteExercise, uploadExerciseImage, removeExerciseImage, saveLocation, deleteLocation, saveMachine, deleteMachine, saveTemplate, deleteTemplate, saveProgram, deleteProgram, getSetting, saveSetting, lastPerf,
     makeItem, logQuick, startSession, updateActive, finishSession, discardSession, deleteSession, setLastLocation, defaultLocation, setDefaultLocation,
     signOut: async () => { await supabase.auth.signOut(); localStorage.clear() },
