@@ -4,7 +4,9 @@ import { go } from '../nav'
 import Icon from '../components/Icon'
 import { useAwake } from '../components/useAwake'
 import { KitchenTabs } from './Recipes'
-import { addItems, cleanName, listStatus, listText, removeDone, removeItem, renameItem, setDone, uncheckAll, LIM } from '../shopping'
+import { addItems, cleanName, hasRecipes, listStatus, listText, recipeGroups, removeDone, removeItem, renameItem, setDone, setGot, uncheckAll, LIM } from '../shopping'
+
+const VIEW = 'gym:shopView'
 
 // Lista de la compra: `#/compra` (todas las listas) y `#/compra/<id>` (una lista a pantalla completa, «modo supermercado»)
 export default function Shopping({ param }) {
@@ -68,6 +70,11 @@ function ListView({ l }) {
   const [note, setNote] = useState(null) // { text, undo? }
   const [view, setView] = useState(null) // parte visible con el teclado abierto (iPhone)
   const awake = useAwake('gym:shopAwake')
+  const [mode, setMode] = useState(() => localStorage.getItem(VIEW) || 'todo') // 'todo' | 'receta'
+  const [only, setOnly] = useState(null) // «Solo esta receta»: su nombre (null = Otros)
+  const [fold, setFold] = useState(() => ({})) // secciones plegadas o abiertas a mano
+  const byRecipe = hasRecipes(l) && mode === 'receta'
+  const setView2 = (m) => { setMode(m); localStorage.setItem(VIEW, m); setOnly(null) }
   const box = useRef(null)
   const end = useRef(null)
   const toBottom = useRef(false)
@@ -215,6 +222,13 @@ function ListView({ l }) {
         <div className="shop-inner">
           {!l.items.length && <p className="muted shop-empty">La lista está vacía. Escribe abajo lo que necesites; si pegas varias líneas, entra un producto por línea.</p>}
           {l.items.length > 0 && !left.length && <p className="ok shop-empty"><Icon n="check" /> ¡Todo comprado!</p>}
+          {hasRecipes(l) && l.items.length > 0 && (
+            <div className="shop-views" role="tablist">
+              <button role="tab" aria-selected={!byRecipe} className={'chip' + (!byRecipe ? ' on' : '')} onClick={() => setView2('todo')}>Todo</button>
+              <button role="tab" aria-selected={byRecipe} className={'chip' + (byRecipe ? ' on' : '')} onClick={() => setView2('receta')}>Por receta</button>
+            </div>
+          )}
+          {byRecipe ? <RecipeView l={l} only={only} setOnly={setOnly} fold={fold} setFold={setFold} save={save} /> : <>
           {left.map(row)}
           {cart.length > 0 && (
             <div className="shop-cart">
@@ -224,6 +238,7 @@ function ListView({ l }) {
               {showCart && cart.map(row)}
             </div>
           )}
+          </>}
           <div ref={end} />
         </div>
       </div>
@@ -240,6 +255,63 @@ function ListView({ l }) {
           <button className="btn primary" disabled={!text.trim()} onPointerDown={(e) => e.preventDefault()}>Añadir</button>
         </div>
       </form>
+    </div>
+  )
+}
+
+// Lista desglosada por receta: cada receta con lo que necesita; marcar aquí es solo para esa receta
+function RecipeView({ l, only, setOnly, fold, setFold, save }) {
+  const all = recipeGroups(l)
+  const groups = only ? all.filter((g) => g.key === only.key) : all
+  const gone = only && !groups.length
+  useEffect(() => { if (gone) setOnly(null) }, [gone, setOnly])
+  const isOpen = (g) => (only ? true : fold[g.key ?? ''] ?? g.done < g.total)
+  const toggle = (g, r) => {
+    if (g.key === null) save(setDone(l, r.i.id, !r.got))
+    else save(setGot(l, r.i.id, g.key, !r.got))
+  }
+  return (
+    <div className="shop-recipes">
+      {only && (
+        <div className="shop-only">
+          <Icon n="filter" />
+          <span className="grow">Solo «{only.name}»</span>
+          <button className="link" onClick={() => setOnly(null)}>Ver todas</button>
+        </div>
+      )}
+      {groups.map((g) => {
+        const open = isOpen(g), complete = g.done === g.total
+        return (
+          <section key={g.key ?? ''} className={'shop-rg' + (complete ? ' complete' : '')}>
+            <div className="shop-rg-h">
+              <button className="shop-rg-t grow" onClick={() => !only && setFold((f) => ({ ...f, [g.key ?? '']: !open }))} aria-expanded={open}>
+                {!only && <Icon n={open ? 'down' : 'right'} />}
+                <span className="grow">
+                  <b>{g.name}</b>
+                  <span className={'small shop-rg-sub ' + (complete ? 'ok' : 'muted')}>
+                    {g.w && <>{g.w} · </>}{complete ? <><Icon n="check" /> Completa</> : `${g.done} de ${g.total} comprados`}
+                  </span>
+                </span>
+              </button>
+              {!only && !complete && g.key !== null && all.length > 1 && (
+                <button className="link shop-only-btn" onClick={() => setOnly({ key: g.key, name: g.name })}><Icon n="filter" /> Solo esta receta</button>
+              )}
+            </div>
+            {open && g.rows.map((r) => (
+              <div key={r.i.id} className={'shop-row' + (r.got ? ' done' : '')}>
+                <button className="shop-check" onClick={() => toggle(g, r)} aria-label={(r.got ? 'Desmarcar: ' : 'Marcar: ') + (r.i.ing?.name || r.i.name)}>
+                  <span className="shop-box">{r.got && <Icon n="check" />}</span>
+                </button>
+                <span className="shop-name grow">
+                  {g.key === null ? r.i.name : r.i.ing?.name || r.i.name}
+                  {g.key !== null && r.need && <span className="shop-need"> · {r.need}</span>}
+                  {r.others.length > 0 && <span className="shop-also">también en: {r.others.join(', ')}</span>}
+                </span>
+              </div>
+            ))}
+          </section>
+        )
+      })}
     </div>
   )
 }

@@ -68,7 +68,7 @@ export function moveEntry(meals, id, to) {
 export const tidy = (meals) => meals.filter((m) => !m.from || meals.some((c) => c.id === m.from))
 
 // Ingredientes de las comidas cocinadas elegidas, sumados por ingrediente y unidad
-export function menuIngredients(meals, recipes, ids) {
+export function menuIngredients(meals, recipes, ids, week = '') {
   const byId = new Map(recipes.map((r) => [r.id, r]))
   const out = new Map()
   for (const m of meals) {
@@ -77,10 +77,16 @@ export function menuIngredients(meals, recipes, ids) {
     if (!r) continue
     for (const i of r.ingredients || []) {
       const k = ingKey(i.name) + '|' + (i.qty > 0 ? i.unit || 'ud' : '')
-      const g = out.get(k) || { key: k, name: i.name, qty: null, unit: i.qty > 0 ? i.unit || 'ud' : '', pantry: i.pantry ?? isPantry(i.name), from: [] }
+      const g = out.get(k) || { key: k, name: i.name, qty: null, unit: i.qty > 0 ? i.unit || 'ud' : '', pantry: i.pantry ?? isPantry(i.name), from: [], by: [] }
       const q = scaleQty(i.qty, r.servings, m.servings)
       if (q > 0) g.qty = (g.qty || 0) + q
       if (!g.from.includes(r.name)) g.from.push(r.name)
+      // lo de cada receta, con cuándo se cocina (para la lista «Por receta»)
+      const w = DAYS[m.day - 1].toLowerCase() + ' ' + (m.meal === 'cena' ? 'cena' : 'almuerzo')
+      const o = week + '#' + String(slotN(m.day, m.meal)).padStart(2, '0')
+      const p = g.by.find((x) => x.from === r.name)
+      if (!p) g.by.push({ from: r.name, qty: q > 0 ? q : null, unit: g.unit, w, o })
+      else { if (q > 0) p.qty = (p.qty || 0) + q; if (o < p.o) { p.o = o; p.w = w } }
       out.set(k, g)
     }
   }

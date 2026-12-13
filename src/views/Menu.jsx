@@ -282,14 +282,14 @@ function ShopModal({ week, meals, nowN, onSave, onClose }) {
   const [flip, setFlip] = useState(() => new Set()) // ingredientes cambiados a mano (los de despensa empiezan desmarcados)
   const [listId, setListId] = useState(shopping[0]?.id || '')
   const [done, setDone] = useState(null)
-  const ings = useMemo(() => menuIngredients(meals, recipes, ids), [meals, recipes, ids])
+  const ings = useMemo(() => menuIngredients(meals, recipes, ids, week), [meals, recipes, ids, week])
   const on = (g) => g.pantry === flip.has(g.key)
   const chosen = ings.filter(on)
   const tog = (set, k) => set((s) => { const x = new Set(s); x.has(k) ? x.delete(k) : x.add(k); return x })
   const add = () => {
     const list = shopping.find((l) => l.id === listId)
     const base = list || { name: 'Compra', items: [] }
-    const res = addIngredients(base, chosen.map((g) => ({ name: g.name, qty: g.qty, unit: g.unit, from: g.from })))
+    const res = addIngredients(base, chosen.map((g) => ({ name: g.name, qty: g.qty, unit: g.unit, from: g.from, by: g.by })))
     const row = saveList({ id: list?.id, name: base.name, items: res.list.items })
     onSave(meals.map((m) => (ids.has(m.id) ? { ...m, listed: true } : m)))
     setDone({ id: row.id, name: row.name, count: res.added })
