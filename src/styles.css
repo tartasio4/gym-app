@@ -1262,3 +1262,54 @@ p.ok.shop-empty { font-weight: 700; font-size: 1.15rem; }
 .shop-recipes span.shop-name { display: block; align-content: center; }
 .shop-also { display: block; font-size: .85rem; color: var(--mut); text-decoration: none; }
 .shop-only { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; margin-bottom: .6rem; border-radius: 12px; background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); font-weight: 600; }
+
+/* Sesión en tarjetas (SessionDeck) */
+.anim.fill { width: 100%; height: 100%; border-radius: 18px; }
+.deck { position: fixed; inset: 0; z-index: 20; background: var(--bg); }
+.deck-in { height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 1rem calc(.5rem + env(safe-area-inset-bottom)); overflow: hidden; }
+.deck-top { display: flex; align-items: center; gap: .6rem; padding: .5rem 0 .4rem; }
+.deck-title { text-align: center; }
+.deck-clock { font-size: 1.5rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.deck-count { flex: none; min-width: 2.6rem; text-align: center; padding: .3rem .55rem; border-radius: 10px; background: var(--bg3); font-weight: 700; font-variant-numeric: tabular-nums; }
+.deck-bar { height: 4px; border-radius: 4px; background: var(--bg3); overflow: hidden; }
+.deck-bar i { display: block; height: 100%; background: var(--acc); transition: width .4s; }
+.deck-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .2s, opacity .2s; }
+.deck-slide { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .6rem; padding: .7rem 0 .4rem; animation: deckIn .28s ease; }
+@keyframes deckIn { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: none; } }
+.deck-head { text-align: center; }
+.deck-name { margin: .1rem 0; font-size: 1.6rem; line-height: 1.15; }
+.deck-media { flex: 1; min-height: 120px; padding: 0; border: 0; background: none; cursor: pointer; display: block; }
+.deck-dots-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.deck-since { display: inline-flex; align-items: center; gap: .3rem; color: var(--mut); font-variant-numeric: tabular-nums; font-weight: 700; }
+.deck-panel { display: flex; align-items: stretch; gap: .8rem; padding: .7rem 0 .3rem; border-top: 1px solid var(--line); }
+.deck-now { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.deck-set-t { font-size: .95rem; font-weight: 700; color: var(--acc); }
+.deck-vals { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.deck-val { display: inline-flex; align-items: baseline; gap: .3rem; padding: .25rem .8rem; border-radius: 14px; background: var(--bg3); border: 1px solid var(--line); color: var(--fg); font: inherit; cursor: pointer; }
+.deck-val b { font-size: 2.3rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.deck-val span { color: var(--mut); font-size: 1rem; }
+.deck-val.static { cursor: default; }
+.deck-plates { font-size: 1.5rem; }
+.deck-next { font-size: .85rem; color: var(--mut); opacity: .8; }
+.deck-last { font-size: .78rem; opacity: .8; }
+.deck-hint { align-self: flex-start; text-align: left; background: none; border: 0; color: var(--acc2); font: inherit; font-size: .8rem; padding: 0; cursor: pointer; }
+.deck-go { flex: 0 0 5.2rem; align-self: center; width: 5.2rem; height: 5.2rem; border-radius: 50%; border: 0; background: var(--acc); color: #1a0d00; font-size: 2.2rem; display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 22px #ff7a1a55; }
+.deck-go:active { transform: scale(.94); }
+.deck-panel.rest .deck-go { background: var(--bg3); color: var(--fg); box-shadow: none; border: 1px solid var(--line); }
+.deck-tools { display: flex; align-items: center; gap: .3rem; padding-top: .3rem; }
+.deck-tool { display: inline-flex; flex-direction: column; align-items: center; gap: .1rem; background: none; border: 0; color: var(--mut); font: inherit; font-size: .7rem; padding: .3rem .5rem; cursor: pointer; }
+.deck-tool .ico, .deck-tool svg { font-size: 1.4rem; }
+.deck-rest { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 1rem; }
+.deck-ring { position: relative; width: min(72vw, 300px); aspect-ratio: 1; }
+.deck-ring svg { width: 100%; height: 100%; }
+.deck-ring .cd-fg { stroke: var(--acc); }
+.deck-rest.over .cd-fg { stroke: var(--ok); }
+.deck-ring-n { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; }
+.deck-ring-n b { font-size: clamp(3rem, 16vw, 4.6rem); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.deck-upnext { width: 100%; display: flex; align-items: center; gap: .7rem; padding: .7rem; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); min-width: 0; }
+.deck-stepper { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 1rem; }
+.deck-stepper input { flex: 1; min-width: 0; text-align: center; font-size: 2.4rem; font-weight: 800; padding: .5rem; }
+.deck-stepper .btn { flex: none; width: 4.2rem; font-size: 1.6rem; }
+.deck-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
+.deck-actions .btn { flex: 1 1 40%; white-space: normal; }
+@media (min-width: 700px) { .deck-media { min-height: 260px; } }

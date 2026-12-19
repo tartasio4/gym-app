@@ -3,6 +3,7 @@ import Icon from '../components/Icon'
 import { go } from '../nav'
 import Reminders from './Reminders'
 import { AlertToggles } from '../components/timer'
+import { deckPrefs, saveDeckPrefs } from '../deckprefs'
 import { useEffect, useState } from 'react'
 import { cachedCount, canCache, prefetch, routineImages } from '../offline'
 import { SHOW_WEEK, showWeekOn } from './Home'
@@ -28,6 +29,9 @@ export default function Settings() {
 
       <h2>Inicio</h2>
       <HomeOptions />
+
+      <h2>Sesión</h2>
+      <DeckOptions />
 
       <h2>Avisos</h2>
       <Reminders open />
@@ -125,6 +129,17 @@ function HomeOptions() {
       )}
       <label className="check"><input type="checkbox" checked={week} onChange={(e) => toggle(e.target.checked)} /> Mostrar «Tu semana» en Inicio (planificar por días)</label>
       {open && <ActiveModal onClose={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+function DeckOptions() {
+  const [p, setP] = useState(deckPrefs)
+  const set = (k, v) => { const n = { ...p, [k]: v }; setP(n); saveDeckPrefs(n) }
+  return (
+    <div className="card col gap">
+      <label className="check"><input type="checkbox" checked={p.on} onChange={(e) => set('on', e.target.checked)} /> Sesión en tarjetas (una serie o un descanso por pantalla, se avanza deslizando)</label>
+      <label className="check"><input type="checkbox" checked={p.auto} onChange={(e) => set('auto', e.target.checked)} /> Series de tiempo: empezar la cuenta atrás solas</label>
     </div>
   )
 }

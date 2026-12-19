@@ -15,6 +15,8 @@ import { byZone } from '../plan'
 import { PlateButton } from '../components/PlateCalc'
 import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
+import SessionDeck from './SessionDeck'
+import { deckPrefs, saveDeckPrefs } from '../deckprefs'
 import LoadsModal from '../components/LoadsModal'
 import { remainingMinutes } from '../pace'
 import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
@@ -53,7 +55,7 @@ export default function Session() {
     if (rest && now >= rest.end && beeped.current !== rest.end) {
       beeped.current = rest.end
       beep(); vibrate([200, 100, 200])
-      setTimeout(() => setRest((r) => (r && r.end === beeped.current ? null : r)), 3000)
+      setTimeout(() => setRest((r) => (r && r.end === beeped.current ? null : r)), deckPrefs().on ? 1500 : 3000)
     }
   }, [now, rest])
 
@@ -162,8 +164,28 @@ export default function Session() {
 
   const modalItem = modal && items.find((i) => i.uid === modal.uid)
   const left = Math.round(remainingMinutes(items, exMap, pace))
+  const dp = deckPrefs()
+  const showDeck = dp.on && !!current && !group
+  const refreshPrefs = () => setNow(Date.now())
+  const nextPending = upcoming[0]
   return (
-    <div className={'session' + (rest ? ' resting' + (nextUp && !typing ? ' with-next' : '') : '')}>
+    <div className={'session' + (showDeck ? ' deck-on' : rest ? ' resting' + (nextUp && !typing ? ' with-next' : '') : '')}>
+      {showDeck ? (
+        <SessionDeck item={current} ex={exMap[current.exercise_id]} loc={loc} items={items} warmAuto={warmOn.has(items.indexOf(current))}
+          rest={rest} now={now} next={nextUp} after={nextPending ? exMap[nextPending.exercise_id]?.name : ''}
+          pos={doneN + 1} total={totalN} clock={fmtTime((now - new Date(active.started_at)) / 1000)}
+          endAt={left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : ''} name={active.name}
+          setsDone={setsDone} setsTotal={items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0)} prefs={dp}
+          patch={(fn) => patchItem(current.uid, fn)}
+          onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} setRest={setRest}
+          onDone={() => patchItem(current.uid, { status: 'done' })}
+          onLater={() => later(current.uid)} onSkip={() => patchItem(current.uid, { status: 'skipped' })}
+          onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })}
+          onAdjust={() => setModal({ type: 'adjust' })} onList={() => setModal({ type: 'list' })}
+          onExit={() => go('inicio')} onPrefs={refreshPrefs}
+          onClassic={() => { saveDeckPrefs({ ...dp, on: false }); refreshPrefs() }}
+          onDiscard={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }} />
+      ) : (<>
       <header className="sbar">
         <button className="icon" onClick={() => go('inicio')} aria-label="Salir"><Icon n="back" /></button>
         <MiniRing done={doneN} total={totalN} />
@@ -246,12 +268,41 @@ export default function Session() {
         <button className="btn block" onClick={() => setModal({ type: 'add' })}><Icon n="plus" /> Añadir ejercicio</button>
         <button className="btn block" onClick={() => setModal({ type: 'extend' })}><Icon n="sparkles" /> Ampliar sesión con IA</button>
         <button className="btn block" onClick={() => setModal({ type: 'adjust' })}><Icon n="alarm" /> Ajustar la sesión</button>
+        <button className="btn block" onClick={() => { saveDeckPrefs({ ...dp, on: true }); refreshPrefs() }}><Icon n="layers" /> Ver la sesión en tarjetas</button>
         <button className="link danger center" onClick={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
       </div>
       </details>
 
       {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} />}
+      </>)}
 
+      {modal?.type === 'list' && (
+        <Modal title={`Sesión · ${setsDone} series · ${Math.round(vol)} kg`} onClose={() => setModal(null)}>
+          <div className="list">
+            {items.map((i, n) => {
+              const ex = exMap[i.exercise_id]
+              return (
+                <button key={i.uid} className={'item q ' + i.status + (i === current ? ' cur' : '')}
+                  onClick={() => (i.status === 'pending' && i !== current ? (doNow(i.uid), setModal(null)) : i === current ? setModal(null) : setModal({ type: 'item', uid: i.uid }))}>
+                  <span className="qn">{i.status === 'done' ? <Icon n="check" /> : i.status === 'skipped' ? <Icon n="minus" /> : n + 1}</span>
+                  <Thumb ex={ex} />
+                  <div className="grow">
+                    <b>{ex?.name}</b>
+                    <div className="muted small">
+                      {i.sets.filter((s) => s.done).length}/{i.sets.length} series{i.postponed ? ' · aplazado' : ''}{i.status === 'skipped' ? ' · omitido' : ''}{i === current ? ' · ahora' : ''}
+                      {loc && ex && !isAvailable(ex, loc) && i.status === 'pending' ? <span className="warn"> · sin material</span> : ''}
+                      {i.status === 'pending' && <ZoneTag ex={ex} loc={loc} />}
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+          <button className="btn block" onClick={() => setModal({ type: 'add' })}><Icon n="plus" /> Añadir ejercicio</button>
+          <button className="btn block" onClick={() => setModal({ type: 'extend' })}><Icon n="sparkles" /> Ampliar sesión con IA</button>
+          <button className="btn primary block" onClick={() => { setModal(null); finish() }}><Icon n="flag" /> Terminar la sesión</button>
+        </Modal>
+      )}
       {modal?.type === 'info' && modalItem && (
         <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}><ExerciseInfo ex={exMap[modalItem.exercise_id]} /></Modal>
       )}
