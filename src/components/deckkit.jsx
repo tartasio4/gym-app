@@ -55,7 +55,7 @@ export function DeckFrame({ f, slideKey, onNext, swipe = true, panel, tools, aft
   const { bind, dx } = useSwipe(() => { unlockAudio(); adv.current?.() }, swipe && !!onNext)
   useEffect(() => {
     const k = (e) => {
-      if (e.key !== 'ArrowRight' || !adv.current || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown')) return
+      if (e.key !== 'ArrowRight' || !adv.current || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown, .pause-ov')) return
       adv.current()
     }
     window.addEventListener('keydown', k)
@@ -70,6 +70,7 @@ export function DeckFrame({ f, slideKey, onNext, swipe = true, panel, tools, aft
             <div className="deck-clock">{f.clock}</div>
             <div className="muted small ellip">{f.endAt}{f.name}</div>
           </div>
+          {f.onPause && <button className="icon" onClick={f.onPause} aria-label="Pausa"><Icon n="pause" /></button>}
           <span className={'deck-count' + (f.badgeOver ? ' over' : '')}>{f.badge ?? f.count}</span>
         </header>
         <div className="deck-bar" aria-hidden="true"><i style={{ width: f.pct + '%' }} /></div>

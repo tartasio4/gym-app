@@ -21,7 +21,7 @@ const round2 = (x) => Math.round(x * 100) / 100
 
 export default function SessionDeck({
   item, ex, loc, items, warmAuto, rest, now, next, after, pos, total, clock, endAt, name, setsDone, setsTotal, prefs,
-  patch, onRest, onDone, setRest, onInfo, onSub, onLater, onSkip, onAdjust, onList, onExit, onClassic, onDiscard, onPrefs,
+  paused, onPause, patch, onRest, onDone, setRest, onInfo, onSub, onLater, onSkip, onAdjust, onList, onExit, onClassic, onDiscard, onPrefs,
 }) {
   const { lastPerf, loadsOf } = useStore()
   const metric = METRICS[ex?.metric] || METRICS.peso_reps
@@ -46,6 +46,12 @@ export default function SessionDeck({
   const dismissed = useRef(null)
   const [since, setSince] = useState(Date.now())
   useEffect(() => { setSince(Date.now()) }, [slide])
+  // el cronómetro de la serie no cuenta el rato en pausa
+  const pausedAt = useRef(null)
+  useEffect(() => {
+    if (paused) pausedAt.current = Date.now()
+    else if (pausedAt.current) { const d = Date.now() - pausedAt.current; pausedAt.current = null; setSince((s) => s + d) }
+  }, [paused])
 
   // Series de tiempo: la cuenta atrás (con su 3-2-1) arranca sola al llegar a la ficha
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function SessionDeck({
   const { bind, dx } = useSwipe(() => adv.current(), !timer && !edit && !sheet)
   useEffect(() => {
     const k = (e) => {
-      if (e.key !== 'ArrowRight' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown')) return
+      if (e.key !== 'ArrowRight' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown, .pause-ov')) return
       adv.current()
     }
     window.addEventListener('keydown', k)
@@ -143,6 +149,7 @@ export default function SessionDeck({
             <div className="deck-clock">{clock}</div>
             <div className="muted small ellip">{endAt}{name}</div>
           </div>
+          <button className="icon" onClick={onPause} aria-label="Pausa"><Icon n="pause" /></button>
           <span className="deck-count" title="Ejercicios hechos">{pos - 1}/{total}</span>
         </header>
         <div className="deck-bar" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>
@@ -245,7 +252,7 @@ export default function SessionDeck({
           <button className="btn primary block big" onClick={() => setEdit(null)}><Icon n="check" /> Listo</button>
         </Modal>
       )}
-      {timer && (
+      {timer && !paused && (
         <Countdown key={timer.i} secs={timer.secs} title={ex.name} sub={`${label} ${timer.i + 1} de ${item.sets.length}`}
           onCancel={() => { dismissed.current = slide; setTimer(null) }}
           onFinish={(done) => { const i = timer.i; setTimer(null); if (!item.sets[i]?.done && i === nowI) complete({ t: done }) }} />

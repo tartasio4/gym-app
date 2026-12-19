@@ -17,6 +17,7 @@ import { usesPlates } from '../plates'
 import BlockRunner from './BlockRunner'
 import SessionDeck from './SessionDeck'
 import { deckPrefs, saveDeckPrefs } from '../deckprefs'
+import { readPause, shiftSession, writePause } from '../pause'
 import LoadsModal from '../components/LoadsModal'
 import { remainingMinutes } from '../pace'
 import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
@@ -35,7 +36,9 @@ export default function Session() {
   const st = useStore()
   const { active, exMap, pace, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
   const chainable = st.programs.some((p) => p.active) || st.templates.some((t) => t.active && t.id !== active?.template_id)
-  const [now, setNow] = useState(Date.now())
+  const [nowRaw, setNow] = useState(Date.now())
+  const [pause, setPause] = useState(readPause) // { id, at } si la sesión está en pausa
+  const now = pause && pause.id === active?.id ? pause.at : nowRaw // con pausa, el reloj de todo se queda quieto
   const [rest, setRest] = useState(null) // { end, total }
   const [modal, setModal] = useState(null) // {type, uid}
   const [summary, setSummary] = useState(null)
@@ -167,18 +170,25 @@ export default function Session() {
   const dp = deckPrefs()
   const showDeck = dp.on && !!current
   const refreshPrefs = () => setNow(Date.now())
+  const paused = pause && pause.id === active.id ? pause : null
+  const pauseNow = () => { const p = { id: active.id, at: Date.now() }; writePause(p); setPause(p) }
+  const resume = () => {
+    const d = Date.now() - paused.at
+    writePause(null); setPause(null)
+    if (d > 0) { updateActive((s) => shiftSession(s, d)); setRest((r) => (r ? { ...r, end: r.end + d } : r)) }
+  }
   const nextPending = upcoming[0]
   return (
     <div className={'session' + (showDeck ? ' deck-on' : rest ? ' resting' + (nextUp && !typing ? ' with-next' : '') : '')}>
       {showDeck && group ? (
         <BlockRunner key={current.circuit} deck blk={blk} group={group} all={items.filter((i) => i.circuit === current.circuit)} exMap={exMap} now={now}
           update={updateActive} onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} clearRest={() => setRest(null)}
-          rest={rest} next={nextUp} setRest={setRest} loc={loc}
+          rest={rest} next={nextUp} setRest={setRest} loc={loc} paused={!!paused}
           onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
           onInfo={(uid) => setModal({ type: 'info', uid })}
           f={{ clock: fmtTime((now - new Date(active.started_at)) / 1000), endAt: left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : '', name: active.name,
             pct: items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0) ? Math.round((100 * setsDone) / items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0)) : 0,
-            count: `${doneN}/${totalN}`, onExit: () => go('inicio'), onList: () => setModal({ type: 'list' }), onSettings: () => setModal({ type: 'bset' }) }} />
+            count: `${doneN}/${totalN}`, onPause: pauseNow, onExit: () => go('inicio'), onList: () => setModal({ type: 'list' }), onSettings: () => setModal({ type: 'bset' }) }} />
       ) : showDeck ? (
         <SessionDeck item={current} ex={exMap[current.exercise_id]} loc={loc} items={items} warmAuto={warmOn.has(items.indexOf(current))}
           rest={rest} now={now} next={nextUp} after={nextPending ? exMap[nextPending.exercise_id]?.name : ''}
@@ -191,7 +201,7 @@ export default function Session() {
           onLater={() => later(current.uid)} onSkip={() => patchItem(current.uid, { status: 'skipped' })}
           onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })}
           onAdjust={() => setModal({ type: 'adjust' })} onList={() => setModal({ type: 'list' })}
-          onExit={() => go('inicio')} onPrefs={refreshPrefs}
+          onExit={() => go('inicio')} onPrefs={refreshPrefs} paused={!!paused} onPause={pauseNow}
           onClassic={() => { saveDeckPrefs({ ...dp, on: false }); refreshPrefs() }}
           onDiscard={() => { if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }} />
       ) : (<>
@@ -285,6 +295,7 @@ export default function Session() {
       {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} />}
       </>)}
 
+      {paused && <PauseOverlay since={paused.at} name={active.name} onResume={resume} />}
       {modal?.type === 'bset' && (
         <Modal title="Ajustes" onClose={() => setModal(null)}>
           <div className="deck-actions">
@@ -733,6 +744,24 @@ function Summary({ s }) {
         </div>
       )}
       <button className="btn primary block" onClick={() => go('inicio')}>Volver al inicio</button>
+    </div>
+  )
+}
+
+// Pantalla de pausa: todo queda quieto hasta que pulses «Seguir»
+function PauseOverlay({ since, name, onResume }) {
+  const [t, setT] = useState(Date.now())
+  useEffect(() => { const i = setInterval(() => setT(Date.now()), 500); return () => clearInterval(i) }, [])
+  return (
+    <div className="pause-ov" role="dialog" aria-label="Sesión en pausa">
+      <div className="pause-in">
+        <span className="pause-ico"><Icon n="pause" /></span>
+        <h2>En pausa</h2>
+        <p className="muted small ellip">{name}</p>
+        <div className="pause-t">{fmtTime((t - since) / 1000)}</div>
+        <p className="muted small">El tiempo parado no cuenta en la sesión.</p>
+        <button className="btn primary huge block" onClick={() => { unlockAudio(); onResume() }}><Icon n="play" /> Seguir</button>
+      </div>
     </div>
   )
 }

@@ -1336,3 +1336,11 @@ body.deck-lock .modal-bg { z-index: 80; padding-top: env(safe-area-inset-top); }
 .modal-bg { max-height: 100dvh; }
 .modal header { position: sticky; top: 0; background: var(--bg); border-radius: 18px 18px 0 0; }
 .info-back { margin-top: .2rem; margin-bottom: .8rem; }
+
+/* Pausa */
+.pause-ov { position: fixed; inset: 0; z-index: 90; background: rgba(15,17,21,.97); display: grid; place-items: center; padding: 1.5rem; padding-top: calc(1.5rem + env(safe-area-inset-top)); padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+.pause-in { width: 100%; max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.pause-ico { font-size: 3rem; color: var(--acc); }
+.pause-in h2 { margin: 0; font-size: 2rem; }
+.pause-t { font-size: 3.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: .6rem 0 .2rem; }
+.pause-in .btn { margin-top: 1.2rem; }

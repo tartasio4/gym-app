@@ -34,7 +34,7 @@ function BlockHead({ blk, children }) {
 }
 
 // ---------- Calentamiento / estiramiento: lista guía, no se guarda
-function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f }) {
+function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f, paused }) {
   const [timer, setTimer] = useState(null) // uid
   const dismissed = useRef(null)
   const setStatus = (uid, status) => update((st) => ({ ...st, items: st.items.map((i) => (i.uid === uid ? { ...i, status, sets: i.sets.map((x) => ({ ...x, done: status === 'done' })) } : i)) }))
@@ -45,7 +45,7 @@ function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f }) {
   const auto = !!cur && isTimed(exMap[cur.exercise_id]) && deckPrefs().auto
   useEffect(() => { if (auto && dismissed.current !== cur.uid && !timer) { keepAwake(); setTimer(cur.uid) } }, [cur?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
   const count = (
-    tItem && (
+    tItem && !paused && (
       <Countdown secs={+tItem.target.reps || 30} title={exMap[tItem.exercise_id]?.name} sub={blockLabel(blk)}
         onCancel={() => { dismissed.current = timer; setTimer(null) }} onFinish={() => { setTimer(null); setStatus(tItem.uid, 'done') }} />
     )
@@ -108,7 +108,7 @@ function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f }) {
 }
 
 // ---------- Circuito, AMRAP y For time: un ejercicio en grande; se pasa al siguiente con un toque
-function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo, deck, f, rest, next, setRest, loc }) {
+function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo, deck, f, rest, next, setRest, loc, paused }) {
   const { loadsOf } = useStore()
   const dismissed = useRef(null)
   const [edit, setEdit] = useState(null)
@@ -186,7 +186,7 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
     const valOf = (fld) => (it.sets[r]?.[fld] !== '' && it.sets[r]?.[fld] != null ? it.sets[r][fld] : fld === 'r' || fld === 't' ? it.target.reps : '')
     const after = (
       <>
-        {timer && (
+        {timer && !paused && (
           <Countdown secs={+(it.sets[r]?.t || it.target.reps) || 30} title={ex?.name} sub={roundLbl}
             onCancel={() => { dismissed.current = dkey; setTimer(false) }} onFinish={(t) => { setTimer(false); done({ t }) }} />
         )}
