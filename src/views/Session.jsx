@@ -165,12 +165,21 @@ export default function Session() {
   const modalItem = modal && items.find((i) => i.uid === modal.uid)
   const left = Math.round(remainingMinutes(items, exMap, pace))
   const dp = deckPrefs()
-  const showDeck = dp.on && !!current && !group
+  const showDeck = dp.on && !!current
   const refreshPrefs = () => setNow(Date.now())
   const nextPending = upcoming[0]
   return (
     <div className={'session' + (showDeck ? ' deck-on' : rest ? ' resting' + (nextUp && !typing ? ' with-next' : '') : '')}>
-      {showDeck ? (
+      {showDeck && group ? (
+        <BlockRunner key={current.circuit} deck blk={blk} group={group} all={items.filter((i) => i.circuit === current.circuit)} exMap={exMap} now={now}
+          update={updateActive} onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} clearRest={() => setRest(null)}
+          rest={rest} next={nextUp} setRest={setRest} loc={loc}
+          onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
+          onInfo={(uid) => setModal({ type: 'info', uid })}
+          f={{ clock: fmtTime((now - new Date(active.started_at)) / 1000), endAt: left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : '', name: active.name,
+            pct: items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0) ? Math.round((100 * setsDone) / items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0)) : 0,
+            count: `${doneN}/${totalN}`, onExit: () => go('inicio'), onList: () => setModal({ type: 'list' }), onSettings: () => setModal({ type: 'bset' }) }} />
+      ) : showDeck ? (
         <SessionDeck item={current} ex={exMap[current.exercise_id]} loc={loc} items={items} warmAuto={warmOn.has(items.indexOf(current))}
           rest={rest} now={now} next={nextUp} after={nextPending ? exMap[nextPending.exercise_id]?.name : ''}
           pos={doneN + 1} total={totalN} clock={fmtTime((now - new Date(active.started_at)) / 1000)}
@@ -276,6 +285,17 @@ export default function Session() {
       {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} />}
       </>)}
 
+      {modal?.type === 'bset' && (
+        <Modal title="Ajustes" onClose={() => setModal(null)}>
+          <div className="deck-actions">
+            <button className="btn" onClick={() => setModal({ type: 'adjust' })}><Icon n="alarm" /> Ajustar la sesión</button>
+            <button className="btn" onClick={() => { setModal(null); saveDeckPrefs({ ...dp, on: false }); refreshPrefs() }}><Icon n="rect" /> Pantalla clásica</button>
+          </div>
+          <label className="check"><input type="checkbox" checked={dp.auto} onChange={(e) => { saveDeckPrefs({ ...dp, auto: e.target.checked }); refreshPrefs() }} /> Ejercicios de tiempo: empezar la cuenta atrás solos</label>
+          <AlertToggles />
+          <button className="link danger center" onClick={() => { setModal(null); if (confirm('¿Descartar esta sesión? No se guardará nada.')) { discardSession(); go('inicio') } }}>Descartar sesión</button>
+        </Modal>
+      )}
       {modal?.type === 'list' && (
         <Modal title={`Sesión · ${setsDone} series · ${Math.round(vol)} kg`} onClose={() => setModal(null)}>
           <div className="list">

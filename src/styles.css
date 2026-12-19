@@ -1317,3 +1317,15 @@ html.deck-lock, body.deck-lock { overflow: hidden; height: 100%; overscroll-beha
 .deck { overscroll-behavior: none; overflow: hidden; }
 .deck-stage { overflow: hidden; }
 .deck-ring { width: min(72vw, 300px, 36svh); }
+.deck-count.over { background: #ff5d5d33; color: var(--bad); }
+.deck-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; overflow: hidden; justify-content: center; }
+.deck-li { display: flex; align-items: center; gap: .6rem; padding: .6rem .7rem; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); min-width: 0; }
+.deck-li .deck-val b { font-size: 1.3rem; }
+.deck-iv { display: flex; justify-content: center; }
+.deck-iv .deck-ring { width: min(72vw, 300px, 34svh); }
+.deck-iv.work .cd-fg { stroke: var(--acc); }
+.deck-iv.rest .cd-fg { stroke: var(--ok); }
+.deck-iv.prep .cd-fg { stroke: var(--warn); }
+.iv-phase.sm { font-size: 1rem; margin: 0; }
+.deck-iv.work .iv-phase { color: var(--acc); } .deck-iv.rest .iv-phase { color: var(--ok); } .deck-iv.prep .iv-phase { color: var(--warn); }
+.deck-media { min-height: 90px; }

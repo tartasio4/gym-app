@@ -5,7 +5,10 @@ import ZoneTag from '../components/ZoneTag'
 import { FIELD_LABEL, METRICS, fmtTime } from '../data'
 import { BLOCK_TYPES, blockLabel, blockSummary } from '../blocks'
 import { Countdown, beep, keepAwake, tick, unlockAudio, vibrate } from '../components/timer'
-import { Thumb } from '../components/ui'
+import { ExerciseAnim, Thumb, muscles } from '../components/ui'
+import { DeckFrame, DeckPanel, RestSlide, ValueChip, ValueSheet } from '../components/deckkit'
+import { deckPrefs } from '../deckprefs'
+import { useStore } from '../store'
 
 const isTimed = (ex) => ex?.metric === 'tiempo' || ex?.metric === 'cardio'
 const amount = (it, ex) => (isTimed(ex) ? `${it.target.reps} s` : `${it.target.reps} reps`) + (it.sets[0]?.w ? ` · ${it.sets[0].w} kg` : '')
@@ -31,11 +34,50 @@ function BlockHead({ blk, children }) {
 }
 
 // ---------- Calentamiento / estiramiento: lista guía, no se guarda
-function GuideBlock({ blk, all, exMap, update, onSkip, onInfo }) {
+function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f }) {
   const [timer, setTimer] = useState(null) // uid
+  const dismissed = useRef(null)
   const setStatus = (uid, status) => update((st) => ({ ...st, items: st.items.map((i) => (i.uid === uid ? { ...i, status, sets: i.sets.map((x) => ({ ...x, done: status === 'done' })) } : i)) }))
   const finishAll = () => update((st) => ({ ...st, items: st.items.map((i) => (i.circuit === all[0].circuit && i.status === 'pending' ? { ...i, status: 'done' } : i)) }))
   const tItem = timer && all.find((i) => i.uid === timer)
+  // Tarjetas: un ejercicio por ficha; las de tiempo arrancan solas su cuenta atrás
+  const cur = deck ? all.find((i) => i.status === 'pending') : null
+  const auto = !!cur && isTimed(exMap[cur.exercise_id]) && deckPrefs().auto
+  useEffect(() => { if (auto && dismissed.current !== cur.uid && !timer) { keepAwake(); setTimer(cur.uid) } }, [cur?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
+  const count = (
+    tItem && (
+      <Countdown secs={+tItem.target.reps || 30} title={exMap[tItem.exercise_id]?.name} sub={blockLabel(blk)}
+        onCancel={() => { dismissed.current = timer; setTimer(null) }} onFinish={() => { setTimer(null); setStatus(tItem.uid, 'done') }} />
+    )
+  )
+  if (deck && cur) {
+    const ex = exMap[cur.exercise_id]
+    const idx = all.indexOf(cur)
+    const nx = all.slice(idx + 1).find((i) => i.status === 'pending')
+    const hecho = () => setStatus(cur.uid, 'done')
+    return (
+      <DeckFrame f={f} slideKey={cur.uid} onNext={hecho} after={count}
+        panel={(
+          <DeckPanel title={`${blockLabel(blk)} · ${idx + 1} de ${all.length}`} sub={nx ? `Siguiente: ${exMap[nx.exercise_id]?.name}` : 'Último del bloque'} onGo={hecho} label="Hecho, siguiente">
+            <div className="deck-vals"><span className="deck-val static"><b>{cur.target.sets > 1 ? `${cur.target.sets} × ` : ''}{cur.target.reps}</b><span>{isTimed(ex) ? 's' : 'reps'}</span></span>{cur.sets[0]?.w ? <span className="deck-val static"><b>{String(cur.sets[0].w).replace('.', ',')}</b><span>kg</span></span> : null}</div>
+          </DeckPanel>
+        )}
+        tools={(
+          <>
+            {isTimed(ex) && !timer && <button className="deck-tool" onClick={() => { dismissed.current = null; keepAwake(); unlockAudio(); setTimer(cur.uid) }}><Icon n="play" /><span>Cuenta atrás</span></button>}
+            <button className="deck-tool" onClick={onSkip}><Icon n="close" /><span>Saltar bloque</span></button>
+          </>
+        )}>
+        <div className="deck-head">
+          <span className="muted small">{BLOCK_TYPES[blk.type]?.label.toUpperCase()}{blk.name ? ` · ${blk.name}` : ''} · SIN GUARDAR EN EL HISTORIAL</span>
+          <h2 className="deck-name">{ex?.name || cur.exercise_id}</h2>
+          <div className="muted small">{muscles(ex?.primary_muscles || [])}<ZoneTag ex={ex} /></div>
+        </div>
+        <button className="deck-media" onClick={() => onInfo(cur.uid)} aria-label="Ver técnica"><ExerciseAnim ex={ex} size="fill" /></button>
+        <div className="deck-dots-row"><span className="set-dots">{all.map((g) => <span key={g.uid} className={g.status === 'done' ? 'd' : g.uid === cur.uid ? 'n' : ''} />)}</span></div>
+      </DeckFrame>
+    )
+  }
   return (
     <div className="card current runner">
       <BlockHead blk={blk} />
@@ -60,16 +102,16 @@ function GuideBlock({ blk, all, exMap, update, onSkip, onInfo }) {
       </div>
       <button className="btn primary huge block" onClick={finishAll}><Icon n="check" /> {blockLabel(blk)} hecho</button>
       <button className="btn block" onClick={onSkip}><Icon n="close" /> Saltar bloque</button>
-      {tItem && (
-        <Countdown secs={+tItem.target.reps || 30} title={exMap[tItem.exercise_id]?.name} sub={blockLabel(blk)}
-          onCancel={() => setTimer(null)} onFinish={() => { setTimer(null); setStatus(tItem.uid, 'done') }} />
-      )}
+      {count}
     </div>
   )
 }
 
 // ---------- Circuito, AMRAP y For time: un ejercicio en grande; se pasa al siguiente con un toque
-function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo }) {
+function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo, deck, f, rest, next, setRest, loc }) {
+  const { loadsOf } = useStore()
+  const dismissed = useRef(null)
+  const [edit, setEdit] = useState(null)
   const amrap = blk.type === 'amrap', ft = blk.type === 'fortime'
   const [timer, setTimer] = useState(false)
   const head = group[0]
@@ -96,6 +138,11 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
   const setsOf = (fn) => update((st) => ({ ...st, items: st.items.map((x) => (ids.has(x.uid) ? fn(x) : x)) }))
   const setField = (patch) => update((st) => ({ ...st, items: st.items.map((x) => (x.uid === it.uid ? { ...x, sets: x.sets.map((s, j) => (j === r ? { ...s, ...patch } : s)) } : x)) }))
   const startClock = () => { keepAwake(); unlockAudio(); update((st) => ({ ...st, items: st.items.map((x) => (x.uid === head.uid ? { ...x, [clockKey]: Date.now() } : x)) })) }
+  // Tarjetas: los ejercicios de tiempo arrancan solos su cuenta atrás al llegar a su ficha
+  const dkey = `${it.uid}:${r}`
+  useEffect(() => {
+    if (deck && !rest && !timeUp && !timer && (start || (!amrap && !ft)) && isTimed(ex) && deckPrefs().auto && dismissed.current !== dkey) { keepAwake(); setTimer(true) }
+  }, [dkey, !!rest]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cierra el bloque: guarda lo hecho (y el tiempo en For time)
   const finishBlock = (time) => setsOf((x) => {
@@ -124,6 +171,76 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
     })
     const rest = lastInRound ? (blk.legacy ? +group[n - 1].target.rest || 0 : +blk.restRound || 0) : +it.target.rest || 0
     onRest(rest)
+  }
+
+  if (deck) {
+    const restLeft = rest ? Math.max(0, (rest.end - now) / 1000) : 0
+    const ff = { ...f, badge: start ? (left !== null ? (timeUp ? '¡Tiempo!' : fmtTime(left)) : fmtTime(elapsed)) : f.count, badgeOver: timeUp }
+    const tools = (
+      <>
+        {(amrap || ft) && start && !timeUp && <button className="deck-tool" onClick={() => finishBlock()}><Icon n="flag" /><span>Terminar bloque</span></button>}
+        <button className="deck-tool" onClick={onSkip}><Icon n="close" /><span>Saltar bloque</span></button>
+      </>
+    )
+    const roundLbl = amrap ? `Ronda ${r + 1}` : `Ronda ${r + 1} de ${rounds}`
+    const valOf = (fld) => (it.sets[r]?.[fld] !== '' && it.sets[r]?.[fld] != null ? it.sets[r][fld] : fld === 'r' || fld === 't' ? it.target.reps : '')
+    const after = (
+      <>
+        {timer && (
+          <Countdown secs={+(it.sets[r]?.t || it.target.reps) || 30} title={ex?.name} sub={roundLbl}
+            onCancel={() => { dismissed.current = dkey; setTimer(false) }} onFinish={(t) => { setTimer(false); done({ t }) }} />
+        )}
+        {edit && <ValueSheet f={edit} title={`${ex?.name} · ${FIELD_LABEL[edit]}`} value={it.sets[r]?.[edit] ?? ''} loads={edit === 'w' ? loadsOf(ex, loc) : null} loc={loc} onChange={(v) => setField({ [edit]: v })} onClose={() => setEdit(null)} />}
+      </>
+    )
+    if ((amrap || ft) && !start) {
+      return (
+        <DeckFrame f={ff} slideKey={'pre' + head.uid} onNext={startClock} tools={tools}
+          panel={<DeckPanel title="Listo para empezar" sub={amrap ? `Tantas rondas como puedas en ${blk.minutes} min` : `${rounds} rondas lo antes posible${blk.cap ? ` (límite ${blk.cap} min)` : ''}`} icon="play" onGo={startClock} label={amrap ? 'Empezar' : 'Empezar cronómetro'} />}>
+          <div className="deck-head">
+            <span className="muted small">{BLOCK_TYPES[blk.type]?.label.toUpperCase()}{blk.name ? ` · ${blk.name}` : ''}</span>
+            <h2 className="deck-name">{blockLabel(blk)}</h2>
+          </div>
+          <div className="deck-list">
+            {group.map((g, k) => (
+              <div key={g.uid} className="deck-li"><span className="run-letter sm">{String.fromCharCode(65 + k)}</span><div className="grow"><b>{exMap[g.exercise_id]?.name}</b><div className="muted small">{amount(g, exMap[g.exercise_id])}</div></div></div>
+            ))}
+          </div>
+        </DeckFrame>
+      )
+    }
+    if (timeUp) {
+      return (
+        <DeckFrame f={ff} slideKey="timeup" tools={tools} onNext={() => finishBlock(limit)}
+          panel={<DeckPanel title="¡Tiempo!" sub="Guarda el resultado del bloque" icon="check" onGo={() => finishBlock(limit)} label="Guardar resultado" />}>
+          <div className="deck-head"><h2 className="deck-name">{amrap ? `${r} rondas${ci ? ` + ${ci} ejercicios` : ''}` : 'Tiempo límite'}</h2></div>
+        </DeckFrame>
+      )
+    }
+    if (rest) {
+      return (
+        <DeckFrame f={ff} slideKey={'rest' + rest.end} onNext={() => setRest(null)} tools={tools} after={after}
+          panel={<DeckPanel rest title={restLeft > 0 ? 'Descansando' : '¡Vamos!'} sub="Desliza o toca la flecha para saltar el descanso" onGo={() => setRest(null)} label="Saltar descanso" />}>
+          <RestSlide rest={rest} left={restLeft} next={next} loc={loc} setRest={setRest} canUndo={false} />
+        </DeckFrame>
+      )
+    }
+    return (
+      <DeckFrame f={ff} slideKey={dkey} onNext={() => done()} tools={tools} after={after}
+        panel={(
+          <DeckPanel title={`${roundLbl} · ejercicio ${ci + 1} de ${n}`} sub={nextIt ? `Siguiente: ${exMap[nextIt.exercise_id]?.name}` : 'Último de la ronda'} onGo={() => done()} label="Hecho, siguiente">
+            <div className="deck-vals">{fields.map((fld) => <ValueChip key={fld} f={fld} value={valOf(fld)} onClick={() => setEdit(fld)} />)}</div>
+          </DeckPanel>
+        )}>
+        <div className="deck-head">
+          <span className="muted small">{BLOCK_TYPES[blk.type]?.label.toUpperCase()}{blk.name ? ` · ${blk.name}` : ''}</span>
+          <h2 className="deck-name">{String.fromCharCode(65 + ci)}. {ex?.name || it.exercise_id}</h2>
+          <div className="muted small">{muscles(ex?.primary_muscles || [])}<ZoneTag ex={ex} loc={loc} /></div>
+        </div>
+        <button className="deck-media" onClick={() => onInfo(it.uid)} aria-label="Ver técnica"><ExerciseAnim ex={ex} size="fill" /></button>
+        <div className="deck-dots-row"><span className="set-dots">{group.map((g, k) => <span key={g.uid} className={k < ci ? 'd' : k === ci ? 'n' : ''} />)}</span></div>
+      </DeckFrame>
+    )
   }
 
   // AMRAP y For time necesitan arrancar el reloj
@@ -186,7 +303,9 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
 
 // ---------- EMOM y Tabata: el reloj manda; los ejercicios se alternan en cada intervalo
 const PREP = 5
-function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onInfo }) {
+function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onInfo, deck, f, loc }) {
+  const { loadsOf } = useStore()
+  const [edit, setEdit] = useState(null)
   const emom = blk.type === 'emom'
   const head = group[0]
   const n = group.length
@@ -242,6 +361,33 @@ function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onIn
 
   const setW = (uid, w) => update((st) => ({ ...st, items: st.items.map((x) => (x.uid === uid ? { ...x, sets: x.sets.map((s) => ({ ...s, w })) } : x)) }))
 
+  const intro = emom ? `Al empezar cada ${period === 60 ? 'minuto' : `intervalo de ${period} s`} haces el ejercicio que toca; lo que te sobre es descanso. Se alternan en orden.` : `${work} s de trabajo y ${blk.rest} s de descanso, ${total} veces. Los ejercicios se alternan en cada intervalo.`
+  const startIv = () => { keepAwake(); unlockAudio(); patchHead({ ivStart: Date.now() + PREP * 1000, ivPaused: null }) }
+  const editG = edit && group.find((g) => g.uid === edit)
+  const sheet = editG && <ValueSheet f="w" title={`${exMap[editG.exercise_id]?.name} · kg`} value={editG.sets[0]?.w ?? ''} loads={loadsOf(exMap[editG.exercise_id], loc)} loc={loc} onChange={(v) => setW(editG.uid, v)} onClose={() => setEdit(null)} />
+  if (deck && !start) return (
+    <DeckFrame f={f} slideKey={'pre' + head.uid} onNext={startIv} after={sheet}
+      tools={<button className="deck-tool" onClick={onSkip}><Icon n="close" /><span>Saltar bloque</span></button>}
+      panel={<DeckPanel title="Listo para empezar" sub={emom ? `${blk.minutes} min` : `${total} intervalos`} icon="play" onGo={startIv} label="Empezar" />}>
+      <div className="deck-head">
+        <span className="muted small">{BLOCK_TYPES[blk.type]?.label.toUpperCase()}{blk.name ? ` · ${blk.name}` : ''}</span>
+        <h2 className="deck-name">{blockLabel(blk)}</h2>
+        <p className="muted small">{intro} El reloj avanza solo, con pitidos.</p>
+      </div>
+      <div className="deck-list">
+        {group.map((g, k) => {
+          const e = exMap[g.exercise_id]
+          return (
+            <div key={g.uid} className="deck-li">
+              <span className="run-letter sm">{String.fromCharCode(65 + k)}</span>
+              <div className="grow"><b>{e?.name}</b><div className="muted small">{emom ? amount(g, e) : `${work} s`}</div></div>
+              {!isTimed(e) && <ValueChip f="w" value={g.sets[0]?.w ?? ''} onClick={() => setEdit(g.uid)} />}
+            </div>
+          )
+        })}
+      </div>
+    </DeckFrame>
+  )
   if (!start) return (
     <div className="card current runner">
       <BlockHead blk={blk} />
@@ -266,6 +412,46 @@ function IntervalBlock({ blk, group, exMap, now, update, clearRest, onSkip, onIn
 
   const R = 140, C = 2 * Math.PI * R
   const frac = prep ? -el / PREP : phaseLeft / (phase === 'work' ? work : period - work)
+  if (deck) {
+    const showEx = prep || phase === 'work' ? cur : nxt
+    const sx = exMap[showEx.exercise_id]
+    const title = prep ? 'Prepárate' : finished ? '¡Terminado!' : phase === 'work' ? (emom ? (period === 60 ? `Minuto ${idx + 1}` : `Intervalo ${idx + 1}`) : 'Trabajo') : 'Descanso'
+    const rr = 100, CC = 2 * Math.PI * rr
+    return (
+      <DeckFrame f={{ ...f, badge: `${Math.min(idx + 1, total)}/${total}` }} slideKey={`${head.uid}:${prep ? 'p' : idx + phase}`} swipe={false}
+        tools={<button className="deck-tool" onClick={() => record(prep ? 0 : idx)}><Icon n="flag" /><span>Terminar ya</span></button>}
+        panel={(
+          <DeckPanel title={title} icon={paused ? 'play' : 'pause'} label={paused ? 'Seguir' : 'Pausa'}
+            onGo={finished ? undefined : paused ? () => patchHead({ ivStart: start + (Date.now() - paused), ivPaused: null }) : () => patchHead({ ivPaused: Date.now() })}
+            sub={!finished && phase === 'work' && !prep && idx + 1 < total ? `Después: ${exMap[nxt.exercise_id]?.name}` : paused ? 'En pausa' : ''}>
+            {!finished && (prep || phase === 'work') && <div className="deck-vals"><span className="deck-val static"><b>{emom ? (isTimed(ex) || !cur.target.reps ? `${cur.target.reps} s` : `${cur.target.reps}`) : `${work}`}</b><span>{emom && !isTimed(ex) ? 'reps' : emom ? '' : 's'}</span></span>{cur.sets[0]?.w ? <span className="deck-val static"><b>{String(cur.sets[0].w).replace('.', ',')}</b><span>kg</span></span> : null}</div>}
+          </DeckPanel>
+        )}>
+        <div className={'deck-iv ' + (prep ? 'prep' : phase)}>
+          <div className="deck-ring">
+            <svg viewBox="0 0 240 240" aria-hidden="true">
+              <circle cx="120" cy="120" r={rr} className="cd-bg" />
+              <circle cx="120" cy="120" r={rr} className="cd-fg" strokeDasharray={CC} strokeDashoffset={CC * (1 - Math.max(0, Math.min(1, frac)))} transform="rotate(-90 120 120)" />
+            </svg>
+            <div className="deck-ring-n">
+              <span className="iv-phase sm">{title}</span>
+              <b>{shown >= 60 ? fmtTime(shown) : shown}</b>
+              {paused && <span className="muted">En pausa</span>}
+            </div>
+          </div>
+        </div>
+        {!finished && (
+          <>
+            <div className="deck-head">
+              <span className="muted small">{prep ? 'EMPIEZAS CON' : phase === 'work' ? 'AHORA' : 'DESPUÉS'}</span>
+              <h2 className="deck-name">{sx?.name}</h2>
+            </div>
+            <button className="deck-media" onClick={() => onInfo(showEx.uid)} aria-label="Ver técnica"><ExerciseAnim ex={sx} size="fill" /></button>
+          </>
+        )}
+      </DeckFrame>
+    )
+  }
   return (
     <div className={'card current runner iv ' + (prep ? 'prep' : phase)}>
       <BlockHead blk={blk}><div className="clock">{Math.min(idx + 1, total)}/{total}</div></BlockHead>

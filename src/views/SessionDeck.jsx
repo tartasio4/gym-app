@@ -14,36 +14,10 @@ import { isLadder, ladderRest } from '../ladder'
 import { nextUp as nextLoad } from '../loads'
 import { usesPlates } from '../plates'
 import { saveDeckPrefs } from '../deckprefs'
+import { RestSlide, useDeckLock, useSwipe } from '../components/deckkit'
 
 const kg = (w) => String(w).replace('.', ',')
 const round2 = (x) => Math.round(x * 100) / 100
-
-// Deslizar de derecha a izquierda: devuelve los manejadores y cuánto se ha arrastrado
-function useSwipe(onLeft, enabled) {
-  const [dx, setDx] = useState(0)
-  const st = useRef(null)
-  const moved = useRef(false)
-  const reset = () => { st.current = null; setDx(0) }
-  const bind = {
-    onPointerDown: (e) => { if (enabled && (e.pointerType !== 'mouse' || e.button === 0)) { st.current = { x: e.clientX, y: e.clientY, lock: null }; moved.current = false } },
-    onPointerMove: (e) => {
-      const s = st.current
-      if (!s) return
-      const ddx = e.clientX - s.x, ddy = e.clientY - s.y
-      if (s.lock === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) s.lock = Math.abs(ddx) > Math.abs(ddy) * 1.2 ? 'x' : 'y'
-      if (s.lock === 'x') { moved.current = true; setDx(Math.min(0, ddx)) }
-    },
-    onPointerUp: (e) => {
-      const s = st.current
-      if (s?.lock === 'x' && e.clientX - s.x < -Math.min(110, window.innerWidth * 0.25)) onLeft()
-      reset()
-    },
-    onPointerCancel: reset,
-    // un arrastre no cuenta como toque en lo que hubiera debajo
-    onClickCapture: (e) => { if (moved.current) { e.stopPropagation(); e.preventDefault(); moved.current = false } },
-  }
-  return { bind, dx }
-}
 
 export default function SessionDeck({
   item, ex, loc, items, warmAuto, rest, now, next, after, pos, total, clock, endAt, name, setsDone, setsTotal, prefs,
@@ -124,11 +98,7 @@ export default function SessionDeck({
     setRest(null)
   }
 
-  // Sin scroll posible mientras dura la sesión en tarjetas (ni de la página de detrás)
-  useEffect(() => {
-    document.documentElement.classList.add('deck-lock'); document.body.classList.add('deck-lock')
-    return () => { document.documentElement.classList.remove('deck-lock'); document.body.classList.remove('deck-lock') }
-  }, [])
+  useDeckLock()
 
   const adv = useRef(advance)
   adv.current = advance
@@ -283,40 +253,6 @@ export default function SessionDeck({
       {sheet && (
         <DeckSheet {...{ item, ex, loc, loads, warm, prefs, ladder, nowI, patch, onClose: () => setSheet(false), onInfo, onSub, onLater, onSkip, onAdjust, onClassic, onDiscard, onPrefs, onDone }} />
       )}
-    </div>
-  )
-}
-
-// Descanso: anillo con la cuenta atrás, +15 s y lo que viene después
-function RestSlide({ rest, left, next, loc, setRest, canUndo, undo }) {
-  const R = 100, C = 2 * Math.PI * R, p = rest.total ? left / rest.total : 0
-  return (
-    <div className={'deck-rest' + (left <= 0 ? ' over' : '')}>
-      <div className="deck-ring">
-        <svg viewBox="0 0 240 240" aria-hidden="true">
-          <circle cx="120" cy="120" r={R} className="cd-bg" />
-          <circle cx="120" cy="120" r={R} className="cd-fg" strokeDasharray={C} strokeDashoffset={C * (1 - p)} transform="rotate(-90 120 120)" />
-        </svg>
-        <div className="deck-ring-n">
-          <span className="muted"><Icon n="alarm" /> Descanso</span>
-          <b>{left > 0 ? fmtTime(left) : '¡Vamos!'}</b>
-          <button className="chip" onClick={() => setRest({ ...rest, end: rest.end + 15000, total: rest.total + 15 })}><Icon n="plus" /> 15 s</button>
-        </div>
-      </div>
-      {next && (
-        <div className="deck-upnext">
-          <Thumb ex={next.ex} />
-          <div className="grow">
-            <div className="muted small">{next.same ? 'Ahora' : 'Siguiente'}</div>
-            <b>{next.title}</b>
-            <div className="small">{next.line}{!next.same && !next.block && <ZoneTag ex={next.ex} loc={loc} />}</div>
-            {!next.same && next.settings && <div className="small muted"><Icon n="settings" /> {next.settings}</div>}
-            {next.warm && <div className="small muted"><Icon n="fire" /> Empieza con las series de aproximación</div>}
-          </div>
-          {!next.block && next.w > 0 && usesPlates(next.ex) && <PlateButton weight={next.w} loc={loc} label="Discos" />}
-        </div>
-      )}
-      {canUndo && <button className="link small" onClick={undo}><Icon n="undo" /> Deshacer la última serie</button>}
     </div>
   )
 }
