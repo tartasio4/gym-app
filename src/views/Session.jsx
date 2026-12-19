@@ -324,7 +324,11 @@ export default function Session() {
         </Modal>
       )}
       {modal?.type === 'info' && modalItem && (
-        <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}><ExerciseInfo ex={exMap[modalItem.exercise_id]} /></Modal>
+        <Modal title={exMap[modalItem.exercise_id]?.name} onClose={() => setModal(null)}>
+          <button className="btn primary block info-back" onClick={() => setModal(null)}><Icon n="back" /> Volver al entrenamiento</button>
+          <ExerciseInfo ex={exMap[modalItem.exercise_id]} />
+          <button className="btn primary block info-back" onClick={() => setModal(null)}><Icon n="back" /> Volver al entrenamiento</button>
+        </Modal>
       )}
       {modal?.type === 'sub' && modalItem && (
         <SubPicker item={modalItem} ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}

@@ -1329,3 +1329,10 @@ html.deck-lock, body.deck-lock { overflow: hidden; height: 100%; overscroll-beha
 .iv-phase.sm { font-size: 1rem; margin: 0; }
 .deck-iv.work .iv-phase { color: var(--acc); } .deck-iv.rest .iv-phase { color: var(--ok); } .deck-iv.prep .iv-phase { color: var(--warn); }
 .deck-media { min-height: 90px; }
+
+/* Las hojas (técnica, ajustes, lista…) siempre por encima de la sesión en tarjetas y de la cuenta atrás, y con la cabecera a la vista */
+body.deck-lock .modal-bg { z-index: 80; padding-top: env(safe-area-inset-top); }
+.modal { max-height: 92vh; max-height: 92dvh; }
+.modal-bg { max-height: 100dvh; }
+.modal header { position: sticky; top: 0; background: var(--bg); border-radius: 18px 18px 0 0; }
+.info-back { margin-top: .2rem; margin-bottom: .8rem; }
