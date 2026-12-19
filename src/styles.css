@@ -1313,3 +1313,7 @@ p.ok.shop-empty { font-weight: 700; font-size: 1.15rem; }
 .deck-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }
 .deck-actions .btn { flex: 1 1 40%; white-space: normal; }
 @media (min-width: 700px) { .deck-media { min-height: 260px; } }
+html.deck-lock, body.deck-lock { overflow: hidden; height: 100%; overscroll-behavior: none; }
+.deck { overscroll-behavior: none; overflow: hidden; }
+.deck-stage { overflow: hidden; }
+.deck-ring { width: min(72vw, 300px, 36svh); }

@@ -124,6 +124,12 @@ export default function SessionDeck({
     setRest(null)
   }
 
+  // Sin scroll posible mientras dura la sesión en tarjetas (ni de la página de detrás)
+  useEffect(() => {
+    document.documentElement.classList.add('deck-lock'); document.body.classList.add('deck-lock')
+    return () => { document.documentElement.classList.remove('deck-lock'); document.body.classList.remove('deck-lock') }
+  }, [])
+
   const adv = useRef(advance)
   adv.current = advance
   const { bind, dx } = useSwipe(() => adv.current(), !timer && !edit && !sheet)
