@@ -1344,3 +1344,15 @@ body.deck-lock .modal-bg { z-index: 80; padding-top: env(safe-area-inset-top); }
 .pause-in h2 { margin: 0; font-size: 2rem; }
 .pause-t { font-size: 3.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: .6rem 0 .2rem; }
 .pause-in .btn { margin-top: 1.2rem; }
+
+/* Contador de tiempo dentro de la ficha (sesión en tarjetas) */
+.deck-timer { display: flex; flex-direction: column; gap: .4rem; }
+.deck-t-row { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.deck-t-num { font-size: 3rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.deck-timer.lead .deck-t-num { color: var(--acc); }
+.deck-timer.over .deck-t-num { color: var(--ok, var(--acc)); }
+.deck-timer.hold .deck-t-num { opacity: .55; }
+.deck-t-bar { height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
+.deck-t-bar i { display: block; height: 100%; background: var(--acc); transition: width .12s linear; }
+.deck-t-btns { display: flex; gap: .5rem; flex-wrap: wrap; min-height: 2rem; }
+.deck-t-btns .chip { display: inline-flex; align-items: center; gap: .3rem; }

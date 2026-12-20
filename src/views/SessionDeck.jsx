@@ -7,14 +7,14 @@ import Icon from '../components/Icon'
 import ZoneTag from '../components/ZoneTag'
 import LoadsModal from '../components/LoadsModal'
 import { PlateButton } from '../components/PlateCalc'
-import { AlertToggles, Countdown, keepAwake, unlockAudio } from '../components/timer'
+import { AlertToggles, unlockAudio } from '../components/timer'
 import { ExerciseAnim, Modal, Thumb, muscles } from '../components/ui'
 import { FIELD_LABEL, METRICS, canWarmup, fmtTime, suggestProgression, warmupSets } from '../data'
 import { isLadder, ladderRest } from '../ladder'
 import { nextUp as nextLoad } from '../loads'
 import { usesPlates } from '../plates'
 import { saveDeckPrefs } from '../deckprefs'
-import { RestSlide, useDeckLock, useSwipe } from '../components/deckkit'
+import { RestSlide, TimerFace, useDeckLock, useDeckTimer, useSwipe } from '../components/deckkit'
 
 const kg = (w) => String(w).replace('.', ',')
 const round2 = (x) => Math.round(x * 100) / 100
@@ -41,9 +41,7 @@ export default function SessionDeck({
   const prog = ex && !anyDone && kind === 'work' ? suggestProgression(last, item.target, ex, loads) : null
 
   const [edit, setEdit] = useState(null) // campo que se está ajustando
-  const [timer, setTimer] = useState(null) // { i, secs }
   const [sheet, setSheet] = useState(false)
-  const dismissed = useRef(null)
   const [since, setSince] = useState(Date.now())
   useEffect(() => { setSince(Date.now()) }, [slide])
   // el cronómetro de la serie no cuenta el rato en pausa
@@ -53,13 +51,14 @@ export default function SessionDeck({
     else if (pausedAt.current) { const d = Date.now() - pausedAt.current; pausedAt.current = null; setSince((s) => s + d) }
   }, [paused])
 
-  // Series de tiempo: la cuenta atrás (con su 3-2-1) arranca sola al llegar a la ficha
-  useEffect(() => {
-    if (kind === 'work' && timed && prefs.auto && dismissed.current !== slide && !timer) {
-      keepAwake()
-      setTimer({ i: nowI, secs: +item.sets[nowI]?.t || +item.target.reps || 30 })
-    }
-  }, [slide]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Series de tiempo: el contador va dentro de la ficha. Arranca solo si no vienes de un descanso (ahí lo arrancas tú, por si aún no estás en la máquina)
+  const prevKind = useRef(null)
+  useEffect(() => { prevKind.current = kind }, [slide]) // eslint-disable-line react-hooks/exhaustive-deps
+  const t = useDeckTimer({
+    id: slide, secs: +item.sets[nowI]?.t || +item.target.reps || 30, paused,
+    auto: kind === 'work' && timed && prefs.auto && prevKind.current === 'work',
+    onFinish: (w) => { if (kind === 'work' && timed && nowI >= 0) complete({ t: w }) },
+  })
 
   const setSet = (i, patchSet) => patch((it) => ({
     ...it,
@@ -93,7 +92,7 @@ export default function SessionDeck({
     unlockAudio()
     if (kind === 'rest') setRest(null)
     else if (kind === 'warm') doWarm()
-    else if (kind === 'work') complete()
+    else if (kind === 'work') complete(timed && t.worked > 0 ? { t: t.worked } : {})
     else onDone()
   }
   // Deshacer la última serie hecha de este ejercicio
@@ -108,7 +107,7 @@ export default function SessionDeck({
 
   const adv = useRef(advance)
   adv.current = advance
-  const { bind, dx } = useSwipe(() => adv.current(), !timer && !edit && !sheet)
+  const { bind, dx } = useSwipe(() => adv.current(), !edit && !sheet)
   useEffect(() => {
     const k = (e) => {
       if (e.key !== 'ArrowRight' || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown, .pause-ov')) return
@@ -189,6 +188,11 @@ export default function SessionDeck({
               {kind === 'work' && (
                 <>
                   <div className="deck-set-t">{label} {nowI + 1} de {item.sets.length}</div>
+                  {timed ? (
+                    <TimerFace t={t} onEdit={() => setEdit('t')} extra={metric.fields.includes('w') && (
+                      <button className="deck-val" onClick={() => setEdit('w')}><b>{val('w') === '' ? '—' : kg(val('w'))}</b><span>{FIELD_LABEL.w}</span></button>
+                    )} />
+                  ) : (
                   <div className="deck-vals">
                     {metric.fields.map((f) => (
                       <button key={f} className="deck-val" onClick={() => setEdit(f)}>
@@ -197,6 +201,7 @@ export default function SessionDeck({
                     ))}
                     {usesPlates(ex) && +s.w > 0 && <PlateButton weight={s.w} loc={loc} label="" className="deck-plates" />}
                   </div>
+                  )}
                   <div className="deck-next">
                     {nextSet ? <>Siguiente: {lineOf(nextSet, nowI + 1)}</> : after ? <>Después: {after}</> : 'Última serie de la sesión'}
                   </div>
@@ -234,7 +239,6 @@ export default function SessionDeck({
         <div className="deck-tools">
           <button className="deck-tool" onClick={onList} aria-label="Ejercicios de la sesión"><Icon n="layers" /><span>Sesión</span></button>
           {kind !== 'rest' && kind !== 'warm' && lastDone >= 0 && <button className="deck-tool" onClick={undo} aria-label="Deshacer la última serie"><Icon n="undo" /><span>Deshacer serie</span></button>}
-          {kind === 'work' && timed && !timer && <button className="deck-tool" onClick={() => { dismissed.current = slide; keepAwake(); unlockAudio(); setTimer({ i: nowI, secs: +s.t || +item.target.reps || 30 }) }}><Icon n="play" /><span>Cuenta atrás</span></button>}
           <span className="grow" />
           <button className="deck-tool" onClick={() => setSheet(true)} aria-label="Ajustes"><Icon n="settings" /><span>Ajustes</span></button>
         </div>
@@ -251,11 +255,6 @@ export default function SessionDeck({
           <p className="muted small center">El cambio vale también para las series siguientes que tenían lo mismo.</p>
           <button className="btn primary block big" onClick={() => setEdit(null)}><Icon n="check" /> Listo</button>
         </Modal>
-      )}
-      {timer && !paused && (
-        <Countdown key={timer.i} secs={timer.secs} title={ex.name} sub={`${label} ${timer.i + 1} de ${item.sets.length}`}
-          onCancel={() => { dismissed.current = slide; setTimer(null) }}
-          onFinish={(done) => { const i = timer.i; setTimer(null); if (!item.sets[i]?.done && i === nowI) complete({ t: done }) }} />
       )}
       {sheet && (
         <DeckSheet {...{ item, ex, loc, loads, warm, prefs, ladder, nowI, patch, onClose: () => setSheet(false), onInfo, onSub, onLater, onSkip, onAdjust, onClassic, onDiscard, onPrefs, onDone }} />

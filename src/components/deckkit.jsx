@@ -7,12 +7,14 @@ import { Modal, Thumb } from './ui'
 import { FIELD_LABEL, fmtTime } from '../data'
 import { nextUp as nextLoad } from '../loads'
 import { usesPlates } from '../plates'
-import { unlockAudio } from './timer'
+import { beep, keepAwake, tick, unlockAudio, vibrate } from './timer'
 
 const round2 = (x) => Math.round(x * 100) / 100
 
-// Deslizar de derecha a izquierda: devuelve los manejadores y cuánto se ha arrastrado
-export function useSwipe(onLeft, enabled) {
+// Deslizar de derecha a izquierda (y, si se pide, de izquierda a derecha: no vale empezando en el borde, que es el «atrás» de Safari)
+const EDGE = 28
+// Devuelve los manejadores y cuánto se ha arrastrado
+export function useSwipe(onLeft, enabled, onRight) {
   const [dx, setDx] = useState(0)
   const st = useRef(null)
   const moved = useRef(false)
@@ -24,11 +26,13 @@ export function useSwipe(onLeft, enabled) {
       if (!s) return
       const ddx = e.clientX - s.x, ddy = e.clientY - s.y
       if (s.lock === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) s.lock = Math.abs(ddx) > Math.abs(ddy) * 1.2 ? 'x' : 'y'
-      if (s.lock === 'x') { moved.current = true; setDx(Math.min(0, ddx)) }
+      if (s.lock === 'x') { moved.current = true; setDx(ddx > 0 ? (onRight && s.x > EDGE ? ddx : 0) : ddx) }
     },
     onPointerUp: (e) => {
       const s = st.current
-      if (s?.lock === 'x' && e.clientX - s.x < -Math.min(110, window.innerWidth * 0.25)) onLeft()
+      const need = Math.min(110, window.innerWidth * 0.25)
+      if (s?.lock === 'x' && e.clientX - s.x < -need) onLeft()
+      else if (s?.lock === 'x' && onRight && s.x > EDGE && e.clientX - s.x > need) onRight()
       reset()
     },
     onPointerCancel: reset,
@@ -48,11 +52,13 @@ export function useDeckLock() {
 
 // Marco de la sesión en tarjetas para los bloques: barra de arriba, ficha deslizable, panel de abajo y herramientas
 // f: { clock, endAt, name, pct, count, badge?, onExit, onList, onSettings }
-export function DeckFrame({ f, slideKey, onNext, swipe = true, panel, tools, after, children }) {
+export function DeckFrame({ f, slideKey, onNext, onPrev, swipe = true, panel, tools, after, children }) {
   useDeckLock()
   const adv = useRef(onNext)
   adv.current = onNext
-  const { bind, dx } = useSwipe(() => { unlockAudio(); adv.current?.() }, swipe && !!onNext)
+  const prv = useRef(onPrev)
+  prv.current = onPrev
+  const { bind, dx } = useSwipe(() => { unlockAudio(); adv.current?.() }, swipe && !!onNext, onPrev ? () => prv.current?.() : undefined)
   useEffect(() => {
     const k = (e) => {
       if (e.key !== 'ArrowRight' || !adv.current || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector('.modal-bg, .countdown, .pause-ov')) return
@@ -80,6 +86,7 @@ export function DeckFrame({ f, slideKey, onNext, swipe = true, panel, tools, aft
         {panel}
         <div className="deck-tools">
           <button className="deck-tool" onClick={f.onList} aria-label="Ejercicios de la sesión"><Icon n="layers" /><span>Sesión</span></button>
+          {onPrev && <button className="deck-tool" onClick={onPrev} aria-label="Ejercicio anterior"><Icon n="back" /><span>Anterior</span></button>}
           {tools}
           <span className="grow" />
           <button className="deck-tool" onClick={f.onSettings} aria-label="Ajustes"><Icon n="settings" /><span>Ajustes</span></button>
@@ -167,5 +174,79 @@ export function ValueSheet({ f, title, value, loads, loc, onChange, onClose }) {
       {f === 'w' && loads?.length > 0 && <p className="muted small center">Se mueve por los pesos que hay en {loc?.name || 'el lugar'}.</p>}
       <button className="btn primary block big" onClick={onClose}><Icon n="check" /> Listo</button>
     </Modal>
+  )
+}
+
+// Contador de tiempo dentro de la ficha: 3-2-1 de «Prepárate», cuenta atrás con pitidos y, al llegar a 0, avisa con onFinish(segundos hechos).
+// `id` cambia con cada ficha (reinicia); `auto` = arranca solo al llegar; la pausa general lo congela (no lo reinicia).
+const LEAD = 3
+export function useDeckTimer({ id, secs, auto, paused, onFinish }) {
+  const init = () => ({ id, on: !!auto, hold: false, acc: 0, total: Math.max(1, +secs || 30) })
+  const [s, setS] = useState(init)
+  const want = Math.max(1, +secs || 30)
+  if (s.id !== id) setS(init())
+  else if (!s.on && s.total !== want) setS({ ...s, total: want })
+  const pr = useRef(paused)
+  pr.current = paused
+  const fin = useRef(onFinish)
+  fin.current = onFinish
+  useEffect(() => {
+    let last = Date.now()
+    const t = setInterval(() => {
+      const n = Date.now(), d = n - last
+      last = n
+      setS((p) => (p.on && !p.hold && !pr.current && p.acc < (LEAD + p.total) * 1000 ? { ...p, acc: Math.min((LEAD + p.total) * 1000, p.acc + d) } : p))
+    }, 100)
+    return () => clearInterval(t)
+  }, [])
+  const el = s.acc / 1000
+  const lead = s.on && el < LEAD
+  const left = lead ? LEAD - el : Math.max(0, s.total - (el - LEAD))
+  const shown = Math.ceil(left)
+  const over = s.on && !lead && left <= 0
+  const last = useRef(null)
+  useEffect(() => {
+    if (!s.on || over) { last.current = null; return }
+    const key = (lead ? 'l' : 'w') + shown
+    if (last.current === key) return
+    last.current = key
+    if (shown >= 1 && shown <= 3) { tick(); vibrate(60) }
+  }, [s.on, shown, lead, over])
+  useEffect(() => {
+    if (!over) return
+    beep(); vibrate([400, 150, 400])
+    const t = setTimeout(() => fin.current?.(s.total), 900)
+    return () => clearTimeout(t)
+  }, [over, s.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    on: s.on, lead, over, left, shown, total: s.total, hold: s.hold,
+    worked: s.on && !lead ? Math.round(Math.min(s.total, el - LEAD)) : 0,
+    start: () => { keepAwake(); unlockAudio(); setS((p) => ({ ...p, on: true, hold: false, acc: 0 })) },
+    go: () => setS((p) => ({ ...p, acc: Math.max(p.acc, LEAD * 1000) })),
+    toggle: () => setS((p) => ({ ...p, hold: !p.hold })),
+    add: (n = 10) => setS((p) => ({ ...p, total: p.total + n })),
+  }
+}
+
+// Lo que se ve en el panel de abajo en un ejercicio de tiempo: el tiempo en grande, una barra y los controles
+export function TimerFace({ t, extra, onEdit }) {
+  const p = !t.on ? 1 : t.lead ? 1 : t.total ? t.left / t.total : 0
+  const big = !t.on ? fmtTime(t.total) : t.lead ? t.shown : t.over ? '¡Hecho!' : fmtTime(t.shown)
+  return (
+    <div className={'deck-timer' + (t.lead ? ' lead' : '') + (t.over ? ' over' : '') + (t.hold ? ' hold' : '')}>
+      <div className="deck-t-row">
+        {onEdit && !t.on ? <button className="deck-val" onClick={onEdit}><b>{big}</b></button> : <b className="deck-t-num">{big}</b>}
+        {t.lead && <span className="muted">Prepárate</span>}
+        {t.on && !t.lead && !t.over && <span className="muted">de {fmtTime(t.total)}{t.hold ? ' · en pausa' : ''}</span>}
+        {extra}
+      </div>
+      <div className="deck-t-bar" aria-hidden="true"><i style={{ width: Math.round(p * 100) + '%' }} /></div>
+      <div className="deck-t-btns">
+        {!t.on && <button className="chip on" onClick={t.start}><Icon n="play" /> Empezar</button>}
+        {t.lead && <button className="chip" onClick={t.go}><Icon n="play" /> Empezar ya</button>}
+        {t.on && !t.lead && !t.over && <button className="chip" onClick={t.toggle}><Icon n={t.hold ? 'play' : 'pause'} /> {t.hold ? 'Seguir' : 'Pausa'}</button>}
+        {t.on && !t.lead && !t.over && <button className="chip" onClick={() => t.add(10)}><Icon n="plus" /> 10 s</button>}
+      </div>
+    </div>
   )
 }
