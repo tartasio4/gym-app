@@ -19,6 +19,7 @@ import SessionDeck from './SessionDeck'
 import { deckPrefs, saveDeckPrefs } from '../deckprefs'
 import { readPause, shiftSession, writePause } from '../pause'
 import LoadsModal from '../components/LoadsModal'
+import { nextUp as nextLoad } from '../loads'
 import { remainingMinutes } from '../pace'
 import { AlertToggles, Countdown, beep, keepAwake, unlockAudio, useWakeLock, vibrate } from '../components/timer'
 
@@ -34,7 +35,7 @@ const hhmm = (d) => d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-
 
 export default function Session() {
   const st = useStore()
-  const { active, exMap, pace, exercises, locations, updateActive, finishSession, discardSession, makeItem } = st
+  const { active, exMap, pace, exercises, locations, updateActive, finishSession, discardSession, makeItem, loadsOf } = st
   const chainable = st.programs.some((p) => p.active) || st.templates.some((t) => t.active && t.id !== active?.template_id)
   const [nowRaw, setNow] = useState(Date.now())
   const [pause, setPause] = useState(readPause) // { id, at } si la sesión está en pausa
@@ -143,7 +144,7 @@ export default function Session() {
       const w = +it.sets[r]?.w || +it.target.weight || 0
       const started = group.some((i) => i.sets.some((x) => x.done))
       return {
-        ex: nex, block: !started, w,
+        uid: it.uid, ex: nex, block: !started, w,
         title: nex.name,
         line: [started ? `Ronda ${r + 1} de ${group[0].sets.length}` : (b ? blockLabel(b) : 'Circuito'), `${it.target.reps}${timedC ? ' s' : ' reps'}`, w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
       }
@@ -157,7 +158,7 @@ export default function Session() {
     const vals = loc ? Object.entries(st.getSetting(ex.id, loc.id)).filter(([f, v]) => !f.startsWith('_') && String(v ?? '').trim()) : []
     const warm = !started && warmOn.has(items.indexOf(current)) && !(current.warmDone || []).some(Boolean) && w > 0 && canWarmup(ex)
     return {
-      ex, same: started, w,
+      uid: current.uid, ex, same: started, w,
       title: started ? `${isLadder(current.target) ? 'Peldaño' : 'Serie'} ${k + 1} de ${current.sets.length}` : ex.name,
       line: [started ? ex.name : isLadder(current.target) ? ladderText(current.target, timed, { short: true }) : `${current.sets.length} × ${amount}`, started ? amount : '', w ? `${String(w).replace('.', ',')} kg` : ''].filter(Boolean).join(' · '),
       settings: vals.map(([f, v]) => `${f}: ${v}`).join(' · '),
@@ -185,7 +186,7 @@ export default function Session() {
           update={updateActive} onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} clearRest={() => setRest(null)}
           rest={rest} next={nextUp} setRest={setRest} loc={loc} paused={!!paused}
           onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
-          onInfo={(uid) => setModal({ type: 'info', uid })}
+          onInfo={(uid) => setModal({ type: 'info', uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined}
           f={{ clock: fmtTime((now - new Date(active.started_at)) / 1000), endAt: left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : '', name: active.name,
             pct: items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0) ? Math.round((100 * setsDone) / items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0)) : 0,
             count: `${doneN}/${totalN}`, onPause: pauseNow, onExit: () => go('inicio'), onList: () => setModal({ type: 'list' }), onSettings: () => setModal({ type: 'bset' }) }} />
@@ -199,7 +200,7 @@ export default function Session() {
           onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} setRest={setRest}
           onDone={() => patchItem(current.uid, { status: 'done' })}
           onLater={() => later(current.uid)} onSkip={() => patchItem(current.uid, { status: 'skipped' })}
-          onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })}
+          onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined}
           onAdjust={() => setModal({ type: 'adjust' })} onList={() => setModal({ type: 'list' })}
           onExit={() => go('inicio')} onPrefs={refreshPrefs} paused={!!paused} onPause={pauseNow}
           onClassic={() => { saveDeckPrefs({ ...dp, on: false }); refreshPrefs() }}
@@ -341,6 +342,34 @@ export default function Session() {
           <button className="btn primary block info-back" onClick={() => setModal(null)}><Icon n="back" /> Volver al entrenamiento</button>
         </Modal>
       )}
+      {modal?.type === 'nextup' && modalItem && (() => {
+        const nex = exMap[modalItem.exercise_id]
+        const nm = METRICS[nex?.metric] || METRICS.peso_reps
+        const loads = loadsOf(nex, loc)
+        const sets = modalItem.sets
+        const k = sets.findIndex((x) => !x.done)
+        const cur = +sets[k < 0 ? 0 : k]?.w || +modalItem.target?.weight || 0
+        const setW = (v) => patchItem(modalItem.uid, (i) => ({ ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, w: v })) }))
+        const stepW = (dir) => (loads?.length ? (dir > 0 ? nextLoad(loads, cur) : [...loads].reverse().find((x) => x < cur - 1e-6) ?? loads[0]) : Math.max(0, Math.round((cur + dir * 2.5) * 100) / 100))
+        return (
+          <Modal title={nex?.name} onClose={() => setModal(null)}>
+            {nm.fields.includes('w') && (
+              <div className="card">
+                <b>Peso de hoy</b>
+                <div className="deck-stepper">
+                  <button className="btn big" onClick={() => setW(stepW(-1))} aria-label="Menos"><Icon n="minus" /></button>
+                  <input type="number" inputMode="decimal" step={0.5} value={sets[k < 0 ? 0 : k]?.w ?? ''} placeholder={cur ? String(cur) : '—'} onChange={(e) => setW(e.target.value)} aria-label="Peso en kilos" />
+                  <button className="btn big" onClick={() => setW(stepW(1))} aria-label="Más"><Icon n="plus" /></button>
+                </div>
+                <p className="muted small center">kg · {loads?.length ? `se mueve por los pesos que hay en ${loc?.name || 'el lugar'}` : 'de 2,5 en 2,5'}</p>
+              </div>
+            )}
+            <button className="btn primary block info-back" onClick={() => setModal(null)}><Icon n="check" /> Listo</button>
+            <ExerciseInfo ex={nex} />
+            <button className="btn primary block info-back" onClick={() => setModal(null)}><Icon n="back" /> Volver al entrenamiento</button>
+          </Modal>
+        )
+      })()}
       {modal?.type === 'sub' && modalItem && (
         <SubPicker item={modalItem} ex={exMap[modalItem.exercise_id]} all={exercises} loc={loc} exclude={items.map((i) => i.exercise_id)}
           onClose={() => setModal(null)} onPick={(ex) => { replace(modalItem.uid, ex); setModal(null) }} />

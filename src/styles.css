@@ -1307,6 +1307,9 @@ p.ok.shop-empty { font-weight: 700; font-size: 1.15rem; }
 .deck-ring-n { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; }
 .deck-ring-n b { font-size: clamp(3rem, 16vw, 4.6rem); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .deck-upnext { width: 100%; display: flex; align-items: center; gap: .7rem; padding: .7rem; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); min-width: 0; }
+.deck-upnext.tap { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.deck-upnext.tap:active { background: var(--bg3, var(--bg2)); border-color: var(--accent, var(--line)); }
+.upnext-hint { color: var(--accent, inherit); margin-top: .15rem; }
 .deck-stepper { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 1rem; }
 .deck-stepper input { flex: 1; min-width: 0; text-align: center; font-size: 2.4rem; font-weight: 800; padding: .5rem; }
 .deck-stepper .btn { flex: none; width: 4.2rem; font-size: 1.6rem; }

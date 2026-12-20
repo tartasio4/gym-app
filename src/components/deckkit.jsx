@@ -112,7 +112,7 @@ export function DeckPanel({ title, sub, children, onGo, icon = 'next', label, re
 }
 
 // Descanso: anillo con la cuenta atrás, +15 s y lo que viene después
-export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo }) {
+export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo, onNext }) {
   const R = 100, C = 2 * Math.PI * R, p = rest.total ? left / rest.total : 0
   return (
     <div className={'deck-rest' + (left <= 0 ? ' over' : '')}>
@@ -128,7 +128,8 @@ export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo }) {
         </div>
       </div>
       {next && (
-        <div className="deck-upnext">
+        <div className={'deck-upnext' + (onNext ? ' tap' : '')} role={onNext ? 'button' : undefined} tabIndex={onNext ? 0 : undefined} aria-label={onNext ? 'Ver técnica y ajustar el peso' : undefined}
+          onClick={onNext} onKeyDown={onNext ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNext() } } : undefined}>
           <Thumb ex={next.ex} />
           <div className="grow">
             <div className="muted small">{next.same ? 'Ahora' : 'Siguiente'}</div>
@@ -136,8 +137,9 @@ export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo }) {
             <div className="small">{next.line}{!next.same && !next.block && <ZoneTag ex={next.ex} loc={loc} />}</div>
             {!next.same && next.settings && <div className="small muted"><Icon n="settings" /> {next.settings}</div>}
             {next.warm && <div className="small muted"><Icon n="fire" /> Empieza con las series de aproximación</div>}
+            {onNext && <div className="small upnext-hint"><Icon n="info" /> Toca para ver la técnica y cambiar el peso</div>}
           </div>
-          {!next.block && next.w > 0 && usesPlates(next.ex) && <PlateButton weight={next.w} loc={loc} label="Discos" />}
+          {!next.block && next.w > 0 && usesPlates(next.ex) && <span onClick={(e) => e.stopPropagation()}><PlateButton weight={next.w} loc={loc} label="Discos" /></span>}
         </div>
       )}
       {canUndo && <button className="link small" onClick={undo}><Icon n="undo" /> Deshacer la última serie</button>}
