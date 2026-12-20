@@ -116,7 +116,7 @@ function GuideBlock({ blk, all, exMap, update, onSkip, onInfo, deck, f, paused }
 }
 
 // ---------- Circuito, AMRAP y For time: un ejercicio en grande; se pasa al siguiente con un toque
-function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo, deck, f, rest, next, setRest, loc, paused, onNext }) {
+function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip, onInfo, deck, f, rest, next, setRest, loc, paused, onNext, onApplyNext }) {
   const { loadsOf } = useStore()
   const [edit, setEdit] = useState(null)
   const amrap = blk.type === 'amrap', ft = blk.type === 'fortime'
@@ -229,7 +229,7 @@ function RoundsBlock({ blk, group, exMap, now, update, onRest, clearRest, onSkip
       return (
         <DeckFrame f={ff} slideKey={'rest' + rest.end} onNext={() => setRest(null)} tools={tools} after={after}
           panel={<DeckPanel rest title={restLeft > 0 ? 'Descansando' : '¡Vamos!'} sub="Desliza o toca la flecha para saltar el descanso" onGo={() => setRest(null)} label="Saltar descanso" />}>
-          <RestSlide rest={rest} left={restLeft} next={next} loc={loc} setRest={setRest} canUndo={false} onNext={onNext} />
+          <RestSlide rest={rest} left={restLeft} next={next} loc={loc} setRest={setRest} canUndo={false} onNext={onNext} onApply={onApplyNext} />
         </DeckFrame>
       )
     }

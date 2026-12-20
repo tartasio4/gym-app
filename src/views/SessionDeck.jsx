@@ -21,7 +21,7 @@ const round2 = (x) => Math.round(x * 100) / 100
 
 export default function SessionDeck({
   item, ex, loc, items, warmAuto, rest, now, next, after, pos, total, clock, endAt, name, setsDone, setsTotal, prefs,
-  paused, onPause, patch, onRest, onDone, setRest, onInfo, onNext, onSub, onLater, onSkip, onAdjust, onList, onExit, onClassic, onDiscard, onPrefs,
+  paused, onPause, patch, onRest, onDone, setRest, onInfo, onNext, onApplyNext, onSub, onLater, onSkip, onAdjust, onList, onExit, onClassic, onDiscard, onPrefs,
 }) {
   const { lastPerf, loadsOf } = useStore()
   const metric = METRICS[ex?.metric] || METRICS.peso_reps
@@ -156,7 +156,7 @@ export default function SessionDeck({
         <div className="deck-stage" {...bind} style={dx ? { transform: `translateX(${dx}px)`, opacity: 1 + dx / 500, transition: 'none' } : undefined}>
           <div className="deck-slide" key={slide}>
             {kind === 'rest' ? (
-              <RestSlide rest={rest} left={left} next={next} loc={loc} setRest={setRest} canUndo={lastDone >= 0} undo={undo} onNext={onNext} />
+              <RestSlide rest={rest} left={left} next={next} loc={loc} setRest={setRest} canUndo={lastDone >= 0} undo={undo} onNext={onNext} onApply={onApplyNext} />
             ) : (
               <>
                 <div className="deck-head">
@@ -199,7 +199,7 @@ export default function SessionDeck({
                         <b>{val(f) === '' ? '—' : f === 'w' ? kg(val(f)) : val(f)}</b><span>{FIELD_LABEL[f]}</span>
                       </button>
                     ))}
-                    {usesPlates(ex) && +s.w > 0 && <PlateButton weight={s.w} loc={loc} label="" className="deck-plates" />}
+                    {usesPlates(ex) && +s.w > 0 && <PlateButton weight={s.w} loc={loc} label="" className="deck-plates" onApply={(w) => setSet(nowI, { w })} />}
                   </div>
                   )}
                   <div className="deck-next">

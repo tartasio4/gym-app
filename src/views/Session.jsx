@@ -166,6 +166,7 @@ export default function Session() {
     }
   })()
 
+  const setNextW = (uid, v) => patchItem(uid, (i) => ({ ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, w: v })) }))
   const modalItem = modal && items.find((i) => i.uid === modal.uid)
   const left = Math.round(remainingMinutes(items, exMap, pace))
   const dp = deckPrefs()
@@ -186,7 +187,7 @@ export default function Session() {
           update={updateActive} onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} clearRest={() => setRest(null)}
           rest={rest} next={nextUp} setRest={setRest} loc={loc} paused={!!paused}
           onSkip={() => updateActive((st) => ({ ...st, items: st.items.map((i) => (i.circuit === current.circuit && i.status === 'pending' ? { ...i, status: 'skipped' } : i)) }))}
-          onInfo={(uid) => setModal({ type: 'info', uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined}
+          onInfo={(uid) => setModal({ type: 'info', uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined} onApplyNext={nextUp ? (w) => setNextW(nextUp.uid, w) : undefined}
           f={{ clock: fmtTime((now - new Date(active.started_at)) / 1000), endAt: left > 0 ? `fin ≈ ${hhmm(new Date(now + left * 60000))} · ` : '', name: active.name,
             pct: items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0) ? Math.round((100 * setsDone) / items.filter((i) => i.status !== 'skipped').reduce((a, i) => a + i.sets.length, 0)) : 0,
             count: `${doneN}/${totalN}`, onPause: pauseNow, onExit: () => go('inicio'), onList: () => setModal({ type: 'list' }), onSettings: () => setModal({ type: 'bset' }) }} />
@@ -200,7 +201,7 @@ export default function Session() {
           onRest={(sec) => sec > 0 && setRest({ end: Date.now() + sec * 1000, total: sec })} setRest={setRest}
           onDone={() => patchItem(current.uid, { status: 'done' })}
           onLater={() => later(current.uid)} onSkip={() => patchItem(current.uid, { status: 'skipped' })}
-          onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined}
+          onSub={() => setModal({ type: 'sub', uid: current.uid })} onInfo={() => setModal({ type: 'info', uid: current.uid })} onNext={nextUp ? () => setModal({ type: 'nextup', uid: nextUp.uid }) : undefined} onApplyNext={nextUp ? (w) => setNextW(nextUp.uid, w) : undefined}
           onAdjust={() => setModal({ type: 'adjust' })} onList={() => setModal({ type: 'list' })}
           onExit={() => go('inicio')} onPrefs={refreshPrefs} paused={!!paused} onPause={pauseNow}
           onClassic={() => { saveDeckPrefs({ ...dp, on: false }); refreshPrefs() }}
@@ -293,7 +294,7 @@ export default function Session() {
       </div>
       </details>
 
-      {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} />}
+      {rest && !typing && <RestBar rest={rest} now={now} setRest={setRest} next={nextUp} loc={loc} onApply={nextUp ? (w) => setNextW(nextUp.uid, w) : undefined} />}
       </>)}
 
       {paused && <PauseOverlay since={paused.at} name={active.name} onResume={resume} />}
@@ -349,7 +350,7 @@ export default function Session() {
         const sets = modalItem.sets
         const k = sets.findIndex((x) => !x.done)
         const cur = +sets[k < 0 ? 0 : k]?.w || +modalItem.target?.weight || 0
-        const setW = (v) => patchItem(modalItem.uid, (i) => ({ ...i, sets: i.sets.map((x) => (x.done ? x : { ...x, w: v })) }))
+        const setW = (v) => setNextW(modalItem.uid, v)
         const stepW = (dir) => (loads?.length ? (dir > 0 ? nextLoad(loads, cur) : [...loads].reverse().find((x) => x < cur - 1e-6) ?? loads[0]) : Math.max(0, Math.round((cur + dir * 2.5) * 100) / 100))
         return (
           <Modal title={nex?.name} onClose={() => setModal(null)}>
@@ -550,7 +551,7 @@ function Current({ item, ex, loc, warmAuto, patch, onRest, onDone, onLater, onSk
         </div>
       )}
       <table className="sets">
-        <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{f === 'w' && usesPlates(ex) ? <PlateButton weight={(item.sets.find((x) => !x.done) || item.sets[item.sets.length - 1])?.w} loc={loc} label={FIELD_LABEL[f]} /> : FIELD_LABEL[f]}</th>)}<th /></tr></thead>
+        <thead><tr><th>#</th>{metric.fields.map((f) => <th key={f}>{f === 'w' && usesPlates(ex) ? <PlateButton weight={(item.sets.find((x) => !x.done) || item.sets[item.sets.length - 1])?.w} loc={loc} label={FIELD_LABEL[f]} onApply={(w) => { const i = item.sets.findIndex((x) => !x.done); setSet(i < 0 ? item.sets.length - 1 : i, { w }) }} /> : FIELD_LABEL[f]}</th>)}<th /></tr></thead>
         <tbody>
           {item.sets.map((s, i) => (
             <tr key={i} className={s.done ? 'done' : i === nowI ? 'now' : 'next'} ref={i === nowI ? nowRef : null}>
@@ -684,7 +685,7 @@ function SubPicker({ item, ex, all, loc, exclude, onPick, onClose }) {
   )
 }
 
-function RestBar({ rest, now, setRest, next, loc }) {
+function RestBar({ rest, now, setRest, next, loc, onApply }) {
   const left = Math.max(0, (rest.end - now) / 1000)
   return (
     <div className={'restbar' + (left <= 0 ? ' over' : '') + (next ? ' has-next' : '')}>
@@ -706,7 +707,7 @@ function RestBar({ rest, now, setRest, next, loc }) {
             {!next.same && next.settings && <div className="small muted"><Icon n="settings" /> {next.settings}</div>}
             {next.warm && <div className="small muted"><Icon n="fire" /> Empieza con las series de aproximación</div>}
           </div>
-          {!next.block && next.w > 0 && usesPlates(next.ex) && <PlateButton weight={next.w} loc={loc} label="Discos" />}
+          {!next.block && next.w > 0 && usesPlates(next.ex) && <PlateButton weight={next.w} loc={loc} label="Discos" onApply={onApply} />}
         </div>
       )}
     </div>

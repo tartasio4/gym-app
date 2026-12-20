@@ -112,7 +112,7 @@ export function DeckPanel({ title, sub, children, onGo, icon = 'next', label, re
 }
 
 // Descanso: anillo con la cuenta atrás, +15 s y lo que viene después
-export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo, onNext }) {
+export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo, onNext, onApply }) {
   const R = 100, C = 2 * Math.PI * R, p = rest.total ? left / rest.total : 0
   return (
     <div className={'deck-rest' + (left <= 0 ? ' over' : '')}>
@@ -139,7 +139,7 @@ export function RestSlide({ rest, left, next, loc, setRest, canUndo, undo, onNex
             {next.warm && <div className="small muted"><Icon n="fire" /> Empieza con las series de aproximación</div>}
             {onNext && <div className="small upnext-hint"><Icon n="info" /> Toca para ver la técnica y cambiar el peso</div>}
           </div>
-          {!next.block && next.w > 0 && usesPlates(next.ex) && <span onClick={(e) => e.stopPropagation()}><PlateButton weight={next.w} loc={loc} label="Discos" /></span>}
+          {!next.block && next.w > 0 && usesPlates(next.ex) && <span onClick={(e) => e.stopPropagation()}><PlateButton weight={next.w} loc={loc} label="Discos" onApply={onApply} /></span>}
         </div>
       )}
       {canUndo && <button className="link small" onClick={undo}><Icon n="undo" /> Deshacer la última serie</button>}

@@ -6,22 +6,23 @@ import { Modal } from './ui'
 import { go } from '../nav'
 import { BARS, PLATE_COLOR, kgTxt, loadBar, plateCfg } from '../plates'
 
-export function PlateButton({ weight, loc, label, className = '' }) {
+export function PlateButton({ weight, loc, label, className = '', onApply }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" className={'plate-btn ' + className} title="¿Qué discos pongo?" aria-label="Calcular discos"
         onClick={(e) => { e.stopPropagation(); setOpen(true) }}><Icon n="plates" />{label}</button>
-      {open && <PlateCalc weight={weight} loc={loc} onClose={() => setOpen(false)} />}
+      {open && <PlateCalc weight={weight} loc={loc} onApply={onApply} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-export default function PlateCalc({ weight, loc, onClose }) {
+export default function PlateCalc({ weight, loc, onClose, onApply }) {
   const cfg = plateCfg(loc)
   const [w, setW] = useState(+weight || cfg.bar + 20)
   const [bar, setBar] = useState(cfg.bar)
   const r = loadBar(w, { bar, sizes: cfg.sizes })
+  const useW = r.under ? null : r.exact ? +w : r.got
   const bars = [...new Set([cfg.bar, ...BARS])]
   const step = (d) => setW((x) => Math.max(0, Math.round(((+x || 0) + d) * 100) / 100))
   return createPortal(
@@ -46,6 +47,9 @@ export default function PlateCalc({ weight, loc, onClose }) {
           ? <p className="warn"><Icon n="warn" /> Es menos que la barra sola ({kgTxt(bar)} kg).</p>
           : <p className="plates-txt">{r.side.length ? <>En cada lado: <b>{r.side.map(kgTxt).join(' + ')}</b> kg</> : 'Solo la barra'}</p>}
         {!r.under && !r.exact && <p className="warn small"><Icon n="warn" /> Con tus discos no sale exacto: lo más cercano por debajo es {kgTxt(r.got)} kg.</p>}
+        {onApply && useW > 0 && +useW !== +weight && (
+          <button className="btn primary block" onClick={() => { onApply(useW); onClose() }}><Icon n="check" /> Usar {kgTxt(useW)} kg en el ejercicio</button>
+        )}
         <label>Barra
           <select value={bar} onChange={(e) => setBar(+e.target.value)}>
             {bars.map((b) => <option key={b} value={b}>{b ? `${kgTxt(b)} kg` : 'Sin barra (solo discos)'}{b === cfg.bar ? ' · la de este lugar' : ''}</option>)}
